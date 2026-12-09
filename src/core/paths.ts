@@ -18,7 +18,8 @@ export function resolvePaths(home = process.env.CREWBASE_HOME ?? join(homedir(),
     bots: join(home, "bots"),
     skills: join(home, "skills"),
   };
-  for (const dir of [paths.home, paths.bots, paths.skills]) mkdirSync(dir, { recursive: true });
+  // Private to the current user: the DB holds conversations and the token file grants API access.
+  for (const dir of [paths.home, paths.bots, paths.skills]) mkdirSync(dir, { recursive: true, mode: 0o700 });
   return paths;
 }
 

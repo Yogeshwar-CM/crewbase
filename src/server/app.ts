@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve, type ServerType } from "@hono/node-server";
@@ -16,15 +16,26 @@ import { detectProviders } from "../providers/index.js";
 
 export const VERSION = "0.1.0";
 
+const MIN_TOKEN = 16;
+
 export function loadToken(paths: Paths): string {
-  if (process.env.CREWBASE_TOKEN) return process.env.CREWBASE_TOKEN;
-  if (existsSync(paths.token)) return readFileSync(paths.token, "utf8").trim();
+  const fromEnv = process.env.CREWBASE_TOKEN?.trim();
+  if (fromEnv) {
+    if (fromEnv.length < MIN_TOKEN) throw new Error(`CREWBASE_TOKEN must be at least ${MIN_TOKEN} characters`);
+    return fromEnv;
+  }
+  if (existsSync(paths.token)) {
+    const saved = readFileSync(paths.token, "utf8").trim();
+    if (saved.length >= MIN_TOKEN) return saved;
+  }
   const token = randomBytes(24).toString("hex");
   writeFileSync(paths.token, token, { mode: 0o600 });
+  chmodSync(paths.token, 0o600);
   return token;
 }
 
 function safeEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
   const x = Buffer.from(a);
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
@@ -46,6 +57,7 @@ export interface AppOptions extends CrewOptions {
 }
 
 export function createApp(paths: Paths, token: string, options: AppOptions = {}) {
+  if (token.length < MIN_TOKEN) throw new Error("crewbase token is too short");
   const crew = new Crew(paths, options);
   const scheduler = new Scheduler(crew);
   scheduler.start();
@@ -72,7 +84,9 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   app.get("/api/health", (c) => c.json({ ok: true, version: VERSION }));
 
   app.use("/api/*", async (c, next) => {
-    const given = c.req.header("x-crewbase-token") ?? c.req.query("token") ?? "";
+    // EventSource can't send headers, so the SSE stream alone accepts the token as a query parameter.
+    const fromQuery = c.req.path === "/api/events" ? c.req.query("token") : undefined;
+    const given = c.req.header("x-crewbase-token") ?? fromQuery ?? "";
     if (!safeEqual(given, token)) return c.json({ error: "missing or wrong crewbase token" }, 401);
     await next();
   });

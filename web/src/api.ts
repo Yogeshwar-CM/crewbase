@@ -1,0 +1,274 @@
+import { useEffect } from "react";
+import type {
+  Bot,
+  BusEvent,
+  CreateBotPayload,
+  CreateRoutinePayload,
+  MemoryResponse,
+  Message,
+  ProviderInfo,
+  RoutineView,
+  Run,
+  RunDetail,
+  Skill,
+  Thread,
+  UpdateBotPayload,
+  UpdateRoutinePayload,
+} from "./types";
+
+const TOKEN_STORAGE_KEY = "crewbase.token";
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function readStoredToken(): string | null {
+  try {
+    const val = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveToken(token: string | null): void {
+  try {
+    if (token && token.trim()) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token.trim());
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+/**
+ * Reads `#token=XYZ` from location.hash on load, persists to localStorage under
+ * `crewbase.token`, strips the hash from the URL, and returns the active token.
+ */
+export function bootstrapToken(): string | null {
+  const hash = window.location.hash;
+  if (hash && hash.length > 1) {
+    const params = new URLSearchParams(hash.slice(1));
+    const fromHash = params.get("token")?.trim();
+    if (fromHash) {
+      saveToken(fromHash);
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch {
+        // Ignore history errors
+      }
+      return fromHash;
+    }
+  }
+  return readStoredToken();
+}
+
+let activeToken: string | null = bootstrapToken();
+let onUnauthorizedHandler: (() => void) | null = null;
+
+export function getToken(): string | null {
+  return activeToken;
+}
+
+export function setToken(token: string | null): void {
+  activeToken = token && token.trim() ? token.trim() : null;
+  saveToken(activeToken);
+}
+
+export function setOnUnauthorized(fn: (() => void) | null): void {
+  onUnauthorizedHandler = fn;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getToken();
+  if (!token) {
+    onUnauthorizedHandler?.();
+    throw new ApiError(401, "Missing crewbase token");
+  }
+
+  const headers = new Headers(init.headers);
+  headers.set("x-crewbase-token", token);
+  if (init.body !== undefined && !headers.has("content-type")) {
+    headers.set("content-type", "application/json");
+  }
+
+  const res = await fetch(path, { ...init, headers });
+
+  if (res.status === 401) {
+    onUnauthorizedHandler?.();
+    let msg = "Missing or wrong crewbase token";
+    try {
+      const data = (await res.json()) as { error?: string };
+      if (data?.error) msg = data.error;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(401, msg);
+  }
+
+  const contentType = res.headers.get("content-type") ?? "";
+  let parsed: unknown = null;
+  if (contentType.includes("application/json")) {
+    try {
+      parsed = await res.json();
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!res.ok) {
+    const errMsg =
+      parsed && typeof parsed === "object" && "error" in parsed && typeof (parsed as { error?: unknown }).error === "string"
+        ? (parsed as { error: string }).error
+        : `Request failed (${res.status})`;
+    throw new ApiError(res.status, errMsg);
+  }
+
+  return parsed as T;
+}
+
+export const api = {
+  getProviders: () => request<ProviderInfo[]>("/api/providers"),
+
+  // Bots
+  listBots: () => request<Bot[]>("/api/bots"),
+  createBot: (payload: CreateBotPayload) =>
+    request<Bot>("/api/bots", { method: "POST", body: JSON.stringify(payload) }),
+  updateBot: (id: string, patch: UpdateBotPayload) =>
+    request<Bot>(`/api/bots/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteBot: (id: string) =>
+    request<{ ok: true }>(`/api/bots/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  getBotMemory: (id: string) =>
+    request<MemoryResponse>(`/api/bots/${encodeURIComponent(id)}/memory`),
+  saveBotMemory: (id: string, text: string) =>
+    request<{ ok: true }>(`/api/bots/${encodeURIComponent(id)}/memory`, {
+      method: "PUT",
+      body: JSON.stringify({ text }),
+    }),
+  listBotRuns: (id: string) =>
+    request<Run[]>(`/api/bots/${encodeURIComponent(id)}/runs`),
+
+  // Threads
+  listThreads: () => request<Thread[]>("/api/threads"),
+  createChannel: (name: string, botIds: string[]) =>
+    request<Thread>("/api/threads", {
+      method: "POST",
+      body: JSON.stringify({ name, botIds }),
+    }),
+  updateThread: (id: string, patch: { name?: string; botIds?: string[] }) =>
+    request<Thread>(`/api/threads/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteThread: (id: string) =>
+    request<{ ok: true }>(`/api/threads/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  listThreadMessages: (id: string, limit = 200) =>
+    request<Message[]>(`/api/threads/${encodeURIComponent(id)}/messages?limit=${limit}`),
+  postMessage: (threadId: string, text: string) =>
+    request<{ message: Message }>(`/api/threads/${encodeURIComponent(threadId)}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    }),
+  resetThread: (threadId: string) =>
+    request<{ ok: true }>(`/api/threads/${encodeURIComponent(threadId)}/reset`, {
+      method: "POST",
+    }),
+  listThreadRuns: (threadId: string) =>
+    request<Run[]>(`/api/threads/${encodeURIComponent(threadId)}/runs`),
+
+  // Runs
+  getRun: (id: string) => request<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
+  cancelRun: (id: string) =>
+    request<{ ok: boolean }>(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+
+  // Routines
+  listRoutines: () => request<RoutineView[]>("/api/routines"),
+  createRoutine: (payload: CreateRoutinePayload) =>
+    request<RoutineView>("/api/routines", { method: "POST", body: JSON.stringify(payload) }),
+  updateRoutine: (id: string, patch: UpdateRoutinePayload) =>
+    request<RoutineView>(`/api/routines/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteRoutine: (id: string) =>
+    request<{ ok: true }>(`/api/routines/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runRoutineNow: (id: string) =>
+    request<{ ok: true }>(`/api/routines/${encodeURIComponent(id)}/run`, { method: "POST" }),
+
+  // Skills
+  listSkills: () => request<Skill[]>("/api/skills"),
+  getSkill: (name: string) => request<Skill>(`/api/skills/${encodeURIComponent(name)}`),
+  saveSkill: (name: string, payload: { description: string; body: string }) =>
+    request<Skill>(`/api/skills/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteSkill: (name: string) =>
+    request<{ ok: true }>(`/api/skills/${encodeURIComponent(name)}`, { method: "DELETE" }),
+};
+
+export type SseStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
+
+export function useCrewEvents(
+  token: string | null,
+  enabled: boolean,
+  handlers: {
+    onEvent: (event: BusEvent) => void;
+    onStatus: (status: SseStatus) => void;
+  },
+): void {
+  const { onEvent, onStatus } = handlers;
+
+  useEffect(() => {
+    if (!token || !enabled) {
+      onStatus("disconnected");
+      return;
+    }
+
+    onStatus("connecting");
+    const url = `/api/events?token=${encodeURIComponent(token)}`;
+    const es = new EventSource(url);
+
+    const handleReady = () => {
+      onStatus("connected");
+    };
+
+    const handlePing = () => {
+      onStatus("connected");
+    };
+
+    const handleCrew = (ev: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(ev.data) as BusEvent;
+        onEvent(parsed);
+      } catch {
+        // Ignore malformed payloads
+      }
+    };
+
+    es.addEventListener("ready", handleReady);
+    es.addEventListener("ping", handlePing);
+    es.addEventListener("crew", handleCrew);
+    es.onerror = () => {
+      onStatus("reconnecting");
+    };
+
+    return () => {
+      es.removeEventListener("ready", handleReady);
+      es.removeEventListener("ping", handlePing);
+      es.removeEventListener("crew", handleCrew);
+      es.close();
+    };
+  }, [token, enabled, onEvent, onStatus]);
+}

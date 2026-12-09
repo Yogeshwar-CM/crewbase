@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { chmodSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type {
   Bot,
@@ -169,6 +170,13 @@ export class Store {
 
   constructor(file: string) {
     this.db = new DatabaseSync(file);
+    if (file !== ":memory:") {
+      try {
+        chmodSync(file, 0o600);
+      } catch {
+        // best effort on filesystems without POSIX modes
+      }
+    }
     this.db.exec("pragma journal_mode = wal; pragma foreign_keys = on;");
     this.db.exec(SCHEMA);
   }
