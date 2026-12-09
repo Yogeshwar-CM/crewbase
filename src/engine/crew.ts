@@ -344,7 +344,13 @@ export class Crew {
     this.bus.emit({ type: "run.updated", run });
 
     if (result.ok && thread.kind === "channel" && result.text && t.hops < this.opts.maxHops) {
-      const nextBots = extractMentions(result.text, members).filter((b) => b.id !== bot.id);
+      const busy = new Set(
+        this.store
+          .listRuns({ threadId: thread.id, limit: 100 })
+          .filter((r) => r.status === "queued" || r.status === "running")
+          .map((r) => r.botId),
+      );
+      const nextBots = extractMentions(result.text, members).filter((b) => b.id !== bot.id && !busy.has(b.id));
       for (const next of nextBots) {
         void this.trigger({ thread, bot: next, text: result.text, author: `@${bot.handle}`, hops: t.hops + 1, triggerMessageId: reply.id });
       }

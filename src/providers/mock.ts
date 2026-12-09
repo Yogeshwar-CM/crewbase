@@ -7,6 +7,7 @@ import { parseJsonLine, type Command, type Provider } from "./types.js";
  *
  * Reply rules, so demos can show bots handing work to each other:
  * - "MOCK_REPLY: <text>" in the prompt → reply exactly <text>
+ * - "MOCK_HANDOFF: <handle>" → reply mentioning @<handle> (bot-to-bot hand-off)
  * - "MOCK_FAIL" → exit with an error
  * - "MOCK_SLOW" → take 5 seconds (for cancel tests)
  * - otherwise a short acknowledgement that quotes the request
@@ -25,10 +26,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (prompt.includes("MOCK_SLOW")) await sleep(5000);
   const lastRequest = (prompt.split("## Request").pop() || prompt).trim();
   const scripted = lastRequest.match(/MOCK_REPLY:\s*([\s\S]+)$/);
+  const handoff = lastRequest.match(/MOCK_HANDOFF:\s*([a-z0-9-]+)/);
   out({ type: "tool", id: "t1", name: "read_memory", input: { file: "MEMORY.md" } });
   await sleep(150);
   out({ type: "tool_result", id: "t1", output: "ok", is_error: false });
-  const reply = scripted ? scripted[1].trim() : "Got it. Here is my take on: " + lastRequest.split("\n").pop().slice(0, 200);
+  const reply = scripted ? scripted[1].trim() : handoff ? "Plan is ready. @" + handoff[1] + ", over to you." : "Got it. Here is my take on: " + lastRequest.split("\n").pop().replace(/@/g, "").slice(0, 200);
   for (const word of reply.split(/(\s+)/)) {
     out({ type: "text", text: word });
     await sleep(15);

@@ -279,7 +279,7 @@ export class Store {
 
   listMessages(threadId: string, limit = 200): Message[] {
     return this.db
-      .prepare("select * from (select * from messages where thread_id = ? order by created_at desc, rowid desc limit ?) order by created_at, rowid")
+      .prepare("select * from (select *, rowid as rn from messages where thread_id = ? order by created_at desc, rowid desc limit ?) order by created_at, rn")
       .all(threadId, limit)
       .map((r) => toMessage(r as Row));
   }
