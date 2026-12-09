@@ -77,7 +77,7 @@ async function doctor(): Promise<void> {
     console.log(`  ${p.installed ? "✓" : "✗"} ${p.label.padEnd(12)} ${p.installed ? p.version : `not found — ${p.hint}`}`);
   }
   const major = Number(process.versions.node.split(".")[0]);
-  console.log(`\n  ${major >= 22 ? "✓" : "✗"} Node ${process.versions.node} ${major >= 22 ? "" : "(need >= 22.5)"}`);
+  console.log(`\n  ${(major > 22 || (major === 22 && Number(process.versions.node.split(".")[1]) >= 13)) ? "✓" : "✗"} Node ${process.versions.node} ${(major > 22 || (major === 22 && Number(process.versions.node.split(".")[1]) >= 13)) ? "" : "(need >= 22.13)"}`);
   if (!providers.some((p) => p.installed)) console.log("\n  Install at least one agent CLI, or run `crewbase demo` to try the mock crew.");
 }
 
