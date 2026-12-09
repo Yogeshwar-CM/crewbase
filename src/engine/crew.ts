@@ -1,0 +1,359 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { Bus } from "../core/bus.js";
+import { Store, type NewBot } from "../core/db.js";
+import { botHome, type Paths } from "../core/paths.js";
+import type { Bot, Message, PermissionLevel, ProviderId, Run, Thread } from "../core/types.js";
+import { getProvider } from "../providers/index.js";
+import { ensureMemory, memoryFile, readMemory } from "./memory.js";
+import { buildSystemPrompt, buildUserPrompt, extractMentions } from "./prompt.js";
+import { KeyedQueue } from "./queue.js";
+import { startRun, type RunHandle } from "./runner.js";
+import { parseSlashCommand, SkillLibrary, STARTER_SKILLS } from "./skills.js";
+
+export const HANDLE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const PROVIDER_IDS: ProviderId[] = ["claude", "codex", "gemini", "opencode", "mock"];
+const PERMISSIONS: PermissionLevel[] = ["read-only", "workspace", "full"];
+
+export interface CrewOptions {
+  maxConcurrent?: number;
+  runTimeoutMs?: number;
+  /** Max bot-to-bot hand-offs triggered by one human message in a channel. */
+  maxHops?: number;
+}
+
+export interface BotInput {
+  handle: string;
+  name?: string;
+  emoji?: string;
+  job: string;
+  provider: ProviderId;
+  model?: string | null;
+  permission?: PermissionLevel;
+  workspace?: string | null;
+  skills?: string[];
+}
+
+export class UserError extends Error {
+  status = 400;
+}
+
+export class NotFound extends Error {
+  status = 404;
+}
+
+interface Trigger {
+  thread: Thread;
+  bot: Bot;
+  text: string;
+  author: string;
+  hops: number;
+  routineId?: string;
+  triggerMessageId?: string;
+}
+
+export class Crew {
+  readonly store: Store;
+  readonly bus = new Bus();
+  readonly skills: SkillLibrary;
+  private queue: KeyedQueue;
+  private active = new Map<string, RunHandle>();
+  private opts: Required<CrewOptions>;
+
+  constructor(
+    readonly paths: Paths,
+    options: CrewOptions = {},
+  ) {
+    this.opts = { maxConcurrent: 4, runTimeoutMs: 30 * 60_000, maxHops: 4, ...options };
+    this.store = new Store(paths.db);
+    this.skills = new SkillLibrary(paths.skills);
+    this.queue = new KeyedQueue(this.opts.maxConcurrent);
+    this.store.failOrphanedRuns();
+    if (this.skills.list().length === 0) for (const s of STARTER_SKILLS) this.skills.save(s);
+  }
+
+  close(): void {
+    for (const handle of this.active.values()) handle.cancel();
+    this.store.close();
+  }
+
+  // ---- bots -------------------------------------------------------------
+
+  private validateBot(input: Partial<BotInput>, partial: boolean): void {
+    if (!partial || input.handle !== undefined) {
+      if (!input.handle || !HANDLE.test(input.handle)) {
+        throw new UserError("Handle must be lowercase letters, digits or dashes (max 32), e.g. `scout`.");
+      }
+    }
+    if (!partial || input.job !== undefined) {
+      if (!input.job?.trim()) throw new UserError("Give the bot a job, e.g. `Watches my GitHub repos and reports regressions`.");
+    }
+    if (input.provider !== undefined && !PROVIDER_IDS.includes(input.provider)) {
+      throw new UserError(`Provider must be one of ${PROVIDER_IDS.join(", ")}.`);
+    }
+    if (!partial && !input.provider) throw new UserError("Pick a provider: claude, codex, gemini or opencode.");
+    if (input.permission !== undefined && !PERMISSIONS.includes(input.permission)) {
+      throw new UserError(`Permission must be one of ${PERMISSIONS.join(", ")}.`);
+    }
+  }
+
+  createBot(input: BotInput): Bot {
+    this.validateBot(input, false);
+    const handle = input.handle.toLowerCase();
+    if (this.store.getBotByHandle(handle)) throw new UserError(`A bot called @${handle} already exists.`);
+    const home = botHome(this.paths, handle);
+    const workspace = input.workspace?.trim() || join(home, "workspace");
+    mkdirSync(workspace, { recursive: true });
+    const name = input.name?.trim() || handle.charAt(0).toUpperCase() + handle.slice(1);
+    ensureMemory(home, name);
+    const bot = this.store.createBot({
+      handle,
+      name,
+      emoji: input.emoji?.trim() || "🤖",
+      job: input.job.trim(),
+      provider: input.provider,
+      model: input.model?.trim() || null,
+      permission: input.permission ?? "workspace",
+      workspace,
+      skills: input.skills ?? this.skills.list().map((s) => s.name),
+    });
+    const dm = this.store.createThread("dm", bot.handle, [bot.id]);
+    this.bus.emit({ type: "bot.updated", bot });
+    this.bus.emit({ type: "thread.updated", thread: dm });
+    return bot;
+  }
+
+  updateBot(botId: string, patch: Partial<BotInput>): Bot {
+    const current = this.requireBot(botId);
+    this.validateBot(patch, true);
+    if (patch.handle && patch.handle !== current.handle) {
+      throw new UserError("Handles can't change after creation (the memory folder is keyed by it). Create a new bot instead.");
+    }
+    const next: Partial<NewBot> = {};
+    if (patch.name !== undefined) next.name = patch.name.trim() || current.name;
+    if (patch.emoji !== undefined) next.emoji = patch.emoji.trim() || current.emoji;
+    if (patch.job !== undefined) next.job = patch.job.trim();
+    if (patch.provider !== undefined) next.provider = patch.provider;
+    if (patch.model !== undefined) next.model = patch.model?.trim() || null;
+    if (patch.permission !== undefined) next.permission = patch.permission;
+    if (patch.skills !== undefined) next.skills = patch.skills;
+    if (patch.workspace !== undefined && patch.workspace?.trim()) {
+      mkdirSync(patch.workspace.trim(), { recursive: true });
+      next.workspace = patch.workspace.trim();
+    }
+    const bot = this.store.updateBot(botId, next)!;
+    this.bus.emit({ type: "bot.updated", bot });
+    return bot;
+  }
+
+  deleteBot(botId: string): void {
+    this.requireBot(botId);
+    const dm = this.store.findDm(botId);
+    if (dm) this.store.deleteThread(dm.id);
+    for (const t of this.store.listThreads()) {
+      if (t.botIds.includes(botId)) this.store.updateThread(t.id, { botIds: t.botIds.filter((b) => b !== botId) });
+    }
+    this.store.deleteBot(botId);
+  }
+
+  requireBot(botId: string): Bot {
+    const bot = this.store.getBot(botId) ?? this.store.getBotByHandle(botId);
+    if (!bot) throw new NotFound(`No bot ${botId}`);
+    return bot;
+  }
+
+  memoryPath(bot: Bot): string {
+    return memoryFile(botHome(this.paths, bot.handle));
+  }
+
+  // ---- threads ----------------------------------------------------------
+
+  createChannel(name: string, botIds: string[]): Thread {
+    const clean = name.trim().replace(/^#/, "").toLowerCase().replace(/\s+/g, "-");
+    if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(clean)) throw new UserError("Channel names use lowercase letters, digits and dashes.");
+    const ids = botIds.map((b) => this.requireBot(b).id);
+    if (ids.length === 0) throw new UserError("Add at least one bot to the channel.");
+    const thread = this.store.createThread("channel", clean, [...new Set(ids)]);
+    this.bus.emit({ type: "thread.updated", thread });
+    return thread;
+  }
+
+  requireThread(threadId: string): Thread {
+    const t = this.store.getThread(threadId);
+    if (!t) throw new NotFound(`No thread ${threadId}`);
+    return t;
+  }
+
+  resetThread(threadId: string): void {
+    const thread = this.requireThread(threadId);
+    for (const botId of thread.botIds) this.store.clearSession(botId, threadId);
+    const msg = this.store.addMessage({ threadId, role: "system", text: "Context reset. Bots start a fresh session from here (memory is kept)." });
+    this.bus.emit({ type: "message.created", message: msg });
+  }
+
+  // ---- messages & runs --------------------------------------------------
+
+  /** Posts a user message and triggers the right bots. Returns the runs started. */
+  postUserMessage(threadId: string, text: string): { message: Message; runs: Promise<Run>[] } {
+    const thread = this.requireThread(threadId);
+    if (!text.trim()) throw new UserError("Message is empty.");
+    const message = this.store.addMessage({ threadId, role: "user", text });
+    this.bus.emit({ type: "message.created", message });
+    const members = thread.botIds.map((id) => this.store.getBot(id)).filter((b): b is Bot => Boolean(b));
+    let targets: Bot[];
+    if (thread.kind === "dm") targets = members.slice(0, 1);
+    else {
+      targets = extractMentions(text, members);
+      if (targets.length === 0 && members.length) targets = [members[0]];
+    }
+    const runs = targets.map((bot) =>
+      this.trigger({ thread, bot, text, author: "user", hops: 0, triggerMessageId: message.id }),
+    );
+    return { message, runs };
+  }
+
+  /** Runs a bot once, outside the chat flow (CLI `ask`, routines). */
+  runRoutine(routineId: string): Promise<Run> {
+    const routine = this.store.getRoutine(routineId);
+    if (!routine) throw new NotFound(`No routine ${routineId}`);
+    const bot = this.requireBot(routine.botId);
+    const thread = this.store.getThread(routine.threadId) ?? this.store.findDm(bot.id);
+    if (!thread) throw new NotFound("The routine's thread was deleted.");
+    const notice = this.store.addMessage({ threadId: thread.id, role: "system", text: `⏰ Routine “${routine.name}” started for @${bot.handle}` });
+    this.bus.emit({ type: "message.created", message: notice });
+    const updated = this.store.updateRoutine(routine.id, { lastRunAt: new Date().toISOString() })!;
+    this.bus.emit({ type: "routine.updated", routine: updated });
+    return this.trigger({ thread, bot, text: routine.prompt, author: `routine “${routine.name}”`, hops: 0, routineId: routine.id });
+  }
+
+  cancelRun(runId: string): boolean {
+    const handle = this.active.get(runId);
+    if (handle) {
+      handle.cancel();
+      return true;
+    }
+    const run = this.store.getRun(runId);
+    if (run && run.status === "queued") {
+      const updated = this.store.updateRun(runId, { status: "cancelled", endedAt: new Date().toISOString() })!;
+      this.bus.emit({ type: "run.updated", run: updated });
+      return true;
+    }
+    return false;
+  }
+
+  private trigger(t: Trigger): Promise<Run> {
+    const run = this.store.createRun({ botId: t.bot.id, threadId: t.thread.id, routineId: t.routineId ?? null });
+    this.bus.emit({ type: "run.updated", run });
+    return this.queue.push(`${t.bot.id}:${t.thread.id}`, () => this.execute(run, t));
+  }
+
+  private async execute(queued: Run, t: Trigger): Promise<Run> {
+    const latest = this.store.getRun(queued.id);
+    if (!latest || latest.status === "cancelled") return latest ?? queued;
+    const bot = this.store.getBot(t.bot.id) ?? t.bot;
+    const thread = this.store.getThread(t.thread.id) ?? t.thread;
+    const provider = getProvider(bot.provider);
+    const sessionId = this.store.getSession(bot.id, thread.id, bot.provider) ?? null;
+    const home = botHome(this.paths, bot.handle);
+    const crew = this.store.listBots();
+    const members = thread.kind === "channel" ? crew.filter((b) => thread.botIds.includes(b.id)) : crew;
+
+    const history = this.store.listMessages(thread.id, 60).filter((m) => m.id !== t.triggerMessageId);
+    const lastOwn = history.map((m) => m.botId).lastIndexOf(bot.id);
+    const transcript = history.slice(lastOwn + 1).filter((m) => m.role !== "system" && m.text.trim());
+
+    const slash = parseSlashCommand(t.text);
+    const skill = slash ? this.skills.get(slash.name) : undefined;
+    const ctx = {
+      bot,
+      thread,
+      crew: members,
+      memory: readMemory(home),
+      memoryPath: this.memoryPath(bot),
+      skills: this.skills.list(),
+      transcript,
+      trigger: { text: t.text, author: t.author },
+      invokedSkill: skill && slash ? { skill, args: slash.args } : undefined,
+      resumed: Boolean(sessionId),
+    };
+
+    const reply = this.store.addMessage({ threadId: thread.id, role: "bot", botId: bot.id, text: "", runId: queued.id });
+    this.bus.emit({ type: "message.created", message: reply });
+    let run = this.store.updateRun(queued.id, { status: "running", messageId: reply.id, sessionId })!;
+    this.bus.emit({ type: "run.updated", run });
+
+    let seq = 0;
+    let lastFlush = 0;
+    let liveText = "";
+    const flush = (force = false) => {
+      const nowMs = Date.now();
+      if (!force && nowMs - lastFlush < 200) return;
+      lastFlush = nowMs;
+      const m = this.store.setMessageText(reply.id, liveText);
+      if (m) this.bus.emit({ type: "message.updated", message: m });
+    };
+
+    const handle = startRun(
+      provider,
+      {
+        prompt: buildUserPrompt(ctx),
+        systemPrompt: buildSystemPrompt(ctx),
+        cwd: bot.workspace,
+        model: bot.model,
+        permission: bot.permission,
+        sessionId,
+        extraDirs: [home],
+      },
+      {
+        timeoutMs: this.opts.runTimeoutMs,
+        onEvent: (event) => {
+          if (event.type === "done") return;
+          this.store.appendRunEvent(queued.id, seq++, event);
+          this.bus.emit({ type: "run.event", runId: queued.id, event });
+          if (event.type === "session") this.store.setSession(bot.id, thread.id, bot.provider, event.sessionId);
+          if (event.type === "text") {
+            liveText = provider.id === "gemini" || provider.id === "mock" ? liveText + event.text : liveText ? `${liveText}\n\n${event.text}` : event.text;
+            flush();
+          }
+        },
+      },
+    );
+    this.active.set(queued.id, handle);
+    const result = await handle.done;
+    this.active.delete(queued.id);
+
+    if (result.ok && !result.text && sessionId) {
+      // A stale resume id can make some CLIs exit cleanly with nothing; retry fresh next time.
+      this.store.clearSession(bot.id, thread.id);
+    }
+    if (!result.ok && sessionId && result.error && /session|resume|conversation/i.test(result.error)) {
+      this.store.clearSession(bot.id, thread.id);
+    }
+
+    liveText = result.text || (result.cancelled ? "_Stopped._" : result.error ? "" : "_(no reply)_");
+    flush(true);
+    run = this.store.updateRun(queued.id, {
+      status: result.cancelled ? "cancelled" : result.ok ? "succeeded" : "failed",
+      sessionId: result.sessionId,
+      error: result.error,
+      inputTokens: result.usage.inputTokens ?? null,
+      outputTokens: result.usage.outputTokens ?? null,
+      costUsd: result.usage.costUsd ?? null,
+      endedAt: new Date().toISOString(),
+    })!;
+    this.bus.emit({ type: "run.updated", run });
+
+    if (result.ok && thread.kind === "channel" && result.text && t.hops < this.opts.maxHops) {
+      const nextBots = extractMentions(result.text, members).filter((b) => b.id !== bot.id);
+      for (const next of nextBots) {
+        void this.trigger({ thread, bot: next, text: result.text, author: `@${bot.handle}`, hops: t.hops + 1, triggerMessageId: reply.id });
+      }
+    }
+    return run;
+  }
+
+  /** Waits for every run in a list (CLI helper). */
+  async settle(runs: Promise<Run>[]): Promise<Run[]> {
+    return Promise.all(runs);
+  }
+}

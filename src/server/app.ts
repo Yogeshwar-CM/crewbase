@@ -1,0 +1,277 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { serve, type ServerType } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono, type Context } from "hono";
+import { streamSSE } from "hono/streaming";
+import type { Paths } from "../core/paths.js";
+import { Crew, NotFound, UserError, type CrewOptions } from "../engine/crew.js";
+import { readMemory, writeMemory } from "../engine/memory.js";
+import { Scheduler } from "../engine/scheduler.js";
+import { SKILL_NAME } from "../engine/skills.js";
+import { botHome } from "../core/paths.js";
+import { detectProviders } from "../providers/index.js";
+
+export const VERSION = "0.1.0";
+
+export function loadToken(paths: Paths): string {
+  if (process.env.CREWBASE_TOKEN) return process.env.CREWBASE_TOKEN;
+  if (existsSync(paths.token)) return readFileSync(paths.token, "utf8").trim();
+  const token = randomBytes(24).toString("hex");
+  writeFileSync(paths.token, token, { mode: 0o600 });
+  return token;
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+function webRoot(): string | null {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const candidate of [join(here, "..", "web"), join(here, "..", "..", "dist", "web")]) {
+    if (existsSync(join(candidate, "index.html"))) return candidate;
+  }
+  return null;
+}
+
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+export interface AppOptions extends CrewOptions {
+  /** Extra origins allowed to call the API (the Vite dev server). */
+  allowOrigins?: string[];
+}
+
+export function createApp(paths: Paths, token: string, options: AppOptions = {}) {
+  const crew = new Crew(paths, options);
+  const scheduler = new Scheduler(crew);
+  scheduler.start();
+  const app = new Hono();
+
+  // Block DNS-rebinding and cross-site requests: only local Host headers, only same-origin (or allowed) Origins.
+  app.use("*", async (c, next) => {
+    const host = (c.req.header("host") ?? "").replace(/:\d+$/, "");
+    if (host && !LOCAL_HOSTS.has(host)) return c.json({ error: "crewbase only answers on localhost" }, 403);
+    const origin = c.req.header("origin");
+    if (origin) {
+      let ok = false;
+      try {
+        const url = new URL(origin);
+        ok = LOCAL_HOSTS.has(url.hostname) && (url.host === c.req.header("host") || (options.allowOrigins ?? []).includes(origin));
+      } catch {
+        ok = false;
+      }
+      if (!ok) return c.json({ error: "cross-origin request blocked" }, 403);
+    }
+    await next();
+  });
+
+  app.get("/api/health", (c) => c.json({ ok: true, version: VERSION }));
+
+  app.use("/api/*", async (c, next) => {
+    const given = c.req.header("x-crewbase-token") ?? c.req.query("token") ?? "";
+    if (!safeEqual(given, token)) return c.json({ error: "missing or wrong crewbase token" }, 401);
+    await next();
+  });
+
+  app.onError((err, c) => {
+    if (err instanceof UserError) return c.json({ error: err.message }, 400);
+    if (err instanceof NotFound) return c.json({ error: err.message }, 404);
+    if (err instanceof SyntaxError) return c.json({ error: "Body must be JSON" }, 400);
+    console.error(err);
+    return c.json({ error: "internal error" }, 500);
+  });
+
+  const body = async (c: Context): Promise<Record<string, any>> => {
+    const data = await c.req.json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new UserError("Body must be a JSON object");
+    return data;
+  };
+
+  app.get("/api/providers", async (c) => c.json(await detectProviders()));
+
+  // bots
+  app.get("/api/bots", (c) => c.json(crew.store.listBots()));
+  app.post("/api/bots", async (c) => c.json(crew.createBot((await body(c)) as any), 201));
+  app.get("/api/bots/:id", (c) => c.json(crew.requireBot(c.req.param("id"))));
+  app.patch("/api/bots/:id", async (c) => c.json(crew.updateBot(crew.requireBot(c.req.param("id")).id, await body(c))));
+  app.delete("/api/bots/:id", (c) => {
+    const bot = crew.requireBot(c.req.param("id"));
+    for (const r of crew.store.listRoutines().filter((r) => r.botId === bot.id)) scheduler.delete(r.id);
+    crew.deleteBot(bot.id);
+    return c.json({ ok: true });
+  });
+  app.get("/api/bots/:id/memory", (c) => {
+    const bot = crew.requireBot(c.req.param("id"));
+    return c.json({ path: crew.memoryPath(bot), text: readMemory(botHome(paths, bot.handle)) });
+  });
+  app.put("/api/bots/:id/memory", async (c) => {
+    const bot = crew.requireBot(c.req.param("id"));
+    const { text } = await body(c);
+    if (typeof text !== "string") throw new UserError("text must be a string");
+    writeMemory(botHome(paths, bot.handle), text);
+    return c.json({ ok: true });
+  });
+  app.get("/api/bots/:id/runs", (c) => c.json(crew.store.listRuns({ botId: crew.requireBot(c.req.param("id")).id })));
+
+  // threads
+  app.get("/api/threads", (c) => c.json(crew.store.listThreads()));
+  app.post("/api/threads", async (c) => {
+    const { name, botIds } = await body(c);
+    if (!Array.isArray(botIds)) throw new UserError("botIds must be an array");
+    return c.json(crew.createChannel(String(name ?? ""), botIds), 201);
+  });
+  app.patch("/api/threads/:id", async (c) => {
+    const thread = crew.requireThread(c.req.param("id"));
+    const { botIds, name } = await body(c);
+    const patch: { botIds?: string[]; name?: string } = {};
+    if (Array.isArray(botIds)) patch.botIds = botIds.map((b: string) => crew.requireBot(b).id);
+    if (typeof name === "string" && name.trim()) patch.name = name.trim();
+    const updated = crew.store.updateThread(thread.id, patch)!;
+    crew.bus.emit({ type: "thread.updated", thread: updated });
+    return c.json(updated);
+  });
+  app.delete("/api/threads/:id", (c) => {
+    const thread = crew.requireThread(c.req.param("id"));
+    if (thread.kind === "dm") throw new UserError("A bot's DM can't be deleted; delete the bot instead.");
+    crew.store.deleteThread(thread.id);
+    return c.json({ ok: true });
+  });
+  app.get("/api/threads/:id/messages", (c) => {
+    const thread = crew.requireThread(c.req.param("id"));
+    return c.json(crew.store.listMessages(thread.id, Number(c.req.query("limit") ?? 200)));
+  });
+  app.get("/api/threads/:id/runs", (c) => c.json(crew.store.listRuns({ threadId: crew.requireThread(c.req.param("id")).id })));
+  app.post("/api/threads/:id/messages", async (c) => {
+    const { text } = await body(c);
+    if (typeof text !== "string") throw new UserError("text must be a string");
+    const { message, runs } = crew.postUserMessage(c.req.param("id"), text);
+    runs.forEach((r) => r.catch((e) => console.error("run failed", e)));
+    return c.json({ message }, 201);
+  });
+  app.post("/api/threads/:id/reset", (c) => {
+    crew.resetThread(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  // runs
+  app.get("/api/runs/:id", (c) => {
+    const run = crew.store.getRun(c.req.param("id"));
+    if (!run) throw new NotFound("No such run");
+    return c.json({ ...run, events: crew.store.listRunEvents(run.id) });
+  });
+  app.post("/api/runs/:id/cancel", (c) => c.json({ ok: crew.cancelRun(c.req.param("id")) }));
+
+  // routines
+  app.get("/api/routines", (c) => c.json(scheduler.list()));
+  app.post("/api/routines", async (c) => c.json(scheduler.create((await body(c)) as any), 201));
+  app.patch("/api/routines/:id", async (c) => c.json(scheduler.update(c.req.param("id"), await body(c))));
+  app.delete("/api/routines/:id", (c) => {
+    scheduler.delete(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+  app.post("/api/routines/:id/run", (c) => {
+    crew.runRoutine(c.req.param("id")).catch((e) => console.error("routine failed", e));
+    return c.json({ ok: true }, 202);
+  });
+
+  // skills
+  app.get("/api/skills", (c) => c.json(crew.skills.list()));
+  app.get("/api/skills/:name", (c) => {
+    const skill = crew.skills.get(c.req.param("name"));
+    if (!skill) throw new NotFound("No such skill");
+    return c.json(skill);
+  });
+  app.put("/api/skills/:name", async (c) => {
+    const name = c.req.param("name");
+    if (!SKILL_NAME.test(name)) throw new UserError("Skill names use lowercase letters, digits and dashes.");
+    const { description, body: text } = await body(c);
+    if (typeof text !== "string" || !text.trim()) throw new UserError("Skill body is required");
+    return c.json(crew.skills.save({ name, description: String(description ?? ""), body: text }));
+  });
+  app.delete("/api/skills/:name", (c) => {
+    crew.skills.delete(c.req.param("name"));
+    return c.json({ ok: true });
+  });
+
+  // live events
+  app.get("/api/events", (c) =>
+    streamSSE(c, async (stream) => {
+      const queue: string[] = [];
+      let wake: (() => void) | null = null;
+      const off = crew.bus.on((event) => {
+        queue.push(JSON.stringify(event));
+        wake?.();
+      });
+      stream.onAbort(() => {
+        off();
+        wake?.();
+      });
+      await stream.writeSSE({ event: "ready", data: "{}" });
+      while (!stream.aborted) {
+        if (queue.length === 0) {
+          await Promise.race([
+            new Promise<void>((r) => (wake = r)),
+            new Promise<void>((r) => setTimeout(r, 15000)),
+          ]);
+          wake = null;
+          if (queue.length === 0 && !stream.aborted) await stream.writeSSE({ event: "ping", data: "{}" });
+          continue;
+        }
+        const data = queue.shift()!;
+        await stream.writeSSE({ event: "crew", data });
+      }
+      off();
+    }),
+  );
+
+  const root = webRoot();
+  if (root) {
+    app.use("/*", serveStatic({ root }));
+    app.get("*", (c) => c.html(readFileSync(join(root, "index.html"), "utf8")));
+  } else {
+    app.get("/", (c) =>
+      c.text("crewbase API is running. The web UI isn't built: run `npm run build` (or `npm run dev:web` in development)."),
+    );
+  }
+
+  return { app, crew, scheduler };
+}
+
+export interface StartedServer {
+  url: string;
+  port: number;
+  token: string;
+  crew: Crew;
+  scheduler: Scheduler;
+  close(): Promise<void>;
+}
+
+export async function startServer(paths: Paths, opts: AppOptions & { port?: number } = {}): Promise<StartedServer> {
+  const token = loadToken(paths);
+  const { app, crew, scheduler } = createApp(paths, token, opts);
+  const port = opts.port ?? 4747;
+  const server: ServerType = await new Promise((resolve, reject) => {
+    const s = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => resolve(s));
+    s.on("error", reject);
+  });
+  const address = server.address();
+  const actualPort = typeof address === "object" && address ? address.port : port;
+  return {
+    url: `http://127.0.0.1:${actualPort}`,
+    port: actualPort,
+    token,
+    crew,
+    scheduler,
+    close: () =>
+      new Promise<void>((resolve) => {
+        scheduler.stop();
+        crew.close();
+        server.close(() => resolve());
+        (server as any).closeAllConnections?.();
+      }),
+  };
+}

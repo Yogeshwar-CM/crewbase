@@ -1,0 +1,219 @@
+#!/usr/bin/env node
+import { execFile } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { resolvePaths } from "../core/paths.js";
+import type { PermissionLevel, ProviderId } from "../core/types.js";
+import { Crew } from "../engine/crew.js";
+import { Scheduler } from "../engine/scheduler.js";
+import { detectProviders } from "../providers/index.js";
+import { loadToken, startServer, VERSION } from "../server/app.js";
+import { parseArgs, str } from "./args.js";
+import { seedDemo } from "./demo.js";
+
+const HELP = `crewbase ${VERSION} — your AI crew, on the subscriptions you already pay for
+
+Usage
+  crewbase [start] [--port 4747] [--no-open]   start the local server + web dashboard
+  crewbase demo                                 try it with a demo crew (no CLIs needed)
+  crewbase doctor                               check which agent CLIs are installed
+  crewbase bots                                 list bots
+  crewbase bot add <handle> --provider claude|codex|gemini|opencode --job "..."
+                   [--name N] [--emoji E] [--model M] [--permission read-only|workspace|full]
+                   [--workspace DIR]
+  crewbase ask <handle> <message...>            message a bot and print its reply
+  crewbase routines                             list routines
+  crewbase routine add <handle> --name N --schedule "0 9 * * 1-5" --prompt "..."
+  crewbase url                                  print the dashboard URL (with token)
+
+Data lives in ~/.crewbase (set CREWBASE_HOME to change it).`;
+
+function openBrowser(url: string): void {
+  const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+  execFile(cmd, [url], () => undefined);
+}
+
+function fail(message: string): never {
+  console.error(`crewbase: ${message}`);
+  process.exit(1);
+}
+
+async function start(flags: Record<string, string | boolean>, demo = false): Promise<void> {
+  const home = demo ? (process.env.CREWBASE_HOME ?? join(homedir(), ".crewbase-demo")) : undefined;
+  const paths = resolvePaths(home);
+  const port = Number(str(flags, "port") ?? process.env.CREWBASE_PORT ?? (demo ? 4748 : 4747));
+  const devOrigin = process.env.CREWBASE_DEV_ORIGIN;
+  let server;
+  try {
+    server = await startServer(paths, { port, allowOrigins: devOrigin ? [devOrigin] : [] });
+  } catch (e) {
+    const err = e as NodeJS.ErrnoException;
+    if (err.code === "EADDRINUSE") fail(`port ${port} is busy. Is crewbase already running? Try --port ${port + 1}.`);
+    throw e;
+  }
+  if (demo) seedDemo(server.crew, server.scheduler);
+  const link = `${server.url}/#token=${server.token}`;
+  const providers = await detectProviders(false);
+  console.log(`\n  🧑‍🤝‍🧑 crewbase ${VERSION}${demo ? " (demo)" : ""}\n`);
+  console.log(`  Dashboard  ${link}`);
+  console.log(`  Data       ${paths.home}`);
+  console.log(
+    `  Agents     ${providers.map((p) => `${p.installed ? "✓" : "✗"} ${p.label}`).join("   ")}\n`,
+  );
+  if (flags.open !== false) openBrowser(link);
+  const shutdown = async () => {
+    console.log("\n  Stopping crewbase…");
+    await server.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
+
+async function doctor(): Promise<void> {
+  const providers = await detectProviders(false);
+  console.log("Agent CLIs crewbase can drive:\n");
+  for (const p of providers) {
+    console.log(`  ${p.installed ? "✓" : "✗"} ${p.label.padEnd(12)} ${p.installed ? p.version : `not found — ${p.hint}`}`);
+  }
+  const major = Number(process.versions.node.split(".")[0]);
+  console.log(`\n  ${major >= 22 ? "✓" : "✗"} Node ${process.versions.node} ${major >= 22 ? "" : "(need >= 22.5)"}`);
+  if (!providers.some((p) => p.installed)) console.log("\n  Install at least one agent CLI, or run `crewbase demo` to try the mock crew.");
+}
+
+function withCrew<T>(fn: (crew: Crew, scheduler: Scheduler) => T): T {
+  const crew = new Crew(resolvePaths());
+  const scheduler = new Scheduler(crew);
+  try {
+    return fn(crew, scheduler);
+  } finally {
+    // callers that need the crew after an await close it themselves
+  }
+}
+
+async function main(): Promise<void> {
+  const [command = "start", ...rest] = process.argv.slice(2);
+  const { positionals, flags } = parseArgs(rest, ["open"]);
+
+  switch (command) {
+    case "start":
+      return start(flags);
+    case "demo":
+      return start(flags, true);
+    case "doctor":
+      return doctor();
+    case "url": {
+      const paths = resolvePaths();
+      const port = Number(str(flags, "port") ?? process.env.CREWBASE_PORT ?? 4747);
+      console.log(`http://127.0.0.1:${port}/#token=${loadToken(paths)}`);
+      return;
+    }
+    case "bots":
+      return withCrew((crew) => {
+        const bots = crew.store.listBots();
+        if (!bots.length) console.log("No bots yet. Create one: crewbase bot add scout --provider claude --job \"...\"");
+        for (const b of bots) console.log(`${b.emoji} @${b.handle.padEnd(14)} ${b.provider.padEnd(9)} ${b.permission.padEnd(10)} ${b.job}`);
+        crew.close();
+      });
+    case "bot": {
+      const [sub, handle] = positionals;
+      if (sub !== "add" || !handle) fail("usage: crewbase bot add <handle> --provider claude --job \"...\"");
+      return withCrew((crew) => {
+        try {
+          const bot = crew.createBot({
+            handle,
+            provider: (str(flags, "provider") ?? "") as ProviderId,
+            job: str(flags, "job") ?? "",
+            name: str(flags, "name"),
+            emoji: str(flags, "emoji"),
+            model: str(flags, "model"),
+            permission: str(flags, "permission") as PermissionLevel | undefined,
+            workspace: str(flags, "workspace"),
+          });
+          console.log(`Created ${bot.emoji} @${bot.handle} on ${bot.provider}. Workspace: ${bot.workspace}`);
+        } catch (e) {
+          fail((e as Error).message);
+        } finally {
+          crew.close();
+        }
+      });
+    }
+    case "ask": {
+      const [handle, ...words] = positionals;
+      if (!handle || !words.length) fail("usage: crewbase ask <handle> <message...>");
+      const crew = new Crew(resolvePaths());
+      try {
+        const bot = crew.requireBot(handle.replace(/^@/, ""));
+        const dm = crew.store.findDm(bot.id);
+        if (!dm) fail(`@${bot.handle} has no DM thread`);
+        let printed = 0;
+        crew.bus.on((event) => {
+          if (event.type === "message.updated" && event.message.botId === bot.id && event.message.threadId === dm.id) {
+            const text = event.message.text;
+            if (text.startsWith(text.slice(0, printed)) && text.length > printed) {
+              process.stdout.write(text.slice(printed));
+              printed = text.length;
+            }
+          }
+          if (event.type === "run.event" && event.event.type === "tool") {
+            process.stderr.write(`\n  · ${event.event.name}\n`);
+          }
+        });
+        const { runs } = crew.postUserMessage(dm.id, words.join(" "));
+        const [run] = await crew.settle(runs);
+        process.stdout.write("\n");
+        if (run.status !== "succeeded") fail(run.error ?? `run ${run.status}`);
+      } catch (e) {
+        fail((e as Error).message);
+      } finally {
+        crew.close();
+      }
+      return;
+    }
+    case "routines":
+      return withCrew((crew, scheduler) => {
+        const list = scheduler.list();
+        if (!list.length) console.log("No routines yet.");
+        for (const r of list) {
+          const bot = crew.store.getBot(r.botId);
+          console.log(`${r.enabled ? "▶" : "⏸"} ${r.name.padEnd(20)} @${bot?.handle ?? "?"}  ${r.schedule}  ${r.prompt.slice(0, 60)}`);
+        }
+        crew.close();
+      });
+    case "routine": {
+      const [sub, handle] = positionals;
+      if (sub !== "add" || !handle) fail('usage: crewbase routine add <handle> --name N --schedule "0 9 * * *" --prompt "..."');
+      return withCrew((crew, scheduler) => {
+        try {
+          const bot = crew.requireBot(handle.replace(/^@/, ""));
+          const r = scheduler.create({
+            botId: bot.id,
+            name: str(flags, "name") ?? "",
+            schedule: str(flags, "schedule") ?? "",
+            prompt: str(flags, "prompt") ?? "",
+          });
+          console.log(`Created routine “${r.name}” for @${bot.handle} (${r.schedule}). It runs while \`crewbase\` is running.`);
+        } catch (e) {
+          fail((e as Error).message);
+        } finally {
+          scheduler.stop();
+          crew.close();
+        }
+      });
+    }
+    case "help":
+    case "--help":
+    case "-h":
+      console.log(HELP);
+      return;
+    case "--version":
+    case "-v":
+      console.log(VERSION);
+      return;
+    default:
+      console.log(HELP);
+      process.exit(1);
+  }
+}
+
+main().catch((e) => fail(e instanceof Error ? e.message : String(e)));

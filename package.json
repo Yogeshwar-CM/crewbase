@@ -1,0 +1,59 @@
+{
+  "name": "crewbase",
+  "version": "0.1.0",
+  "description": "Your AI crew, on the subscriptions you already pay for. Open-source, local-first Grok Bot alternative that runs persistent bots on Claude Code, Codex, Gemini CLI and opencode.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "crewbase": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "dev": "tsx watch src/cli/index.ts start --no-open",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "tsc -p tsconfig.build.json && vite build --config web/vite.config.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
+    "test": "vitest run",
+    "start": "node dist/cli/index.js"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "opencode",
+    "grok-bot-alternative",
+    "local-first",
+    "agents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yogeshwar-CM/crewbase.git"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "croner": "^11.1.0",
+    "hono": "^5.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

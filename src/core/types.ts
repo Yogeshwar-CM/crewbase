@@ -1,0 +1,93 @@
+export type ProviderId = "claude" | "codex" | "gemini" | "opencode" | "mock";
+
+export type PermissionLevel = "read-only" | "workspace" | "full";
+
+export interface Bot {
+  id: string;
+  handle: string;
+  name: string;
+  emoji: string;
+  job: string;
+  provider: ProviderId;
+  model: string | null;
+  permission: PermissionLevel;
+  workspace: string;
+  skills: string[];
+  createdAt: string;
+}
+
+export type ThreadKind = "dm" | "channel";
+
+export interface Thread {
+  id: string;
+  kind: ThreadKind;
+  name: string;
+  botIds: string[];
+  createdAt: string;
+}
+
+export type MessageRole = "user" | "bot" | "system";
+
+export interface Message {
+  id: string;
+  threadId: string;
+  role: MessageRole;
+  botId: string | null;
+  text: string;
+  runId: string | null;
+  createdAt: string;
+}
+
+export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+
+export interface Run {
+  id: string;
+  botId: string;
+  threadId: string;
+  messageId: string | null;
+  routineId: string | null;
+  status: RunStatus;
+  sessionId: string | null;
+  error: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  costUsd: number | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface Routine {
+  id: string;
+  botId: string;
+  threadId: string;
+  name: string;
+  schedule: string;
+  prompt: string;
+  enabled: boolean;
+  lastRunAt: string | null;
+  createdAt: string;
+}
+
+export interface Skill {
+  name: string;
+  description: string;
+  body: string;
+}
+
+export type CrewEvent =
+  | { type: "session"; sessionId: string }
+  | { type: "text"; text: string }
+  | { type: "tool"; id: string; name: string; input: unknown }
+  | { type: "tool_result"; id: string; output: string; isError: boolean }
+  | { type: "usage"; inputTokens?: number; outputTokens?: number; costUsd?: number }
+  | { type: "error"; message: string }
+  | { type: "done"; text?: string };
+
+export type BusEvent =
+  | { type: "message.created"; message: Message }
+  | { type: "message.updated"; message: Message }
+  | { type: "run.updated"; run: Run }
+  | { type: "run.event"; runId: string; event: CrewEvent }
+  | { type: "routine.updated"; routine: Routine }
+  | { type: "bot.updated"; bot: Bot }
+  | { type: "thread.updated"; thread: Thread };
