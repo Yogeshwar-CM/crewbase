@@ -1,51 +1,57 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
-  buildPresetLayout,
+  Columns2,
+  FolderTree,
+  GitCompareArrows,
+  GitPullRequest,
+  Hash,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  Rows2,
+  SlidersHorizontal,
+  Terminal,
+  X,
+} from "lucide-react";
+import {
   closePane,
   findLeaf,
   listLeaves,
   setSplitRatio,
   splitPane,
   updatePane,
-  type BuiltinPresetId,
   type LayoutNode,
   type LeafNode,
   type PaneConfig,
   type PaneKind,
-  type SavedLayoutPreset,
 } from "../layout";
 import { ThreadView } from "../pages/ThreadView";
-import { crewStore } from "../store";
+import { crewStore, formatSessionTitle } from "../store";
 import type { Bot, CrewEvent, Message, Run, Skill, Thread } from "../types";
-import { BotAvatar } from "./BotAvatar";
 import { DiffPane } from "./DiffPane";
 import { FilesPane } from "./FilesPane";
-import {
-  ChatIcon,
-  CloseIcon,
-  FolderIcon,
-  GearIcon,
-  GitDiffIcon,
-  HashIcon,
-  LayoutGridIcon,
-  MaximizeIcon,
-  MenuIcon,
-  MinimizeIcon,
-  PlusIcon,
-  PullRequestIcon,
-  ResetIcon,
-  SplitDownIcon,
-  SplitRightIcon,
-  TerminalIcon,
-} from "./Icons";
-import { ProviderBadge } from "./ProviderBadge";
+import { Orb, botHue, botHueStyle, type OrbState } from "./Orb";
 import { PrsPane } from "./PrsPane";
 import { TerminalPane } from "./TerminalPane";
+import {
+  cn,
+  DURATIONS,
+  EASE_OUT,
+  IconButton,
+  Menu,
+  SPRING_LAYOUT,
+  useReducedMotion,
+  type MenuEntry,
+} from "./ui";
 
-interface WorkspaceGridProps {
+export interface WorkspaceGridProps {
   root: LayoutNode;
   activePaneId: string;
-  customPresets: SavedLayoutPreset[];
+  maximizedPaneId: string | null;
   bots: Bot[];
   threads: Thread[];
   skills: Skill[];
@@ -54,35 +60,40 @@ interface WorkspaceGridProps {
   runsById: Record<string, Run>;
   eventsByRunId: Record<string, CrewEvent[]>;
   fetchedRunDetails: Record<string, boolean>;
+  runningBotIds: Set<string>;
+  failedBotIds: Set<string>;
   onChangeLayout: (next: LayoutNode) => void;
   onChangeActivePane: (paneId: string) => void;
-  onSavePreset: (name: string) => void;
-  onDeletePreset: (id: string) => void;
+  onChangeMaximizedPane: (paneId: string | null) => void;
+  onCreateSession: (bot: Bot) => void;
   onOpenMobileSidebar: () => void;
   onOpenBotSettings: (bot: Bot) => void;
   onOpenChannelSettings: (thread: Thread) => void;
 }
 
-const PANE_KINDS: { id: PaneKind; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: "thread", label: "Chat", icon: ChatIcon },
-  { id: "diff", label: "Diff", icon: GitDiffIcon },
-  { id: "files", label: "Files", icon: FolderIcon },
-  { id: "prs", label: "PRs", icon: PullRequestIcon },
-  { id: "terminal", label: "Terminal", icon: TerminalIcon },
-];
+const PANE_KIND_META: Record<
+  PaneKind,
+  { label: string; Icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }> }
+> = {
+  thread: { label: "Chat", Icon: MessageSquare },
+  diff: { label: "Diff", Icon: GitCompareArrows },
+  files: { label: "Files", Icon: FolderTree },
+  prs: { label: "PRs", Icon: GitPullRequest },
+  terminal: { label: "Terminal", Icon: Terminal },
+};
 
-const BUILTIN_PRESETS: { id: BuiltinPresetId; label: string }[] = [
-  { id: "single", label: "Single" },
-  { id: "dual", label: "Dual" },
-  { id: "workbench", label: "Workbench" },
-  { id: "review", label: "PR Review" },
-  { id: "quad", label: "Quad" },
-];
+const PANE_KIND_ORDER: PaneKind[] = ["thread", "diff", "files", "prs", "terminal"];
+
+function dirBasename(cwd: string): string {
+  if (!cwd) return "workspace";
+  const parts = cwd.split("/").filter(Boolean);
+  return parts[parts.length - 1] ?? cwd;
+}
 
 export function WorkspaceGrid({
   root,
   activePaneId,
-  customPresets,
+  maximizedPaneId,
   bots,
   threads,
   skills,
@@ -91,46 +102,37 @@ export function WorkspaceGrid({
   runsById,
   eventsByRunId,
   fetchedRunDetails,
+  runningBotIds,
+  failedBotIds,
   onChangeLayout,
   onChangeActivePane,
-  onSavePreset,
-  onDeletePreset,
+  onChangeMaximizedPane,
+  onCreateSession,
   onOpenMobileSidebar,
   onOpenBotSettings,
   onOpenChannelSettings,
 }: WorkspaceGridProps) {
-  const [maximizedPaneId, setMaximizedPaneId] = useState<string | null>(null);
-  const [savingPreset, setSavingPreset] = useState(false);
-  const [presetName, setPresetName] = useState("");
-  const [customPathPaneId, setCustomPathPaneId] = useState<string | null>(null);
-  const [customPathDraft, setCustomPathDraft] = useState("");
+  const reduced = useReducedMotion();
+  const mountedRef = useRef(false);
+  const [draggingSplitId, setDraggingSplitId] = useState<string | null>(null);
+  const [openMenuLeafId, setOpenMenuLeafId] = useState<string | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+  }, []);
 
   const leaves = useMemo(() => listLeaves(root), [root]);
   const paneCount = leaves.length;
   const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
   const threadsById = useMemo(() => new Map(threads.map((t) => [t.id, t])), [threads]);
-
-  // Distinct bot workspaces available for Diff / Files / PRs / Terminal panes
-  const workspaceOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const opts: { label: string; path: string }[] = [];
-    for (const b of bots) {
-      if (b.workspace && !seen.has(b.workspace)) {
-        seen.add(b.workspace);
-        opts.push({ label: `${b.name} (${b.workspace.split("/").pop() || b.workspace})`, path: b.workspace });
-      }
-    }
-    return opts;
-  }, [bots]);
-
-  const defaultCwd = workspaceOptions[0]?.path ?? "";
+  const defaultCwd = bots[0]?.workspace ?? "";
 
   // Clear maximize if that pane was closed
   useEffect(() => {
     if (maximizedPaneId && !findLeaf(root, maximizedPaneId)) {
-      setMaximizedPaneId(null);
+      onChangeMaximizedPane(null);
     }
-  }, [root, maximizedPaneId]);
+  }, [root, maximizedPaneId, onChangeMaximizedPane]);
 
   const handleSplit = useCallback(
     (targetId: string, direction: "horizontal" | "vertical", kind?: PaneKind) => {
@@ -144,74 +146,49 @@ export function WorkspaceGrid({
             : "terminal"
           : "thread");
 
-      // Pick a second thread when splitting a chat pane into another chat pane
       let nextThreadId = target?.pane.threadId ?? threads[0]?.id ?? null;
       if (nextKind === "thread" && threads.length > 1) {
         const openIds = new Set(leaves.map((l) => l.pane.threadId).filter(Boolean));
-        const other = threads.find((t) => !openIds.has(t.id)) ?? threads.find((t) => t.id !== nextThreadId);
+        const other =
+          threads.find((t) => !openIds.has(t.id)) ?? threads.find((t) => t.id !== nextThreadId);
         if (other) nextThreadId = other.id;
       }
 
       const newPane: PaneConfig = {
         kind: nextKind,
-        threadId: nextKind === "thread" ? nextThreadId : target?.pane.threadId ?? threads[0]?.id ?? null,
+        threadId:
+          nextKind === "thread"
+            ? nextThreadId
+            : target?.pane.threadId ?? threads[0]?.id ?? null,
         cwd: target?.pane.cwd || defaultCwd,
       };
       const res = splitPane(root, targetId, direction, newPane);
-      setMaximizedPaneId(null);
+      onChangeMaximizedPane(null);
       onChangeLayout(res.root);
       onChangeActivePane(res.newPaneId);
     },
-    [root, leaves, threads, defaultCwd, onChangeLayout, onChangeActivePane],
+    [root, leaves, threads, defaultCwd, onChangeLayout, onChangeActivePane, onChangeMaximizedPane],
   );
 
   const handleClose = useCallback(
     (targetId: string) => {
       if (paneCount <= 1) return;
       const next = closePane(root, targetId);
-      if (maximizedPaneId === targetId) setMaximizedPaneId(null);
+      if (maximizedPaneId === targetId) onChangeMaximizedPane(null);
       onChangeLayout(next);
       if (activePaneId === targetId) {
         const remaining = listLeaves(next);
         if (remaining[0]) onChangeActivePane(remaining[0].id);
       }
     },
-    [root, paneCount, activePaneId, maximizedPaneId, onChangeLayout, onChangeActivePane],
+    [root, paneCount, activePaneId, maximizedPaneId, onChangeLayout, onChangeActivePane, onChangeMaximizedPane],
   );
-
-  // Keyboard shortcuts: Cmd/Ctrl+\ split right, Cmd/Ctrl+Shift+\ split down, Cmd/Ctrl+Shift+W close pane
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      if (e.key === "\\") {
-        e.preventDefault();
-        handleSplit(activePaneId, e.shiftKey ? "vertical" : "horizontal");
-      } else if (e.shiftKey && e.key.toLowerCase() === "w" && paneCount > 1) {
-        e.preventDefault();
-        handleClose(activePaneId);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [activePaneId, paneCount, handleSplit, handleClose]);
-
-  const applyPreset = (presetId: BuiltinPresetId) => {
-    const activeLeaf = findLeaf(root, activePaneId);
-    const primaryThreadId = activeLeaf?.pane.threadId ?? threads[0]?.id ?? null;
-    const secondaryThreadId =
-      threads.find((t) => t.id !== primaryThreadId)?.id ?? primaryThreadId;
-    const cwd = activeLeaf?.pane.cwd || defaultCwd;
-    const built = buildPresetLayout(presetId, { primaryThreadId, secondaryThreadId, cwd });
-    setMaximizedPaneId(null);
-    onChangeLayout(built.root);
-    onChangeActivePane(built.activePaneId);
-  };
 
   // Send a review/code prompt from Diff/Files/PRs straight into an open chat pane
   const sendPromptToBot = useCallback(
     async (prompt: string) => {
       const chatLeaf = leaves.find((l) => l.pane.kind === "thread" && l.pane.threadId);
-      let threadId = chatLeaf?.pane.threadId ?? threads[0]?.id ?? null;
+      const threadId = chatLeaf?.pane.threadId ?? threads[0]?.id ?? null;
       if (!threadId) {
         crewStore.pushToast("Create a bot first to send prompts.", "error");
         return;
@@ -232,219 +209,297 @@ export function WorkspaceGrid({
     [leaves, threads, root, activePaneId, defaultCwd, onChangeLayout, onChangeActivePane],
   );
 
-  const threadLabel = (t: Thread): string => {
-    if (t.kind === "channel") return `#${t.name}`;
-    const b = t.botIds[0] ? botsById.get(t.botIds[0]) : undefined;
-    return b ? `${b.name} (@${b.handle})` : t.name;
-  };
-
-  const renderLeaf = (leaf: LeafNode) => {
+  const renderLeaf = (leaf: LeafNode, isMaximizedView = false) => {
     const isActive = leaf.id === activePaneId;
     const isMax = maximizedPaneId === leaf.id;
     const pane = leaf.pane;
-    const thread = pane.threadId ? threadsById.get(pane.threadId) ?? threads[0] ?? null : threads[0] ?? null;
-    const dmBot = thread?.kind === "dm" && thread.botIds[0] ? botsById.get(thread.botIds[0]) : undefined;
+    const thread = pane.threadId
+      ? threadsById.get(pane.threadId) ?? threads[0] ?? null
+      : threads[0] ?? null;
+    const dmBot =
+      thread?.kind === "dm" && thread.botIds[0] ? botsById.get(thread.botIds[0]) : undefined;
+    const channelFirstBot =
+      thread?.kind === "channel" && thread.botIds[0] ? botsById.get(thread.botIds[0]) : undefined;
     const paneCwd = pane.cwd || dmBot?.workspace || defaultCwd;
+    const cwdBot = bots.find((b) => b.workspace === paneCwd);
+
+    const accentBot = pane.kind === "thread" ? (dmBot ?? channelFirstBot) : (cwdBot ?? dmBot);
+    const paneHue = accentBot ? botHue(accentBot) : null;
+
+    const dmOrbState: OrbState = dmBot
+      ? runningBotIds.has(dmBot.id)
+        ? "running"
+        : failedBotIds.has(dmBot.id)
+          ? "failed"
+          : "idle"
+      : "idle";
+
+    const menuItems: MenuEntry[] = [
+      { type: "label", label: "Switch view" },
+      ...PANE_KIND_ORDER.map((k): MenuEntry => {
+        const MetaIcon = PANE_KIND_META[k].Icon;
+        return {
+          id: `kind-${k}`,
+          label: PANE_KIND_META[k].label,
+          icon: <MetaIcon size={14} strokeWidth={1.75} />,
+          checked: pane.kind === k,
+          onSelect: () => {
+            onChangeLayout(
+              updatePane(root, leaf.id, {
+                kind: k,
+                threadId: pane.threadId ?? threads[0]?.id ?? null,
+                cwd: paneCwd,
+              }),
+            );
+          },
+        };
+      }),
+      ...(pane.kind === "thread" && thread
+        ? ([
+            { type: "separator" },
+            ...(dmBot
+              ? [
+                  {
+                    id: "new-session",
+                    label: "New session",
+                    icon: <Plus size={14} strokeWidth={1.75} />,
+                    shortcut: ["mod", "N"],
+                    onSelect: () => onCreateSession(dmBot),
+                  },
+                ]
+              : []),
+            {
+              id: "reset-context",
+              label: "Reset context",
+              icon: <RotateCcw size={14} strokeWidth={1.75} />,
+              onSelect: () => void crewStore.resetThread(thread.id),
+            },
+            {
+              id: "thread-settings",
+              label: thread.kind === "dm" ? "Bot settings" : "Channel settings",
+              icon: <SlidersHorizontal size={14} strokeWidth={1.75} />,
+              onSelect: () => {
+                if (thread.kind === "dm" && dmBot) onOpenBotSettings(dmBot);
+                else onOpenChannelSettings(thread);
+              },
+            },
+          ] as MenuEntry[])
+        : []),
+      { type: "separator" },
+      {
+        id: "split-right",
+        label: "Split right",
+        icon: <Columns2 size={14} strokeWidth={1.75} />,
+        shortcut: ["mod", "\\"],
+        onSelect: () => handleSplit(leaf.id, "horizontal"),
+      },
+      {
+        id: "split-down",
+        label: "Split down",
+        icon: <Rows2 size={14} strokeWidth={1.75} />,
+        shortcut: ["mod", "shift", "\\"],
+        onSelect: () => handleSplit(leaf.id, "vertical"),
+      },
+      ...(paneCount > 1 || isMax
+        ? ([
+            {
+              id: "maximize",
+              label: isMax ? "Restore split layout" : "Maximize pane",
+              icon: isMax ? (
+                <Minimize2 size={14} strokeWidth={1.75} />
+              ) : (
+                <Maximize2 size={14} strokeWidth={1.75} />
+              ),
+              shortcut: ["mod", "shift", "M"],
+              onSelect: () => onChangeMaximizedPane(isMax ? null : leaf.id),
+            },
+          ] as MenuEntry[])
+        : []),
+      ...(paneCount > 1
+        ? ([
+            {
+              id: "close",
+              label: "Close pane",
+              icon: <X size={14} strokeWidth={1.75} />,
+              shortcut: ["mod", "W"],
+              danger: true,
+              onSelect: () => handleClose(leaf.id),
+            },
+          ] as MenuEntry[])
+        : []),
+    ];
+
+    const KindIcon = PANE_KIND_META[pane.kind].Icon;
+    const isMenuOpen = openMenuLeafId === leaf.id;
+    const showActions = isActive || isMenuOpen;
 
     return (
-      <div
+      <motion.div
         key={leaf.id}
+        initial={
+          !mountedRef.current || reduced
+            ? false
+            : isMaximizedView
+              ? { opacity: 0.92, scale: 0.985 }
+              : { opacity: 0, scale: 0.988 }
+        }
+        animate={{ opacity: 1, scale: 1 }}
+        transition={
+          reduced
+            ? { duration: DURATIONS.reducedFade }
+            : isMaximizedView
+              ? SPRING_LAYOUT
+              : { duration: DURATIONS.menu, ease: EASE_OUT }
+        }
+        style={paneHue !== null ? botHueStyle(paneHue) : undefined}
         onMouseDown={() => {
           if (activePaneId !== leaf.id) onChangeActivePane(leaf.id);
         }}
-        className={`h-full w-full flex flex-col min-w-0 min-h-0 bg-app overflow-hidden relative ${
-          paneCount > 1 && isActive ? "ring-1 ring-inset ring-border-strong" : ""
-        }`}
+        className="group/pane h-full w-full flex flex-col min-w-0 min-h-0 bg-app overflow-hidden relative"
       >
-        {/* Pane Chrome Header */}
+        {/* Single 34px Pane Header */}
         <div
-          className={`h-9 px-2 flex items-center justify-between gap-2 border-b shrink-0 select-none ${
-            isActive && paneCount > 1
-              ? "bg-elevated/80 border-border-default"
-              : "bg-sidebar/80 border-border-subtle"
-          }`}
+          className={cn(
+            "h-[34px] px-2.5 flex items-center justify-between gap-2 border-b border-subtle shrink-0 select-none relative transition-colors duration-[90ms]",
+            isActive ? "bg-sidebar/75" : "bg-app",
+          )}
         >
-          {/* Left: View Switcher + Context */}
-          <div className="flex items-center gap-1.5 min-w-0">
-            <div className="inline-flex items-center rounded-md bg-app/70 border border-border-subtle p-0.5 shrink-0">
-              {PANE_KINDS.map((k) => {
-                const Icon = k.icon;
-                const selected = pane.kind === k.id;
-                return (
-                  <button
-                    key={k.id}
-                    type="button"
-                    onClick={() =>
-                      onChangeLayout(
-                        updatePane(root, leaf.id, {
-                          kind: k.id,
-                          threadId: pane.threadId ?? threads[0]?.id ?? null,
-                          cwd: paneCwd,
-                        }),
-                      )
-                    }
-                    title={k.label}
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${
-                      selected
-                        ? "bg-active text-fg"
-                        : "text-fg-muted hover:text-fg hover:bg-hover/60"
-                    }`}
-                  >
-                    <Icon className="w-3 h-3 shrink-0" />
-                    <span className="hidden lg:inline">{k.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+          {/* Focused pane 1px top accent line in bot's hue */}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] transition-opacity duration-[140ms]",
+              isActive ? "opacity-100" : "opacity-0",
+              paneHue !== null ? "bot-accent-line" : "bg-brand",
+            )}
+          />
 
-            {/* Thread selector OR Workspace selector */}
+          {/* Left: Kind icon / Orb + Title */}
+          <div
+            className={cn(
+              "flex items-center gap-2 min-w-0 flex-1 text-[12.5px] transition-opacity duration-[90ms]",
+              isActive ? "opacity-100" : "opacity-60 group-hover/pane:opacity-85",
+            )}
+          >
             {pane.kind === "thread" ? (
-              <div className="flex items-center gap-1.5 min-w-0">
-                {dmBot ? (
-                  <BotAvatar icon={dmBot.emoji} name={dmBot.name} provider={dmBot.provider} size="xs" />
-                ) : thread?.kind === "channel" ? (
-                  <HashIcon className="w-3.5 h-3.5 text-fg-muted shrink-0" />
-                ) : null}
-                <select
-                  value={thread?.id ?? ""}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
-                    const nextThread = threadsById.get(nextId);
-                    const nextBot = nextThread?.kind === "dm" ? botsById.get(nextThread.botIds[0]) : undefined;
-                    onChangeLayout(
-                      updatePane(root, leaf.id, {
-                        threadId: nextId,
-                        cwd: nextBot?.workspace || paneCwd,
-                      }),
-                    );
-                  }}
-                  aria-label="Select session"
-                  className="bg-transparent text-[12px] font-medium text-fg hover:bg-hover rounded px-1 py-0.5 max-w-[180px] truncate cursor-pointer focus:outline-none"
-                >
-                  {threads.map((t) => (
-                    <option key={t.id} value={t.id} className="bg-surface text-fg">
-                      {threadLabel(t)}
-                    </option>
-                  ))}
-                </select>
-                {dmBot && <ProviderBadge provider={dmBot.provider} compact />}
-              </div>
-            ) : customPathPaneId === leaf.id ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const v = customPathDraft.trim();
-                  if (v) onChangeLayout(updatePane(root, leaf.id, { cwd: v }));
-                  setCustomPathPaneId(null);
-                }}
-                className="flex items-center gap-1 min-w-0"
-              >
-                <input
-                  type="text"
-                  autoFocus
-                  value={customPathDraft}
-                  onChange={(e) => setCustomPathDraft(e.target.value)}
-                  onBlur={() => setCustomPathPaneId(null)}
-                  placeholder="/path/to/repo"
-                  className="px-1.5 py-0.5 rounded bg-app border border-border-strong text-[11px] font-mono text-fg w-44 focus:outline-none"
-                />
-              </form>
+              thread?.kind === "dm" && dmBot ? (
+                <>
+                  <Orb seed={dmBot.handle} hue={botHue(dmBot)} size={16} state={dmOrbState} />
+                  <span
+                    className={cn(
+                      "font-medium truncate shrink-0",
+                      isActive ? "bot-name-tint" : "text-secondary",
+                    )}
+                  >
+                    {dmBot.name}
+                  </span>
+                  <span className="text-muted/60 shrink-0">·</span>
+                  <span className="text-secondary truncate">
+                    {formatSessionTitle(thread, dmBot)}
+                  </span>
+                </>
+              ) : thread?.kind === "channel" ? (
+                <>
+                  <Hash size={14} strokeWidth={1.75} className="text-muted shrink-0" />
+                  <span className="font-medium text-primary truncate">{thread.name}</span>
+                  <span className="text-[11px] text-muted tabular-nums shrink-0">
+                    {thread.botIds.length}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <MessageSquare size={14} strokeWidth={1.75} className="text-muted shrink-0" />
+                  <span className="font-medium text-secondary truncate">Chat</span>
+                </>
+              )
             ) : (
-              <div className="flex items-center gap-1 min-w-0">
-                <select
-                  value={workspaceOptions.some((o) => o.path === paneCwd) ? paneCwd : "__custom__"}
-                  onChange={(e) => {
-                    if (e.target.value === "__enter__") {
-                      setCustomPathDraft(paneCwd);
-                      setCustomPathPaneId(leaf.id);
-                      return;
-                    }
-                    onChangeLayout(updatePane(root, leaf.id, { cwd: e.target.value }));
-                  }}
-                  aria-label="Select workspace"
-                  title={paneCwd}
-                  className="bg-transparent text-[11.5px] font-mono text-fg-secondary hover:text-fg hover:bg-hover rounded px-1 py-0.5 max-w-[185px] truncate cursor-pointer focus:outline-none"
-                >
-                  {!workspaceOptions.some((o) => o.path === paneCwd) && paneCwd && (
-                    <option value="__custom__" className="bg-surface text-fg">
-                      {paneCwd.split("/").pop() || paneCwd}
-                    </option>
-                  )}
-                  {workspaceOptions.map((o) => (
-                    <option key={o.path} value={o.path} className="bg-surface text-fg">
-                      {o.label}
-                    </option>
-                  ))}
-                  <option value="__enter__" className="bg-surface text-fg">
-                    Custom path…
-                  </option>
-                </select>
-              </div>
+              <>
+                <KindIcon size={14} strokeWidth={1.75} className="text-muted shrink-0" />
+                <span className="font-medium text-primary shrink-0">
+                  {PANE_KIND_META[pane.kind].label}
+                </span>
+                <span className="text-muted/60 shrink-0">·</span>
+                <span className="font-mono text-[11.5px] text-secondary truncate" title={paneCwd}>
+                  {dirBasename(paneCwd)}
+                </span>
+              </>
             )}
           </div>
 
-          {/* Right: Thread Actions + Split / Maximize / Close */}
-          <div className="flex items-center gap-0.5 shrink-0">
-            {pane.kind === "thread" && thread && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void crewStore.resetThread(thread.id)}
-                  title="Reset CLI session context (keeps memory)"
-                  className="p-1 rounded text-fg-muted hover:text-fg hover:bg-hover transition-colors"
-                >
-                  <ResetIcon className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (thread.kind === "dm" && dmBot) onOpenBotSettings(dmBot);
-                    else onOpenChannelSettings(thread);
-                  }}
-                  title={thread.kind === "dm" ? "Bot settings" : "Channel settings"}
-                  className="p-1 rounded text-fg-muted hover:text-fg hover:bg-hover transition-colors"
-                >
-                  <GearIcon className="w-3.5 h-3.5" />
-                </button>
-                <span className="w-px h-3.5 bg-border-subtle mx-0.5" />
-              </>
+          {/* Right: Actions (visible on focused pane or hover) */}
+          <div
+            className={cn(
+              "flex items-center gap-0.5 shrink-0 transition-opacity duration-[90ms]",
+              showActions
+                ? "opacity-100"
+                : "opacity-0 group-hover/pane:opacity-100 focus-within:opacity-100",
+            )}
+          >
+            <Menu
+              open={isMenuOpen}
+              onOpenChange={(next) => setOpenMenuLeafId(next ? leaf.id : null)}
+              align="end"
+              side="bottom"
+              width={216}
+              items={menuItems}
+              aria-label="Pane view and actions"
+              trigger={
+                <IconButton
+                  label="Switch pane view or actions"
+                  tooltip="View & actions"
+                  size="xs"
+                  active={isMenuOpen}
+                  icon={<MoreHorizontal size={14} strokeWidth={1.75} />}
+                />
+              }
+            />
+
+            <IconButton
+              label="Split right"
+              tooltip="Split right"
+              shortcut={["mod", "\\"]}
+              size="xs"
+              icon={<Columns2 size={13.5} strokeWidth={1.75} />}
+              onClick={() => handleSplit(leaf.id, "horizontal")}
+            />
+
+            <IconButton
+              label="Split down"
+              tooltip="Split down"
+              shortcut={["mod", "shift", "\\"]}
+              size="xs"
+              icon={<Rows2 size={13.5} strokeWidth={1.75} />}
+              onClick={() => handleSplit(leaf.id, "vertical")}
+            />
+
+            {(paneCount > 1 || isMax) && (
+              <IconButton
+                label={isMax ? "Restore layout" : "Maximize pane"}
+                tooltip={isMax ? "Restore layout" : "Maximize pane"}
+                shortcut={["mod", "shift", "M"]}
+                size="xs"
+                active={isMax}
+                icon={
+                  isMax ? (
+                    <Minimize2 size={13.5} strokeWidth={1.75} />
+                  ) : (
+                    <Maximize2 size={13.5} strokeWidth={1.75} />
+                  )
+                }
+                onClick={() => onChangeMaximizedPane(isMax ? null : leaf.id)}
+              />
             )}
 
-            <button
-              type="button"
-              onClick={() => handleSplit(leaf.id, "horizontal")}
-              title="Split right (⌘\)"
-              className="p-1 rounded text-fg-muted hover:text-fg hover:bg-hover transition-colors"
-            >
-              <SplitRightIcon className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSplit(leaf.id, "vertical")}
-              title="Split down (⌘⇧\)"
-              className="p-1 rounded text-fg-muted hover:text-fg hover:bg-hover transition-colors"
-            >
-              <SplitDownIcon className="w-3.5 h-3.5" />
-            </button>
             {paneCount > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setMaximizedPaneId(isMax ? null : leaf.id)}
-                  title={isMax ? "Restore split layout" : "Maximize pane"}
-                  className="p-1 rounded text-fg-muted hover:text-fg hover:bg-hover transition-colors"
-                >
-                  {isMax ? <MinimizeIcon className="w-3.5 h-3.5" /> : <MaximizeIcon className="w-3.5 h-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleClose(leaf.id)}
-                  title="Close pane (⌘⇧W)"
-                  className="p-1 rounded text-fg-muted hover:text-danger-text hover:bg-danger-soft transition-colors"
-                >
-                  <CloseIcon className="w-3.5 h-3.5" />
-                </button>
-              </>
+              <IconButton
+                label="Close pane"
+                tooltip="Close pane"
+                shortcut={["mod", "W"]}
+                size="xs"
+                icon={<X size={13.5} strokeWidth={1.75} />}
+                onClick={() => handleClose(leaf.id)}
+                className="hover:text-danger-text hover:bg-danger-soft"
+              />
             )}
           </div>
         </div>
@@ -468,169 +523,61 @@ export function WorkspaceGrid({
                 onOpenChannelSettings={onOpenChannelSettings}
               />
             ) : (
-              <div className="h-full flex items-center justify-center text-xs text-fg-muted">
+              <div className="h-full flex items-center justify-center text-ui-sm text-muted">
                 No conversation selected.
               </div>
             )
           ) : pane.kind === "diff" ? (
-            <DiffPane cwd={paneCwd} onSendPrompt={sendPromptToBot} />
+            <DiffPane
+              cwd={paneCwd}
+              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+              onSendPrompt={sendPromptToBot}
+            />
           ) : pane.kind === "files" ? (
-            <FilesPane cwd={paneCwd} onSendPrompt={sendPromptToBot} />
+            <FilesPane
+              cwd={paneCwd}
+              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+              onSendPrompt={sendPromptToBot}
+            />
           ) : pane.kind === "prs" ? (
-            <PrsPane cwd={paneCwd} onSendPrompt={sendPromptToBot} />
+            <PrsPane
+              cwd={paneCwd}
+              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+              onSendPrompt={sendPromptToBot}
+            />
           ) : (
-            <TerminalPane cwd={paneCwd} />
+            <TerminalPane
+              cwd={paneCwd}
+              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+            />
           )}
         </div>
-      </div>
+      </motion.div>
     );
   };
 
   const maximizedLeaf = maximizedPaneId ? findLeaf(root, maximizedPaneId) : null;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-app">
-      {/* Top Workbench Bar (Presets + Quick Split Controls) */}
-      <div className="h-10 px-3 flex items-center justify-between gap-2 border-b border-border-subtle bg-sidebar/90 shrink-0 select-none app-drag">
-        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto app-no-drag">
-          <button
-            type="button"
-            onClick={onOpenMobileSidebar}
-            className="md:hidden p-1 rounded text-fg-muted hover:text-fg hover:bg-hover shrink-0"
-            aria-label="Open sidebar"
-          >
-            <MenuIcon className="w-4 h-4" />
-          </button>
-
-          <LayoutGridIcon className="w-3.5 h-3.5 text-fg-muted shrink-0 hidden sm:block" />
-
-          <div className="inline-flex items-center gap-0.5 rounded-md bg-app/80 border border-border-subtle p-0.5">
-            {BUILTIN_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => applyPreset(p.id)}
-                className="px-2 py-0.5 rounded text-[11px] font-medium text-fg-secondary hover:text-fg hover:bg-hover transition-colors whitespace-nowrap"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {customPresets.map((cp) => (
-            <span
-              key={cp.id}
-              className="inline-flex items-center rounded-md bg-elevated border border-border-subtle text-[11px] text-fg-secondary overflow-hidden shrink-0"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setMaximizedPaneId(null);
-                  onChangeLayout(cp.root);
-                  const first = listLeaves(cp.root)[0];
-                  if (first) onChangeActivePane(first.id);
-                }}
-                className="px-2 py-0.5 hover:bg-hover hover:text-fg transition-colors"
-              >
-                {cp.name}
-              </button>
-              <button
-                type="button"
-                onClick={() => onDeletePreset(cp.id)}
-                title={`Delete layout "${cp.name}"`}
-                className="px-1 py-0.5 text-fg-muted hover:text-danger-text hover:bg-danger-soft transition-colors"
-              >
-                ×
-              </button>
-            </span>
-          ))}
-
-          {savingPreset ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const name = presetName.trim();
-                if (name) onSavePreset(name);
-                setPresetName("");
-                setSavingPreset(false);
-              }}
-              className="inline-flex items-center gap-1 shrink-0"
-            >
-              <input
-                type="text"
-                autoFocus
-                value={presetName}
-                onChange={(e) => setPresetName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    setSavingPreset(false);
-                    setPresetName("");
-                  }
-                }}
-                placeholder="Layout name…"
-                maxLength={24}
-                className="px-2 py-0.5 rounded bg-app border border-border-strong text-[11px] text-fg w-28 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-2 py-0.5 rounded bg-accent text-accent-fg text-[11px] font-medium"
-              >
-                Save
-              </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSavingPreset(true)}
-              title="Save current split layout as a reusable preset"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-fg-muted hover:text-fg hover:bg-hover border border-dashed border-border-default transition-colors shrink-0"
-            >
-              <PlusIcon className="w-3 h-3" />
-              <span className="hidden xl:inline">Save layout</span>
-            </button>
-          )}
-        </div>
-
-        {/* Right: Quick open panes */}
-        <div className="flex items-center gap-1 shrink-0 app-no-drag">
-          {(
-            [
-              { kind: "thread" as PaneKind, label: "Session", icon: ChatIcon, dir: "horizontal" as const },
-              { kind: "diff" as PaneKind, label: "Diff", icon: GitDiffIcon, dir: "horizontal" as const },
-              { kind: "files" as PaneKind, label: "Files", icon: FolderIcon, dir: "horizontal" as const },
-              { kind: "prs" as PaneKind, label: "PRs", icon: PullRequestIcon, dir: "horizontal" as const },
-              { kind: "terminal" as PaneKind, label: "Terminal", icon: TerminalIcon, dir: "vertical" as const },
-            ] as const
-          ).map((btn) => {
-            const Icon = btn.icon;
-            return (
-              <button
-                key={btn.kind}
-                type="button"
-                onClick={() => handleSplit(activePaneId, btn.dir, btn.kind)}
-                title={`Open ${btn.label} in a split pane`}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-fg-secondary hover:text-fg bg-elevated/60 hover:bg-hover border border-border-subtle transition-colors"
-              >
-                <Icon className="w-3 h-3" />
-                <span className="hidden md:inline">{btn.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Split Pane Canvas */}
-      <div className="flex-1 min-h-0 min-w-0 relative overflow-hidden">
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-app relative overflow-hidden">
+      <AnimatePresence mode="popLayout" initial={false}>
         {maximizedLeaf ? (
-          renderLeaf(maximizedLeaf)
+          <div key={`max-${maximizedLeaf.id}`} className="flex-1 min-h-0 min-w-0 flex">
+            {renderLeaf(maximizedLeaf, true)}
+          </div>
         ) : (
-          <SplitTreeNode
-            node={root}
-            renderLeaf={renderLeaf}
-            onResize={(splitId, ratio) => onChangeLayout(setSplitRatio(root, splitId, ratio))}
-          />
+          <div key="split-canvas" className="flex-1 min-h-0 min-w-0 flex">
+            <SplitTreeNode
+              node={root}
+              renderLeaf={(leaf) => renderLeaf(leaf, false)}
+              draggingSplitId={draggingSplitId}
+              onDraggingChange={setDraggingSplitId}
+              onResize={(splitId, ratio) => onChangeLayout(setSplitRatio(root, splitId, ratio))}
+              animateInitial={mountedRef.current}
+            />
+          </div>
         )}
-      </div>
+      </AnimatePresence>
     </div>
   );
 }
@@ -638,26 +585,34 @@ export function WorkspaceGrid({
 function SplitTreeNode({
   node,
   renderLeaf,
+  draggingSplitId,
+  onDraggingChange,
   onResize,
+  animateInitial,
 }: {
   node: LayoutNode;
   renderLeaf: (leaf: LeafNode) => React.ReactNode;
+  draggingSplitId: string | null;
+  onDraggingChange: (splitId: string | null) => void;
   onResize: (splitId: string, ratio: number) => void;
+  animateInitial: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState(false);
+  const reduced = useReducedMotion();
 
   if (node.type === "leaf") {
     return <>{renderLeaf(node)}</>;
   }
 
   const isHorizontal = node.direction === "horizontal";
+  const isDragging = draggingSplitId === node.id;
+  const anyDragging = draggingSplitId !== null;
 
   const startDrag = (e: React.MouseEvent) => {
     e.preventDefault();
     const container = containerRef.current;
     if (!container) return;
-    setDragging(true);
+    onDraggingChange(node.id);
 
     const onMove = (ev: MouseEvent) => {
       const rect = container.getBoundingClientRect();
@@ -671,7 +626,7 @@ function SplitTreeNode({
     };
 
     const onUp = () => {
-      setDragging(false);
+      onDraggingChange(null);
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
@@ -680,31 +635,66 @@ function SplitTreeNode({
     window.addEventListener("mouseup", onUp);
   };
 
+  const flexTransition =
+    anyDragging || reduced ? { duration: 0 } : SPRING_LAYOUT;
+
   return (
     <div
       ref={containerRef}
-      className={`h-full w-full flex min-w-0 min-h-0 ${isHorizontal ? "flex-row" : "flex-col"}`}
+      className={cn(
+        "h-full w-full flex min-w-0 min-h-0",
+        isHorizontal ? "flex-row" : "flex-col",
+      )}
     >
-      <div style={{ flex: `${node.ratio} 1 0%` }} className="min-w-0 min-h-0 overflow-hidden flex">
-        <SplitTreeNode node={node.a} renderLeaf={renderLeaf} onResize={onResize} />
-      </div>
+      <motion.div
+        initial={animateInitial && !reduced ? { flexGrow: Math.min(0.88, node.ratio + 0.25) } : false}
+        animate={{ flexGrow: node.ratio }}
+        transition={flexTransition}
+        style={{ flexShrink: 1, flexBasis: "0%" }}
+        className="min-w-0 min-h-0 overflow-hidden flex"
+      >
+        <SplitTreeNode
+          node={node.a}
+          renderLeaf={renderLeaf}
+          draggingSplitId={draggingSplitId}
+          onDraggingChange={onDraggingChange}
+          onResize={onResize}
+          animateInitial={animateInitial}
+        />
+      </motion.div>
 
       <div
         role="separator"
         aria-orientation={isHorizontal ? "vertical" : "horizontal"}
+        aria-label={isHorizontal ? "Resize horizontal split" : "Resize vertical split"}
         onMouseDown={startDrag}
         onDoubleClick={() => onResize(node.id, 0.5)}
         title="Drag to resize · Double-click to reset"
-        className={`shrink-0 transition-colors relative z-10 ${
+        className={cn(
+          "shrink-0 relative z-10 transition-colors duration-[90ms]",
           isHorizontal
-            ? "w-[4px] cursor-col-resize hover:bg-border-strong"
-            : "h-[4px] cursor-row-resize hover:bg-border-strong"
-        } ${dragging ? "bg-fg/40" : "bg-border-subtle"}`}
+            ? "w-[3px] cursor-col-resize hover:bg-strong"
+            : "h-[3px] cursor-row-resize hover:bg-strong",
+          isDragging ? "bg-brand/70" : "bg-subtle",
+        )}
       />
 
-      <div style={{ flex: `${1 - node.ratio} 1 0%` }} className="min-w-0 min-h-0 overflow-hidden flex">
-        <SplitTreeNode node={node.b} renderLeaf={renderLeaf} onResize={onResize} />
-      </div>
+      <motion.div
+        initial={animateInitial && !reduced ? { flexGrow: 0.12 } : false}
+        animate={{ flexGrow: 1 - node.ratio }}
+        transition={flexTransition}
+        style={{ flexShrink: 1, flexBasis: "0%" }}
+        className="min-w-0 min-h-0 overflow-hidden flex"
+      >
+        <SplitTreeNode
+          node={node.b}
+          renderLeaf={renderLeaf}
+          draggingSplitId={draggingSplitId}
+          onDraggingChange={onDraggingChange}
+          onResize={onResize}
+          animateInitial={animateInitial}
+        />
+      </motion.div>
     </div>
   );
 }

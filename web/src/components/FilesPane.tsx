@@ -5,6 +5,7 @@ import { ChevronRightIcon, CopyIcon, FileIcon, FolderIcon, RefreshIcon } from ".
 
 interface FilesPaneProps {
   cwd: string;
+  onCwdChange?: (cwd: string) => void;
   onSendPrompt?: (prompt: string) => void;
 }
 

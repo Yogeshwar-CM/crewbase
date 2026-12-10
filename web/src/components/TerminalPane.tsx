@@ -5,6 +5,7 @@ import { StopIcon } from "./Icons";
 
 interface TerminalPaneProps {
   cwd: string;
+  onCwdChange?: (cwd: string) => void;
 }
 
 const ANSI_FG: Record<number, string> = {

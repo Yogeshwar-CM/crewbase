@@ -8,6 +8,7 @@ import { Markdown } from "./Markdown";
 
 interface PrsPaneProps {
   cwd: string;
+  onCwdChange?: (cwd: string) => void;
   onSendPrompt?: (prompt: string) => void;
 }
 

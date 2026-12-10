@@ -1,5 +1,14 @@
 import { useSyncExternalStore } from "react";
 import { api, ApiError, getToken, setOnUnauthorized, setToken, type SseStatus } from "./api";
+import {
+  applyThemeToDocument,
+  loadThemePreference,
+  resolveTheme,
+  saveThemePreference,
+  subscribeSystemTheme,
+  type ThemeId,
+  type ThemePreference,
+} from "./theme";
 import type {
   Bot,
   BusEvent,
@@ -17,11 +26,84 @@ import type {
   UpdateRoutinePayload,
 } from "./types";
 
+const SIDEBAR_OPEN_KEY = "crewbase.ui.sidebarOpen";
+const SIDEBAR_WIDTH_KEY = "crewbase.ui.sidebarWidth";
+const INSPECTOR_OPEN_KEY = "crewbase.ui.inspectorOpen";
+
+export const SIDEBAR_MIN_WIDTH = 200;
+export const SIDEBAR_MAX_WIDTH = 360;
+export const SIDEBAR_DEFAULT_WIDTH = 260;
+
+function readBool(key: string, fallback: boolean): boolean {
+  try {
+    const val = window.localStorage.getItem(key);
+    if (val === "true") return true;
+    if (val === "false") return false;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function writeBool(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, value ? "true" : "false");
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readSidebarWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_WIDTH_KEY);
+    if (raw) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed)) {
+        return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, parsed));
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return SIDEBAR_DEFAULT_WIDTH;
+}
+
+function writeSidebarWidth(width: number): void {
+  try {
+    window.localStorage.setItem(SIDEBAR_WIDTH_KEY, String(Math.round(width)));
+  } catch {
+    // ignore
+  }
+}
+
+/** Returns all DM sessions for a given bot, sorted newest first. */
+export function getBotSessions(threads: Thread[], botId: string): Thread[] {
+  return threads
+    .filter((t) => t.kind === "dm" && t.botIds.length === 1 && t.botIds[0] === botId)
+    .sort((a, b) => {
+      const cmp = b.createdAt.localeCompare(a.createdAt);
+      return cmp !== 0 ? cmp : b.id.localeCompare(a.id);
+    });
+}
+
+/**
+ * Display title for a session. The initial DM session created with a bot is named
+ * after its handle; per spec, display it as "General".
+ */
+export function formatSessionTitle(thread: Thread, bot?: Pick<Bot, "handle"> | null): string {
+  if (thread.kind === "channel") return `#${thread.name}`;
+  if (bot && thread.name.trim().toLowerCase() === bot.handle.trim().toLowerCase()) {
+    return "General";
+  }
+  return thread.name || "General";
+}
+
 export interface AppState {
   token: string | null;
   unauthorized: boolean;
   bootLoading: boolean;
   sseStatus: SseStatus;
+  version: string;
   providers: ProviderInfo[];
   bots: Bot[];
   threads: Thread[];
@@ -34,39 +116,73 @@ export interface AppState {
   eventsByRunId: Record<string, CrewEvent[]>;
   fetchedRunDetails: Record<string, boolean>;
   fetchingRunDetails: Record<string, boolean>;
+  unreadThreadIds: Record<string, boolean>;
   toasts: Toast[];
+
+  // Shell & UI state
+  themePreference: ThemePreference;
+  resolvedTheme: ThemeId;
+  sidebarOpen: boolean;
+  sidebarWidth: number;
+  inspectorOpen: boolean;
+  focusedPaneId: string;
+  maximizedPaneId: string | null;
+  commandPaletteOpen: boolean;
 }
 
 type Listener = () => void;
 
 class CrewStore {
-  private state: AppState = {
-    token: getToken(),
-    unauthorized: !getToken(),
-    bootLoading: Boolean(getToken()),
-    sseStatus: "disconnected",
-    providers: [],
-    bots: [],
-    threads: [],
-    routines: [],
-    skills: [],
-    messagesByThread: {},
-    loadedThreads: {},
-    loadingThreads: {},
-    runsById: {},
-    eventsByRunId: {},
-    fetchedRunDetails: {},
-    fetchingRunDetails: {},
-    toasts: [],
-  };
-
+  private state: AppState;
   private listeners = new Set<Listener>();
   private toastTimers = new Map<string, number>();
   private refreshTimers = new Map<string, number>();
 
   constructor() {
+    const initialPref = loadThemePreference();
+    const initialResolved = resolveTheme(initialPref);
+    applyThemeToDocument(initialResolved, false);
+
+    this.state = {
+      token: getToken(),
+      unauthorized: !getToken(),
+      bootLoading: Boolean(getToken()),
+      sseStatus: "disconnected",
+      version: "0.2.0",
+      providers: [],
+      bots: [],
+      threads: [],
+      routines: [],
+      skills: [],
+      messagesByThread: {},
+      loadedThreads: {},
+      loadingThreads: {},
+      runsById: {},
+      eventsByRunId: {},
+      fetchedRunDetails: {},
+      fetchingRunDetails: {},
+      unreadThreadIds: {},
+      toasts: [],
+
+      themePreference: initialPref,
+      resolvedTheme: initialResolved,
+      sidebarOpen: readBool(SIDEBAR_OPEN_KEY, true),
+      sidebarWidth: readSidebarWidth(),
+      inspectorOpen: readBool(INSPECTOR_OPEN_KEY, false),
+      focusedPaneId: "",
+      maximizedPaneId: null,
+      commandPaletteOpen: false,
+    };
+
     setOnUnauthorized(() => {
       this.setState({ unauthorized: true, bootLoading: false, sseStatus: "disconnected" });
+    });
+
+    subscribeSystemTheme((nextSystem) => {
+      if (this.state.themePreference === "system") {
+        applyThemeToDocument(nextSystem, true);
+        this.setState({ resolvedTheme: nextSystem });
+      }
     });
   }
 
@@ -82,6 +198,70 @@ class CrewStore {
   private setState(patch: Partial<AppState> | ((prev: AppState) => AppState)): void {
     this.state = typeof patch === "function" ? patch(this.state) : { ...this.state, ...patch };
     for (const listener of this.listeners) listener();
+  }
+
+  // ---- Theme & Shell UI ----------------------------------------------------
+
+  setTheme(pref: ThemePreference): void {
+    saveThemePreference(pref);
+    const resolved = resolveTheme(pref);
+    applyThemeToDocument(resolved, true);
+    this.setState({ themePreference: pref, resolvedTheme: resolved });
+  }
+
+  setSidebarOpen(open: boolean): void {
+    if (this.state.sidebarOpen === open) return;
+    writeBool(SIDEBAR_OPEN_KEY, open);
+    this.setState({ sidebarOpen: open });
+  }
+
+  toggleSidebar(): void {
+    this.setSidebarOpen(!this.state.sidebarOpen);
+  }
+
+  setSidebarWidth(width: number): void {
+    const clamped = Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, Math.round(width)));
+    if (this.state.sidebarWidth === clamped) return;
+    writeSidebarWidth(clamped);
+    this.setState({ sidebarWidth: clamped });
+  }
+
+  setInspectorOpen(open: boolean): void {
+    if (this.state.inspectorOpen === open) return;
+    writeBool(INSPECTOR_OPEN_KEY, open);
+    this.setState({ inspectorOpen: open });
+  }
+
+  toggleInspector(): void {
+    this.setInspectorOpen(!this.state.inspectorOpen);
+  }
+
+  setFocusedPaneId(paneId: string): void {
+    if (this.state.focusedPaneId === paneId) return;
+    this.setState({ focusedPaneId: paneId });
+  }
+
+  setMaximizedPaneId(paneId: string | null): void {
+    if (this.state.maximizedPaneId === paneId) return;
+    this.setState({ maximizedPaneId: paneId });
+  }
+
+  setCommandPaletteOpen(open: boolean): void {
+    if (this.state.commandPaletteOpen === open) return;
+    this.setState({ commandPaletteOpen: open });
+  }
+
+  toggleCommandPalette(): void {
+    this.setCommandPaletteOpen(!this.state.commandPaletteOpen);
+  }
+
+  markThreadRead(threadId: string): void {
+    if (!this.state.unreadThreadIds[threadId]) return;
+    this.setState((prev) => {
+      const next = { ...prev.unreadThreadIds };
+      delete next[threadId];
+      return { ...prev, unreadThreadIds: next };
+    });
   }
 
   // ---- Toasts --------------------------------------------------------------
@@ -148,12 +328,13 @@ class CrewStore {
     }
     this.setState({ token, unauthorized: false, bootLoading: true });
     try {
-      const [providers, bots, threads, routines, skills] = await Promise.all([
+      const [providers, bots, threads, routines, skills, health] = await Promise.all([
         api.getProviders(),
         api.listBots(),
         api.listThreads(),
         api.listRoutines(),
         api.listSkills(),
+        api.getHealth().catch(() => ({ ok: true, version: this.state.version })),
       ]);
       this.setState({
         providers,
@@ -161,6 +342,7 @@ class CrewStore {
         threads,
         routines,
         skills,
+        version: health.version || this.state.version,
         bootLoading: false,
         unauthorized: false,
       });
@@ -240,15 +422,17 @@ class CrewStore {
           const list = prev.messagesByThread[msg.threadId] ?? [];
           const idx = list.findIndex((m) => m.id === msg.id);
           const nextList =
-            idx >= 0
-              ? list.map((m, i) => (i === idx ? msg : m))
-              : [...list, msg];
+            idx >= 0 ? list.map((m, i) => (i === idx ? msg : m)) : [...list, msg];
+          const markUnread = event.type === "message.created" && msg.role === "bot";
           return {
             ...prev,
             messagesByThread: {
               ...prev.messagesByThread,
               [msg.threadId]: nextList,
             },
+            ...(markUnread
+              ? { unreadThreadIds: { ...prev.unreadThreadIds, [msg.threadId]: true } }
+              : {}),
           };
         });
         break;
@@ -408,6 +592,66 @@ class CrewStore {
         ...prev,
         fetchingRunDetails: { ...prev.fetchingRunDetails, [runId]: false },
       }));
+    }
+  }
+
+  // ---- Sessions (DM Threads per Bot) ---------------------------------------
+
+  async createSession(botId: string, name?: string): Promise<Thread | null> {
+    try {
+      const thread = await api.createSession(botId, name);
+      this.setState((prev) => {
+        const exists = prev.threads.some((t) => t.id === thread.id);
+        return {
+          ...prev,
+          threads: exists
+            ? prev.threads.map((t) => (t.id === thread.id ? thread : t))
+            : [...prev.threads, thread],
+        };
+      });
+      return thread;
+    } catch (err) {
+      this.handleError(err, "Failed to create session");
+      return null;
+    }
+  }
+
+  async renameSession(threadId: string, name: string): Promise<Thread | null> {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    try {
+      const thread = await api.updateThread(threadId, { name: trimmed });
+      this.setState((prev) => ({
+        ...prev,
+        threads: prev.threads.map((t) => (t.id === thread.id ? thread : t)),
+      }));
+      return thread;
+    } catch (err) {
+      this.handleError(err, "Failed to rename session");
+      return null;
+    }
+  }
+
+  async deleteSession(threadId: string): Promise<boolean> {
+    try {
+      await api.deleteThread(threadId);
+      this.setState((prev) => {
+        const nextMessages = { ...prev.messagesByThread };
+        delete nextMessages[threadId];
+        const nextUnread = { ...prev.unreadThreadIds };
+        delete nextUnread[threadId];
+        return {
+          ...prev,
+          threads: prev.threads.filter((t) => t.id !== threadId),
+          messagesByThread: nextMessages,
+          unreadThreadIds: nextUnread,
+        };
+      });
+      this.pushToast("Session deleted", "info");
+      return true;
+    } catch (err) {
+      this.handleError(err, "Failed to delete session");
+      return false;
     }
   }
 

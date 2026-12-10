@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { MotionConfig } from "motion/react";
 import { useCrewEvents } from "./api";
 import { BotSettingsDrawer } from "./components/BotSettingsDrawer";
 import { ChannelSettingsDrawer } from "./components/ChannelSettingsDrawer";
+import { CommandPalette } from "./components/CommandPalette";
 import { EmptyCrewState } from "./components/EmptyCrewState";
-import { MenuIcon } from "./components/Icons";
+import { InspectorPanel } from "./components/inspector/InspectorPanel";
 import { NewBotDialog } from "./components/NewBotDialog";
 import { NewChannelDialog } from "./components/NewChannelDialog";
 import { Sidebar } from "./components/Sidebar";
+import { StatusBar } from "./components/StatusBar";
+import { TitleBar } from "./components/TitleBar";
 import { ToastStack } from "./components/ToastStack";
+import { isMacPlatform } from "./components/ui";
 import { UnauthorizedScreen } from "./components/UnauthorizedScreen";
 import { WorkspaceGrid } from "./components/WorkspaceGrid";
 import {
+  buildPresetLayout,
+  closePane,
   findLeaf,
   listLeaves,
   loadCustomPresets,
@@ -21,29 +28,29 @@ import {
   saveLayout,
   splitPane,
   updatePane,
+  type BuiltinPresetId,
   type LayoutNode,
+  type PaneConfig,
+  type PaneKind,
   type SavedLayoutPreset,
 } from "./layout";
 import { RoutinesPage } from "./pages/RoutinesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SkillsPage } from "./pages/SkillsPage";
-import { crewStore, useCrewStore } from "./store";
-import type { ActiveView, Bot, CreateBotPayload, Thread } from "./types";
-
-function findDmThread(threads: Thread[], botId: string): Thread | undefined {
-  return threads.find((t) => t.kind === "dm" && t.botIds.length === 1 && t.botIds[0] === botId);
-}
+import { crewStore, getBotSessions, useCrewStore } from "./store";
+import type { ActiveView, Bot, CreateBotPayload, Run, Thread } from "./types";
 
 export function App() {
   const state = useCrewStore();
   const [activeView, setActiveView] = useState<ActiveView>({ kind: "empty" });
 
-  // Herdr-style binary split tree workspace state
+  // Binary split tree workspace state
   const [layout, setLayout] = useState<LayoutNode>(() => {
     return loadSavedLayout() ?? makeLeaf({ kind: "thread", threadId: null });
   });
-  const [activePaneId, setActivePaneId] = useState<string>(() => listLeaves(layout)[0]?.id ?? "");
-  const [customPresets, setCustomPresets] = useState<SavedLayoutPreset[]>(() => loadCustomPresets());
+  const [customPresets, setCustomPresets] = useState<SavedLayoutPreset[]>(() =>
+    loadCustomPresets(),
+  );
 
   const [newBotOpen, setNewBotOpen] = useState(false);
   const [newChannelOpen, setNewChannelOpen] = useState(false);
@@ -51,10 +58,36 @@ export function App() {
   const [settingsChannelId, setSettingsChannelId] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  const leaves = useMemo(() => listLeaves(layout), [layout]);
+  const paneCount = leaves.length;
+
+  // Ensure focusedPaneId in store points to a valid leaf
+  const activePaneId = useMemo(() => {
+    if (state.focusedPaneId && findLeaf(layout, state.focusedPaneId)) {
+      return state.focusedPaneId;
+    }
+    return leaves[0]?.id ?? "";
+  }, [state.focusedPaneId, layout, leaves]);
+
+  useEffect(() => {
+    if (activePaneId && state.focusedPaneId !== activePaneId) {
+      crewStore.setFocusedPaneId(activePaneId);
+    }
+  }, [activePaneId, state.focusedPaneId]);
+
+  const focusedLeaf = useMemo(
+    () => findLeaf(layout, activePaneId) ?? leaves[0] ?? null,
+    [layout, activePaneId, leaves],
+  );
+
   // Persist layout changes
   const handleChangeLayout = useCallback((next: LayoutNode) => {
     setLayout(next);
     saveLayout(next);
+  }, []);
+
+  const handleChangeActivePane = useCallback((paneId: string) => {
+    crewStore.setFocusedPaneId(paneId);
   }, []);
 
   const handleSavePreset = useCallback(
@@ -101,20 +134,20 @@ export function App() {
       return;
     }
 
+    const firstBotSessions = getBotSessions(state.threads, state.bots[0].id);
     const firstThread =
+      firstBotSessions[0] ??
       state.threads.find((t) => t.kind === "channel") ??
-      findDmThread(state.threads, state.bots[0].id) ??
       state.threads[0];
     const defaultCwd = state.bots[0]?.workspace ?? "";
 
-    // Ensure every leaf has valid threadId / cwd
-    const leaves = listLeaves(layout);
     const threadIds = new Set(state.threads.map((t) => t.id));
     let patched = layout;
     let changed = false;
     for (const leaf of leaves) {
       const needsThread =
-        leaf.pane.kind === "thread" && (!leaf.pane.threadId || !threadIds.has(leaf.pane.threadId));
+        leaf.pane.kind === "thread" &&
+        (!leaf.pane.threadId || !threadIds.has(leaf.pane.threadId));
       const needsCwd = !leaf.pane.cwd && Boolean(defaultCwd);
       if (needsThread || needsCwd) {
         patched = updatePane(patched, leaf.id, {
@@ -128,10 +161,6 @@ export function App() {
       handleChangeLayout(patched);
     }
 
-    if (!findLeaf(patched, activePaneId) && leaves[0]) {
-      setActivePaneId(leaves[0].id);
-    }
-
     if (activeView.kind === "empty" && firstThread) {
       setActiveView({ kind: "thread", threadId: firstThread.id });
     }
@@ -142,37 +171,81 @@ export function App() {
     state.threads,
     activeView.kind,
     layout,
-    activePaneId,
+    leaves,
     handleChangeLayout,
   ]);
 
-  // Keep activeView.threadId aligned with the focused pane's thread when in workspace mode
-  const focusedLeaf = useMemo(() => findLeaf(layout, activePaneId) ?? listLeaves(layout)[0] ?? null, [layout, activePaneId]);
   const openThreadIds = useMemo(() => {
     const set = new Set<string>();
-    for (const leaf of listLeaves(layout)) {
+    for (const leaf of leaves) {
       if (leaf.pane.kind === "thread" && leaf.pane.threadId) {
         set.add(leaf.pane.threadId);
       }
     }
     return set;
-  }, [layout]);
+  }, [leaves]);
 
-  const runningBotIds = useMemo(() => {
-    const set = new Set<string>();
+  // Clear unread indicator when viewing a thread in workspace
+  useEffect(() => {
+    if (activeView.kind !== "thread") return;
+    if (focusedLeaf?.pane.kind === "thread" && focusedLeaf.pane.threadId) {
+      crewStore.markThreadRead(focusedLeaf.pane.threadId);
+    }
+  }, [activeView.kind, focusedLeaf, state.unreadThreadIds]);
+
+  const { runningBotIds, failedBotIds } = useMemo(() => {
+    const running = new Set<string>();
+    const latestByBot = new Map<string, Run>();
     for (const run of Object.values(state.runsById)) {
       if (run.status === "queued" || run.status === "running") {
-        set.add(run.botId);
+        running.add(run.botId);
+      }
+      const prev = latestByBot.get(run.botId);
+      if (!prev || run.startedAt.localeCompare(prev.startedAt) > 0) {
+        latestByBot.set(run.botId, run);
       }
     }
-    return set;
+    const failed = new Set<string>();
+    for (const [botId, run] of latestByBot) {
+      if (!running.has(botId) && run.status === "failed") {
+        failed.add(botId);
+      }
+    }
+    return { runningBotIds: running, failedBotIds: failed };
   }, [state.runsById]);
+
+  const focusedThreadId = useMemo(() => {
+    if (activeView.kind !== "thread") return null;
+    if (focusedLeaf?.pane.kind === "thread" && focusedLeaf.pane.threadId) {
+      return focusedLeaf.pane.threadId;
+    }
+    const anyChat = leaves.find((l) => l.pane.kind === "thread" && l.pane.threadId);
+    return anyChat?.pane.threadId ?? activeView.threadId ?? null;
+  }, [activeView, focusedLeaf, leaves]);
+
+  const focusedBot = useMemo(() => {
+    if (!focusedThreadId) return state.bots[0] ?? null;
+    const thread = state.threads.find((t) => t.id === focusedThreadId);
+    if (thread?.kind === "dm" && thread.botIds[0]) {
+      return state.bots.find((b) => b.id === thread.botIds[0]) ?? null;
+    }
+    if (thread?.kind === "channel" && thread.botIds[0]) {
+      return state.bots.find((b) => b.id === thread.botIds[0]) ?? null;
+    }
+    return state.bots[0] ?? null;
+  }, [focusedThreadId, state.threads, state.bots]);
+
+  const focusedCwd =
+    focusedLeaf?.pane.cwd || focusedBot?.workspace || state.bots[0]?.workspace || "";
 
   const openThreadInWorkspace = useCallback(
     (threadId: string, openInSplit = false) => {
       const thread = state.threads.find((t) => t.id === threadId);
-      const dmBot = thread?.kind === "dm" ? state.bots.find((b) => b.id === thread.botIds[0]) : undefined;
+      const dmBot =
+        thread?.kind === "dm" ? state.bots.find((b) => b.id === thread.botIds[0]) : undefined;
       const cwd = dmBot?.workspace || state.bots[0]?.workspace || "";
+
+      crewStore.markThreadRead(threadId);
 
       if (openInSplit && focusedLeaf) {
         const res = splitPane(layout, focusedLeaf.id, "horizontal", {
@@ -180,8 +253,9 @@ export function App() {
           threadId,
           cwd,
         });
+        crewStore.setMaximizedPaneId(null);
         handleChangeLayout(res.root);
-        setActivePaneId(res.newPaneId);
+        crewStore.setFocusedPaneId(res.newPaneId);
       } else if (focusedLeaf) {
         const next = updatePane(layout, focusedLeaf.id, {
           kind: "thread",
@@ -195,17 +269,138 @@ export function App() {
     [state.threads, state.bots, focusedLeaf, layout, handleChangeLayout],
   );
 
-  const handleSelectBotDm = useCallback(
-    (bot: Bot, openInSplit = false) => {
-      const dm = findDmThread(state.threads, bot.id);
-      if (dm) {
-        openThreadInWorkspace(dm.id, openInSplit);
-      } else {
-        crewStore.pushToast(`No DM thread found for @${bot.handle}`, "error");
+  const handleCreateSession = useCallback(
+    async (bot: Bot) => {
+      const session = await crewStore.createSession(bot.id);
+      if (session) {
+        openThreadInWorkspace(session.id, false);
       }
     },
-    [state.threads, openThreadInWorkspace],
+    [openThreadInWorkspace],
   );
+
+  const handleDeleteSession = useCallback(
+    async (session: Thread, bot: Bot) => {
+      const siblings = getBotSessions(state.threads, bot.id).filter((t) => t.id !== session.id);
+      const fallback = siblings[0] ?? null;
+      const ok = await crewStore.deleteSession(session.id);
+      if (!ok) return;
+
+      // Redirect any panes pointing to the deleted session
+      let patched = layout;
+      let changed = false;
+      for (const leaf of listLeaves(layout)) {
+        if (leaf.pane.threadId === session.id) {
+          patched = updatePane(patched, leaf.id, { threadId: fallback?.id ?? null });
+          changed = true;
+        }
+      }
+      if (changed) handleChangeLayout(patched);
+      if (activeView.kind === "thread" && activeView.threadId === session.id && fallback) {
+        setActiveView({ kind: "thread", threadId: fallback.id });
+      }
+    },
+    [state.threads, layout, activeView, handleChangeLayout],
+  );
+
+  const handleSplitFocused = useCallback(
+    (direction: "horizontal" | "vertical", kind?: PaneKind) => {
+      if (!focusedLeaf) return;
+      const currentKind = focusedLeaf.pane.kind;
+      const nextKind: PaneKind =
+        kind ??
+        (currentKind === "thread"
+          ? direction === "horizontal"
+            ? "diff"
+            : "terminal"
+          : "thread");
+
+      let nextThreadId = focusedLeaf.pane.threadId ?? state.threads[0]?.id ?? null;
+      if (nextKind === "thread" && state.threads.length > 1) {
+        const openIds = new Set(leaves.map((l) => l.pane.threadId).filter(Boolean));
+        const other =
+          state.threads.find((t) => !openIds.has(t.id)) ??
+          state.threads.find((t) => t.id !== nextThreadId);
+        if (other) nextThreadId = other.id;
+      }
+
+      const newPane: PaneConfig = {
+        kind: nextKind,
+        threadId:
+          nextKind === "thread"
+            ? nextThreadId
+            : focusedLeaf.pane.threadId ?? state.threads[0]?.id ?? null,
+        cwd: focusedCwd,
+      };
+      const res = splitPane(layout, focusedLeaf.id, direction, newPane);
+      crewStore.setMaximizedPaneId(null);
+      handleChangeLayout(res.root);
+      crewStore.setFocusedPaneId(res.newPaneId);
+      if (activeView.kind !== "thread") {
+        setActiveView({
+          kind: "thread",
+          threadId: newPane.threadId ?? state.threads[0]?.id ?? "",
+        });
+      }
+    },
+    [focusedLeaf, state.threads, leaves, focusedCwd, layout, handleChangeLayout, activeView.kind],
+  );
+
+  const handleCloseFocusedPane = useCallback(() => {
+    if (paneCount <= 1 || !focusedLeaf) return;
+    const next = closePane(layout, focusedLeaf.id);
+    if (state.maximizedPaneId === focusedLeaf.id) {
+      crewStore.setMaximizedPaneId(null);
+    }
+    handleChangeLayout(next);
+    const remaining = listLeaves(next);
+    if (remaining[0]) crewStore.setFocusedPaneId(remaining[0].id);
+  }, [paneCount, focusedLeaf, layout, state.maximizedPaneId, handleChangeLayout]);
+
+  const handleToggleMaximize = useCallback(() => {
+    if (!focusedLeaf) return;
+    if (state.maximizedPaneId === focusedLeaf.id) {
+      crewStore.setMaximizedPaneId(null);
+    } else if (paneCount > 1) {
+      crewStore.setMaximizedPaneId(focusedLeaf.id);
+    }
+  }, [focusedLeaf, state.maximizedPaneId, paneCount]);
+
+  const handleApplyPreset = useCallback(
+    (presetId: BuiltinPresetId) => {
+      const primaryThreadId = focusedLeaf?.pane.threadId ?? state.threads[0]?.id ?? null;
+      const secondaryThreadId =
+        state.threads.find((t) => t.id !== primaryThreadId)?.id ?? primaryThreadId;
+      const built = buildPresetLayout(presetId, {
+        primaryThreadId,
+        secondaryThreadId,
+        cwd: focusedCwd,
+      });
+      crewStore.setMaximizedPaneId(null);
+      handleChangeLayout(built.root);
+      crewStore.setFocusedPaneId(built.activePaneId);
+      if (primaryThreadId) setActiveView({ kind: "thread", threadId: primaryThreadId });
+    },
+    [focusedLeaf, state.threads, focusedCwd, handleChangeLayout],
+  );
+
+  const handleApplyCustomPreset = useCallback(
+    (preset: SavedLayoutPreset) => {
+      crewStore.setMaximizedPaneId(null);
+      handleChangeLayout(preset.root);
+      const first = listLeaves(preset.root)[0];
+      if (first) {
+        crewStore.setFocusedPaneId(first.id);
+        if (first.pane.threadId) setActiveView({ kind: "thread", threadId: first.pane.threadId });
+      }
+    },
+    [handleChangeLayout],
+  );
+
+  const handleResetLayout = useCallback(() => {
+    handleApplyPreset("single");
+    crewStore.pushToast("Workspace layout reset", "info");
+  }, [handleApplyPreset]);
 
   const handleCreateBot = async (payload: CreateBotPayload) => {
     const res = await crewStore.createBot(payload);
@@ -225,20 +420,154 @@ export function App() {
     }
   };
 
+  // ---- Global Keyboard Shortcuts (docs/UI.md) ------------------------------
+  useEffect(() => {
+    const mac = isMacPlatform();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (state.unauthorized || state.bootLoading) return;
+
+      const mod = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      const key = e.key.toLowerCase();
+
+      // ⌘K — Command Palette
+      if (mod && !e.shiftKey && !e.altKey && key === "k") {
+        e.preventDefault();
+        crewStore.toggleCommandPalette();
+        return;
+      }
+
+      // Skip other workspace shortcuts while command palette or modal dialog is open
+      const modalOpen =
+        state.commandPaletteOpen ||
+        newBotOpen ||
+        newChannelOpen ||
+        Boolean(settingsBotId) ||
+        Boolean(settingsChannelId);
+      if (modalOpen) return;
+
+      // ⌘B — Toggle sidebar
+      if (mod && !e.shiftKey && !e.altKey && key === "b") {
+        e.preventDefault();
+        crewStore.toggleSidebar();
+        return;
+      }
+
+      // ⌘I — Toggle inspector
+      if (mod && !e.shiftKey && !e.altKey && key === "i") {
+        e.preventDefault();
+        crewStore.toggleInspector();
+        return;
+      }
+
+      // ⌘N — New session with focused bot
+      if (mod && !e.shiftKey && !e.altKey && key === "n") {
+        const target = focusedBot ?? state.bots[0];
+        if (target) {
+          e.preventDefault();
+          void handleCreateSession(target);
+        }
+        return;
+      }
+
+      // ⌘\ and ⌘⇧\ — Split right / split down
+      if (mod && !e.altKey && (e.key === "\\" || e.code === "Backslash")) {
+        e.preventDefault();
+        handleSplitFocused(e.shiftKey ? "vertical" : "horizontal");
+        return;
+      }
+
+      // ⌘W (and ⌘⇧W) — Close focused pane (never the last one)
+      if (mod && !e.altKey && key === "w" && activeView.kind === "thread" && paneCount > 1) {
+        e.preventDefault();
+        handleCloseFocusedPane();
+        return;
+      }
+
+      // ⌘⇧M — Maximize/restore focused pane
+      if (mod && e.shiftKey && !e.altKey && key === "m" && activeView.kind === "thread") {
+        e.preventDefault();
+        handleToggleMaximize();
+        return;
+      }
+
+      // ⌘1–⌘9 — Focus pane N
+      if (mod && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key) && activeView.kind === "thread") {
+        const idx = Number.parseInt(e.key, 10) - 1;
+        const targetLeaf = leaves[idx];
+        if (targetLeaf) {
+          e.preventDefault();
+          crewStore.setFocusedPaneId(targetLeaf.id);
+          if (state.maximizedPaneId && state.maximizedPaneId !== targetLeaf.id) {
+            crewStore.setMaximizedPaneId(targetLeaf.id);
+          }
+        }
+        return;
+      }
+
+      // Esc — Stop running reply in focused chat when composer is empty
+      if (e.key === "Escape" && !e.defaultPrevented && activeView.kind === "thread") {
+        const activeEl = document.activeElement;
+        if (
+          activeEl instanceof HTMLInputElement ||
+          activeEl instanceof HTMLTextAreaElement
+        ) {
+          if (activeEl.value.trim().length > 0) return;
+        }
+        if (focusedThreadId) {
+          const runningInFocused = Object.values(state.runsById).find(
+            (r) =>
+              r.threadId === focusedThreadId &&
+              (r.status === "running" || r.status === "queued"),
+          );
+          if (runningInFocused) {
+            e.preventDefault();
+            void crewStore.cancelRun(runningInFocused.id);
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    state.unauthorized,
+    state.bootLoading,
+    state.commandPaletteOpen,
+    state.bots,
+    state.runsById,
+    state.maximizedPaneId,
+    newBotOpen,
+    newChannelOpen,
+    settingsBotId,
+    settingsChannelId,
+    focusedBot,
+    focusedThreadId,
+    activeView.kind,
+    paneCount,
+    leaves,
+    handleCreateSession,
+    handleSplitFocused,
+    handleCloseFocusedPane,
+    handleToggleMaximize,
+  ]);
+
   if (state.unauthorized) {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         <UnauthorizedScreen onSubmitToken={(t) => void crewStore.applyManualToken(t)} />
         <ToastStack toasts={state.toasts} onDismiss={(id) => crewStore.dismissToast(id)} />
-      </>
+      </MotionConfig>
     );
   }
 
   if (state.bootLoading) {
     return (
-      <div className="h-full flex items-center justify-center bg-app text-fg-muted text-sm">
-        Connecting to crewbase…
-      </div>
+      <MotionConfig reducedMotion="user">
+        <div className="h-full flex items-center justify-center bg-app text-muted text-ui">
+          Connecting to crewbase…
+        </div>
+      </MotionConfig>
     );
   }
 
@@ -256,127 +585,211 @@ export function App() {
     : null;
 
   return (
-    <div className="h-full flex bg-app text-fg overflow-hidden">
-      <Sidebar
-        bots={state.bots}
-        threads={state.threads}
-        routines={state.routines}
-        skills={state.skills}
-        runningBotIds={runningBotIds}
-        openThreadIds={activeView.kind === "thread" ? openThreadIds : undefined}
-        activeView={sidebarActiveView}
-        sseStatus={state.sseStatus}
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-        onSelectBotDm={handleSelectBotDm}
-        onSelectThread={openThreadInWorkspace}
-        onOpenNewBot={() => setNewBotOpen(true)}
-        onOpenNewChannel={() => setNewChannelOpen(true)}
-        onSelectNav={(kind) => setActiveView({ kind })}
-      />
+    <MotionConfig reducedMotion="user">
+      <div className="h-full w-full flex flex-col bg-app text-primary overflow-hidden">
+        {/* Top Title Bar (38px, drag region, macOS traffic-light safe) */}
+        <TitleBar
+          activeView={activeView}
+          focusedLeaf={focusedLeaf}
+          bots={state.bots}
+          threads={state.threads}
+          runningBotIds={runningBotIds}
+          failedBotIds={failedBotIds}
+          sidebarOpen={state.sidebarOpen}
+          inspectorOpen={state.inspectorOpen}
+          customPresets={customPresets}
+          onToggleSidebar={() => crewStore.toggleSidebar()}
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          onToggleInspector={() => crewStore.toggleInspector()}
+          onOpenPalette={() => crewStore.setCommandPaletteOpen(true)}
+          onApplyPreset={handleApplyPreset}
+          onApplyCustomPreset={handleApplyCustomPreset}
+          onSavePreset={handleSavePreset}
+          onDeletePreset={handleDeletePreset}
+          onSplitRight={() => handleSplitFocused("horizontal")}
+          onSplitDown={() => handleSplitFocused("vertical")}
+          onResetLayout={handleResetLayout}
+        />
 
-      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        {activeView.kind === "thread" ? (
-          <WorkspaceGrid
-            root={layout}
-            activePaneId={focusedLeaf?.id ?? activePaneId}
-            customPresets={customPresets}
+        {/* Middle Workbench: Sidebar | Workspace / Page | Inspector */}
+        <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden">
+          <Sidebar
+            open={state.sidebarOpen}
+            width={state.sidebarWidth}
+            mobileOpen={mobileSidebarOpen}
             bots={state.bots}
             threads={state.threads}
+            routines={state.routines}
             skills={state.skills}
-            messagesByThread={state.messagesByThread}
-            loadingThreads={state.loadingThreads}
-            runsById={state.runsById}
-            eventsByRunId={state.eventsByRunId}
-            fetchedRunDetails={state.fetchedRunDetails}
-            onChangeLayout={handleChangeLayout}
-            onChangeActivePane={setActivePaneId}
-            onSavePreset={handleSavePreset}
-            onDeletePreset={handleDeletePreset}
-            onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+            runningBotIds={runningBotIds}
+            failedBotIds={failedBotIds}
+            unreadThreadIds={state.unreadThreadIds}
+            openThreadIds={activeView.kind === "thread" ? openThreadIds : undefined}
+            activeView={sidebarActiveView}
+            onWidthChange={(w) => crewStore.setSidebarWidth(w)}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+            onSelectThread={openThreadInWorkspace}
+            onCreateSession={(bot) => void handleCreateSession(bot)}
+            onDeleteSession={(session, bot) => void handleDeleteSession(session, bot)}
+            onOpenNewBot={() => setNewBotOpen(true)}
+            onOpenNewChannel={() => setNewChannelOpen(true)}
             onOpenBotSettings={(bot) => setSettingsBotId(bot.id)}
             onOpenChannelSettings={(thread) => setSettingsChannelId(thread.id)}
+            onSelectNav={(kind) => setActiveView({ kind })}
           />
-        ) : activeView.kind === "routines" ? (
-          <RoutinesPage
-            routines={state.routines}
-            bots={state.bots}
-            threads={state.threads}
-            skills={state.skills}
-            onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-            onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
+
+          <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden bg-app">
+            {activeView.kind === "thread" ? (
+              <WorkspaceGrid
+                root={layout}
+                activePaneId={focusedLeaf?.id ?? activePaneId}
+                maximizedPaneId={state.maximizedPaneId}
+                bots={state.bots}
+                threads={state.threads}
+                skills={state.skills}
+                messagesByThread={state.messagesByThread}
+                loadingThreads={state.loadingThreads}
+                runsById={state.runsById}
+                eventsByRunId={state.eventsByRunId}
+                fetchedRunDetails={state.fetchedRunDetails}
+                runningBotIds={runningBotIds}
+                failedBotIds={failedBotIds}
+                onChangeLayout={handleChangeLayout}
+                onChangeActivePane={handleChangeActivePane}
+                onChangeMaximizedPane={(id) => crewStore.setMaximizedPaneId(id)}
+                onCreateSession={(bot) => void handleCreateSession(bot)}
+                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                onOpenBotSettings={(bot) => setSettingsBotId(bot.id)}
+                onOpenChannelSettings={(thread) => setSettingsChannelId(thread.id)}
+              />
+            ) : activeView.kind === "routines" ? (
+              <RoutinesPage
+                routines={state.routines}
+                bots={state.bots}
+                threads={state.threads}
+                skills={state.skills}
+                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
+              />
+            ) : activeView.kind === "skills" ? (
+              <SkillsPage
+                skills={state.skills}
+                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              />
+            ) : activeView.kind === "settings" ? (
+              <SettingsPage
+                providers={state.providers}
+                bots={state.bots}
+                threads={state.threads}
+                routines={state.routines}
+                skills={state.skills}
+                sseStatus={state.sseStatus}
+                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+              />
+            ) : (
+              <EmptyCrewState
+                providers={state.providers}
+                onCreateBot={() => setNewBotOpen(true)}
+              />
+            )}
+          </main>
+
+          <InspectorPanel
+            open={state.inspectorOpen}
+            threadId={focusedThreadId}
+            onClose={() => crewStore.setInspectorOpen(false)}
+            onOpenBotSettings={(bot) => setSettingsBotId(bot.id)}
           />
-        ) : activeView.kind === "skills" ? (
-          <SkillsPage
-            skills={state.skills}
-            onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-          />
-        ) : activeView.kind === "settings" ? (
-          <SettingsPage
-            providers={state.providers}
-            bots={state.bots}
-            threads={state.threads}
-            routines={state.routines}
-            skills={state.skills}
-            sseStatus={state.sseStatus}
-            onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-          />
-        ) : (
-          <div className="flex-1 flex flex-col min-h-0">
-            <header className="md:hidden h-12 px-4 flex items-center border-b border-border-subtle shrink-0">
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(true)}
-                className="p-1.5 -ml-1.5 rounded-md text-fg-muted hover:text-fg hover:bg-hover"
-                aria-label="Open sidebar"
-              >
-                <MenuIcon className="w-4 h-4" />
-              </button>
-              <span className="ml-2 text-sm font-semibold text-fg">crewbase</span>
-            </header>
-            <EmptyCrewState
-              providers={state.providers}
-              onCreateBot={() => setNewBotOpen(true)}
-            />
-          </div>
-        )}
-      </main>
+        </div>
 
-      <NewBotDialog
-        open={newBotOpen}
-        onClose={() => setNewBotOpen(false)}
-        providers={state.providers}
-        skills={state.skills}
-        onCreate={handleCreateBot}
-      />
+        {/* Bottom Status Bar (24px) */}
+        <StatusBar
+          sseStatus={state.sseStatus}
+          runsById={state.runsById}
+          bots={state.bots}
+          threads={state.threads}
+          routines={state.routines}
+          providers={state.providers}
+          version={state.version}
+          onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
+          onOpenRoutines={() => setActiveView({ kind: "routines" })}
+          onOpenSettings={() => setActiveView({ kind: "settings" })}
+        />
 
-      <NewChannelDialog
-        open={newChannelOpen}
-        onClose={() => setNewChannelOpen(false)}
-        bots={state.bots}
-        onCreate={handleCreateChannel}
-      />
+        {/* Command Palette (⌘K) */}
+        <CommandPalette
+          open={state.commandPaletteOpen}
+          onClose={() => crewStore.setCommandPaletteOpen(false)}
+          bots={state.bots}
+          threads={state.threads}
+          routines={state.routines}
+          customPresets={customPresets}
+          focusedBot={focusedBot}
+          focusedCwd={focusedCwd}
+          paneCount={paneCount}
+          isMaximized={Boolean(state.maximizedPaneId)}
+          sidebarOpen={state.sidebarOpen}
+          inspectorOpen={state.inspectorOpen}
+          themePreference={state.themePreference}
+          onSelectThread={openThreadInWorkspace}
+          onSelectNav={(kind) => setActiveView({ kind })}
+          onOpenViewSplit={(kind) =>
+            handleSplitFocused(kind === "terminal" ? "vertical" : "horizontal", kind)
+          }
+          onApplyPreset={handleApplyPreset}
+          onApplyCustomPreset={handleApplyCustomPreset}
+          onSplitRight={() => handleSplitFocused("horizontal")}
+          onSplitDown={() => handleSplitFocused("vertical")}
+          onToggleMaximize={handleToggleMaximize}
+          onClosePane={handleCloseFocusedPane}
+          onCreateBot={() => setNewBotOpen(true)}
+          onCreateSession={(bot) => void handleCreateSession(bot)}
+          onCreateChannel={() => setNewChannelOpen(true)}
+          onCreateRoutine={() => setActiveView({ kind: "routines" })}
+          onCreateSkill={() => setActiveView({ kind: "skills" })}
+          onRunRoutine={(id) => void crewStore.runRoutineNow(id)}
+          onSelectTheme={(pref) => crewStore.setTheme(pref)}
+          onToggleSidebar={() => crewStore.toggleSidebar()}
+          onToggleInspector={() => crewStore.toggleInspector()}
+        />
 
-      <BotSettingsDrawer
-        bot={settingsBot}
-        onClose={() => setSettingsBotId(null)}
-        providers={state.providers}
-        skills={state.skills}
-        onDeleted={() => {
-          setSettingsBotId(null);
-        }}
-      />
+        {/* Dialogs & Drawers */}
+        <NewBotDialog
+          open={newBotOpen}
+          onClose={() => setNewBotOpen(false)}
+          providers={state.providers}
+          skills={state.skills}
+          onCreate={handleCreateBot}
+        />
 
-      <ChannelSettingsDrawer
-        thread={settingsChannel}
-        bots={state.bots}
-        onClose={() => setSettingsChannelId(null)}
-        onDeleted={() => {
-          setSettingsChannelId(null);
-        }}
-      />
+        <NewChannelDialog
+          open={newChannelOpen}
+          onClose={() => setNewChannelOpen(false)}
+          bots={state.bots}
+          onCreate={handleCreateChannel}
+        />
 
-      <ToastStack toasts={state.toasts} onDismiss={(id) => crewStore.dismissToast(id)} />
-    </div>
+        <BotSettingsDrawer
+          bot={settingsBot}
+          onClose={() => setSettingsBotId(null)}
+          providers={state.providers}
+          skills={state.skills}
+          onDeleted={() => {
+            setSettingsBotId(null);
+          }}
+        />
+
+        <ChannelSettingsDrawer
+          thread={settingsChannel}
+          bots={state.bots}
+          onClose={() => setSettingsChannelId(null)}
+          onDeleted={() => {
+            setSettingsChannelId(null);
+          }}
+        />
+
+        <ToastStack toasts={state.toasts} onDismiss={(id) => crewStore.dismissToast(id)} />
+      </div>
+    </MotionConfig>
   );
 }

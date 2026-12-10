@@ -6,6 +6,7 @@ import { GitBranchIcon, RefreshIcon } from "./Icons";
 
 interface DiffPaneProps {
   cwd: string;
+  onCwdChange?: (cwd: string) => void;
   onSendPrompt?: (prompt: string) => void;
 }
 

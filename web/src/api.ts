@@ -142,6 +142,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  getHealth: async (): Promise<{ ok: boolean; version: string }> => {
+    const res = await fetch("/api/health");
+    if (!res.ok) throw new ApiError(res.status, `Health check failed (${res.status})`);
+    return (await res.json()) as { ok: boolean; version: string };
+  },
   getProviders: () => request<ProviderInfo[]>("/api/providers"),
 
   // Bots
@@ -167,6 +172,15 @@ export const api = {
 
   // Threads
   listThreads: () => request<Thread[]>("/api/threads"),
+  createSession: (botId: string, name?: string) =>
+    request<Thread>("/api/threads", {
+      method: "POST",
+      body: JSON.stringify({
+        kind: "dm",
+        botIds: [botId],
+        ...(name?.trim() ? { name: name.trim() } : {}),
+      }),
+    }),
   createChannel: (name: string, botIds: string[]) =>
     request<Thread>("/api/threads", {
       method: "POST",
