@@ -14,13 +14,14 @@ export class KeyedQueue {
       this.active++;
       return;
     }
+    // release() hands its slot straight to the waiter, so `active` stays counted.
     await new Promise<void>((resolve) => this.waiting.push(resolve));
-    this.active++;
   }
 
   private release(): void {
-    this.active--;
-    this.waiting.shift()?.();
+    const next = this.waiting.shift();
+    if (next) next();
+    else this.active--;
   }
 
   push<T>(key: string, task: () => Promise<T>): Promise<T> {

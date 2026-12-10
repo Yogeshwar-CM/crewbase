@@ -75,6 +75,18 @@ describe("runs", () => {
     expect(run.status).toBe("cancelled");
   });
 
+  it("leaves another process's active runs alone when a second Crew opens the DB (CLI commands)", async () => {
+    const scout = bot("scout");
+    const dm = crew.store.findDm(scout.id)!;
+    const { runs } = crew.postUserMessage(dm.id, "MOCK_SLOW");
+    const running = await until(() => crew.store.listRuns({ threadId: dm.id }).find((r) => r.status === "running"));
+    const cli = new Crew(env.paths);
+    expect(cli.store.getRun(running.id)!.status).toBe("running");
+    cli.close();
+    crew.cancelRun(running.id);
+    await crew.settle(runs);
+  });
+
   it("routes channel mentions and lets bots hand off to each other with a hop limit", async () => {
     const a = bot("atlas");
     const f = bot("forge");
@@ -100,6 +112,20 @@ describe("runs", () => {
     // The user's message triggers both bots (2 runs); hand-offs add at most maxHops (2) more.
     const runs = crew.store.listRuns({ threadId: channel.id });
     expect(runs.length).toBeLessThanOrEqual(4);
+  });
+
+  it("fails queued runs whose channel was deleted instead of leaving them queued", async () => {
+    const a = bot("atlas");
+    const channel = crew.createChannel("temp", [a.id]);
+    const first = crew.postUserMessage(channel.id, "@atlas MOCK_SLOW").runs;
+    const second = crew.postUserMessage(channel.id, "@atlas MOCK_REPLY: later").runs;
+    const running = await until(() => crew.store.listRuns({ threadId: channel.id }).find((r) => r.status === "running"));
+    crew.store.deleteThread(channel.id);
+    crew.cancelRun(running.id);
+    await crew.settle(first);
+    const [run] = await crew.settle(second);
+    expect(run.status).toBe("failed");
+    expect(run.error).toMatch(/deleted/);
   });
 
   it("defaults to the first channel member when nobody is mentioned", async () => {
@@ -161,6 +187,18 @@ describe("routines", () => {
     expect(texts[0]).toContain("Routine “Ping”");
     expect(texts.at(-1)).toBe("pong");
     scheduler.stop();
+  });
+});
+
+describe("routine overlap", () => {
+  it("skips a tick while the previous run of the routine is still going", async () => {
+    const scheduler = new Scheduler(crew);
+    const scout = bot("scout");
+    scheduler.create({ botId: scout.id, name: "Busy", schedule: "* * * * * *", prompt: "MOCK_SLOW" });
+    await new Promise((r) => setTimeout(r, 3200));
+    scheduler.stop();
+    const runs = crew.store.listRuns({ botId: scout.id });
+    expect(runs.length).toBe(1);
   });
 });
 

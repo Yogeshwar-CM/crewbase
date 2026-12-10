@@ -59,6 +59,8 @@ export const gemini: Provider = {
           });
           break;
         case "error":
+          // Warnings (e.g. a retried rate limit) don't stop the run; only real errors fail it.
+          if (event.severity === "warning") break;
           out.push({ type: "error", message: event.message ?? stringify(event.error) ?? "Gemini error" });
           break;
         case "result":

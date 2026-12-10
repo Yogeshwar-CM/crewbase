@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -19,7 +19,14 @@ export function resolvePaths(home = process.env.CREWBASE_HOME ?? join(homedir(),
     skills: join(home, "skills"),
   };
   // Private to the current user: the DB holds conversations and the token file grants API access.
-  for (const dir of [paths.home, paths.bots, paths.skills]) mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const dir of [paths.home, paths.bots, paths.skills]) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    try {
+      chmodSync(dir, 0o700);
+    } catch {
+      // best effort on filesystems without POSIX modes
+    }
+  }
   return paths;
 }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, openSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type {
   Bot,
@@ -169,16 +169,26 @@ export class Store {
   readonly db: DatabaseSync;
 
   constructor(file: string) {
-    this.db = new DatabaseSync(file);
-    if (file !== ":memory:") {
+    if (file !== ":memory:" && !existsSync(file)) {
       try {
-        chmodSync(file, 0o600);
+        closeSync(openSync(file, "a", 0o600));
       } catch {
         // best effort on filesystems without POSIX modes
       }
     }
+    this.db = new DatabaseSync(file);
     this.db.exec("pragma journal_mode = wal; pragma foreign_keys = on;");
     this.db.exec(SCHEMA);
+    if (file !== ":memory:") {
+      for (const candidate of [file, `${file}-wal`, `${file}-shm`]) {
+        if (!existsSync(candidate)) continue;
+        try {
+          chmodSync(candidate, 0o600);
+        } catch {
+          // best effort on filesystems without POSIX modes
+        }
+      }
+    }
   }
 
   close(): void {

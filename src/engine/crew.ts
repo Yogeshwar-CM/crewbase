@@ -68,7 +68,6 @@ export class Crew {
     this.store = new Store(paths.db);
     this.skills = new SkillLibrary(paths.skills);
     this.queue = new KeyedQueue(this.opts.maxConcurrent);
-    this.store.failOrphanedRuns();
     if (this.skills.list().length === 0) for (const s of STARTER_SKILLS) this.skills.save(s);
   }
 
@@ -244,14 +243,31 @@ export class Crew {
   private trigger(t: Trigger): Promise<Run> {
     const run = this.store.createRun({ botId: t.bot.id, threadId: t.thread.id, routineId: t.routineId ?? null });
     this.bus.emit({ type: "run.updated", run });
-    return this.queue.push(`${t.bot.id}:${t.thread.id}`, () => this.execute(run, t));
+    return this.queue.push(`${t.bot.id}:${t.thread.id}`, () => this.execute(run, t).catch((e) => this.failRun(run, e)));
+  }
+
+  /** Records a run that crashed before or after the CLI ran (e.g. its thread was deleted while queued). */
+  private failRun(run: Run, e: unknown): Run {
+    this.active.delete(run.id);
+    try {
+      const failed = this.store.updateRun(run.id, {
+        status: "failed",
+        error: e instanceof Error ? e.message : String(e),
+        endedAt: new Date().toISOString(),
+      });
+      if (failed) this.bus.emit({ type: "run.updated", run: failed });
+      return failed ?? run;
+    } catch {
+      return run;
+    }
   }
 
   private async execute(queued: Run, t: Trigger): Promise<Run> {
     const latest = this.store.getRun(queued.id);
     if (!latest || latest.status === "cancelled") return latest ?? queued;
     const bot = this.store.getBot(t.bot.id) ?? t.bot;
-    const thread = this.store.getThread(t.thread.id) ?? t.thread;
+    const thread = this.store.getThread(t.thread.id);
+    if (!thread) throw new Error("The thread was deleted before this run started.");
     const provider = getProvider(bot.provider);
     const sessionId = this.store.getSession(bot.id, thread.id, bot.provider) ?? null;
     const home = botHome(this.paths, bot.handle);

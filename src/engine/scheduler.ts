@@ -56,8 +56,9 @@ export class Scheduler {
     this.jobs.get(routine.id)?.stop();
     this.jobs.delete(routine.id);
     if (!routine.enabled) return;
-    const job = new Cron(routine.schedule, { protect: true, catch: true }, () => {
-      this.crew.runRoutine(routine.id).catch(() => undefined);
+    // Return the run's promise so `protect` can skip ticks while the previous run is still going.
+    const job = new Cron(routine.schedule, { protect: true, catch: true }, async () => {
+      await this.crew.runRoutine(routine.id).catch(() => undefined);
     });
     this.jobs.set(routine.id, job);
   }

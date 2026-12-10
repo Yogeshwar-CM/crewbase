@@ -26,11 +26,22 @@ export function loadToken(paths: Paths): string {
   }
   if (existsSync(paths.token)) {
     const saved = readFileSync(paths.token, "utf8").trim();
-    if (saved.length >= MIN_TOKEN) return saved;
+    if (saved.length >= MIN_TOKEN) {
+      try {
+        chmodSync(paths.token, 0o600);
+      } catch {
+        // best effort on filesystems without POSIX modes
+      }
+      return saved;
+    }
   }
   const token = randomBytes(24).toString("hex");
   writeFileSync(paths.token, token, { mode: 0o600 });
-  chmodSync(paths.token, 0o600);
+  try {
+    chmodSync(paths.token, 0o600);
+  } catch {
+    // best effort on filesystems without POSIX modes
+  }
   return token;
 }
 
@@ -227,10 +238,12 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
       await stream.writeSSE({ event: "ready", data: "{}" });
       while (!stream.aborted) {
         if (queue.length === 0) {
+          let timer: ReturnType<typeof setTimeout> | undefined;
           await Promise.race([
             new Promise<void>((r) => (wake = r)),
-            new Promise<void>((r) => setTimeout(r, 15000)),
+            new Promise<void>((r) => (timer = setTimeout(r, 15000))),
           ]);
+          clearTimeout(timer);
           wake = null;
           if (queue.length === 0 && !stream.aborted) await stream.writeSSE({ event: "ping", data: "{}" });
           continue;
@@ -272,6 +285,8 @@ export async function startServer(paths: Paths, opts: AppOptions & { port?: numb
     const s = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => resolve(s));
     s.on("error", reject);
   });
+  // Only once the port is ours: CLI commands and a second `crewbase start` open the same DB while a server may be running.
+  crew.store.failOrphanedRuns();
   const address = server.address();
   const actualPort = typeof address === "object" && address ? address.port : port;
   return {

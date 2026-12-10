@@ -26,8 +26,9 @@ export interface RunOptions {
 /** Providers whose `text` events are deltas to append; the rest send whole chunks. */
 const DELTA_PROVIDERS = new Set(["gemini", "mock"]);
 
+/** Signals the CLI's whole process group: the leader may have exited while its children still run. */
 function killTree(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (!child.pid || child.exitCode !== null) return;
+  if (!child.pid) return;
   try {
     if (process.platform !== "win32") process.kill(-child.pid, signal);
     else child.kill(signal);
@@ -50,6 +51,10 @@ export function startRun(provider: Provider, spec: RunSpec, options: RunOptions 
   let cancelled = false;
   let timedOut = false;
   let stderr = "";
+  let settled = false;
+  const kill = (signal: NodeJS.Signals) => {
+    if (!settled) killTree(child, signal);
+  };
 
   const child = spawn(cmd, args, {
     cwd: spec.cwd,
@@ -59,6 +64,7 @@ export function startRun(provider: Provider, spec: RunSpec, options: RunOptions 
   });
 
   const emit = (event: CrewEvent) => {
+    if (settled) return;
     switch (event.type) {
       case "session":
         sessionId = event.sessionId;
@@ -94,13 +100,12 @@ export function startRun(provider: Provider, spec: RunSpec, options: RunOptions 
   const timer = options.timeoutMs
     ? setTimeout(() => {
         timedOut = true;
-        killTree(child, "SIGTERM");
-        setTimeout(() => killTree(child, "SIGKILL"), 3000).unref();
+        kill("SIGTERM");
+        setTimeout(() => kill("SIGKILL"), 3000).unref();
       }, options.timeoutMs)
     : null;
 
   const done = new Promise<RunResult>((resolve) => {
-    let settled = false;
     const finish = (code: number | null, spawnError?: Error) => {
       if (settled) return;
       settled = true;
@@ -123,14 +128,22 @@ export function startRun(provider: Provider, spec: RunSpec, options: RunOptions 
     };
     child.on("error", (e) => finish(null, e));
     child.on("close", (code) => finish(code));
+    // A background process the agent started can inherit stdout and keep it open after the CLI exits,
+    // which would delay "close" forever. Give the pipes a moment to drain, then stop reading them.
+    child.on("exit", () => {
+      setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      }, 2000).unref();
+    });
   });
 
   return {
     cancel() {
       if (cancelled) return;
       cancelled = true;
-      killTree(child, "SIGTERM");
-      setTimeout(() => killTree(child, "SIGKILL"), 3000).unref();
+      kill("SIGTERM");
+      setTimeout(() => kill("SIGKILL"), 3000).unref();
     },
     done,
   };

@@ -146,13 +146,14 @@ async function main(): Promise<void> {
         const bot = crew.requireBot(handle.replace(/^@/, ""));
         const dm = crew.store.findDm(bot.id);
         if (!dm) fail(`@${bot.handle} has no DM thread`);
-        let printed = 0;
+        let printed = "";
         crew.bus.on((event) => {
           if (event.type === "message.updated" && event.message.botId === bot.id && event.message.threadId === dm.id) {
             const text = event.message.text;
-            if (text.startsWith(text.slice(0, printed)) && text.length > printed) {
-              process.stdout.write(text.slice(printed));
-              printed = text.length;
+            // Only print what extends the output so far; a final text that differs (e.g. Claude's last message only) is not re-sliced.
+            if (text.startsWith(printed) && text.length > printed.length) {
+              process.stdout.write(text.slice(printed.length));
+              printed = text;
             }
           }
           if (event.type === "run.event" && event.event.type === "tool") {

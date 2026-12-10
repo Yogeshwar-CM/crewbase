@@ -25,8 +25,13 @@ export const codex: Provider = {
       const sandbox = spec.permission === "read-only" ? "read-only" : "workspace-write";
       if (spec.permission === "full") args.push("--dangerously-bypass-approvals-and-sandbox");
       else args.push("-c", `sandbox_mode="${sandbox}"`);
+      // ...and it has no --add-dir, so the bot home (MEMORY.md) is made writable the same way.
+      if (spec.permission === "workspace" && spec.extraDirs.length) {
+        args.push("-c", `sandbox_workspace_write.writable_roots=${JSON.stringify(spec.extraDirs)}`);
+      }
     } else {
       args.push("-C", spec.cwd, ...PERMISSION_ARGS[spec.permission]);
+      if (spec.permission === "workspace") for (const dir of spec.extraDirs) args.push("--add-dir", dir);
     }
     args.push("-c", 'approval_policy="never"');
     args.push(prompt);

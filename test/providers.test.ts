@@ -82,6 +82,14 @@ describe("codex adapter", () => {
     expect(resumed).not.toContain("-s");
     expect(resumed.at(-1)).toBe("hello");
   });
+
+  it("lets workspace bots write their memory dir on new and resumed sessions", () => {
+    expect(codex.command(spec).args).toEqual(expect.arrayContaining(["--add-dir", "/tmp/home"]));
+    const resumed = codex.command({ ...spec, sessionId: "t1" }).args;
+    expect(resumed).not.toContain("--add-dir");
+    expect(resumed).toEqual(expect.arrayContaining(["-c", 'sandbox_workspace_write.writable_roots=["/tmp/home"]']));
+    expect(codex.command({ ...spec, permission: "read-only" }).args).not.toContain("--add-dir");
+  });
 });
 
 describe("gemini adapter", () => {
@@ -99,6 +107,14 @@ describe("gemini adapter", () => {
     expect(events.filter((e) => e.type === "text")).toHaveLength(2);
     expect(events).toContainEqual({ type: "tool_result", id: "r1", output: "ok", isError: false });
     expect(events.at(-1)).toEqual({ type: "done", text: "Hello" });
+  });
+
+  it("treats warning-severity error events as non-fatal", () => {
+    const events = parseAll(gemini, [
+      JSON.stringify({ type: "error", severity: "warning", message: "Retrying after rate limit" }),
+      JSON.stringify({ type: "error", severity: "error", message: "Maximum session turns exceeded" }),
+    ]);
+    expect(events).toEqual([{ type: "error", message: "Maximum session turns exceeded" }]);
   });
 });
 
