@@ -38,7 +38,7 @@ export function EmptyCrewState({
             <button
               type="button"
               onClick={onCreateBot}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors cursor-pointer"
             >
               <PlusIcon className="w-4 h-4" />
               <span>Create your first bot</span>

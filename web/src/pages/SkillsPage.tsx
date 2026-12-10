@@ -102,7 +102,7 @@ export function SkillsPage({ skills, onOpenMobileSidebar }: SkillsPageProps) {
         <button
           type="button"
           onClick={startCreate}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-medium transition-colors"
         >
           <PlusIcon className="w-3.5 h-3.5" />
           <span>New skill</span>
@@ -167,7 +167,7 @@ export function SkillsPage({ skills, onOpenMobileSidebar }: SkillsPageProps) {
                   <button
                     type="submit"
                     disabled={saving || !name.trim() || !body.trim()}
-                    className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-medium"
+                    className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium"
                   >
                     {saving ? "Saving…" : creating ? "Create skill" : "Save skill"}
                   </button>

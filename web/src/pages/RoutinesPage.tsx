@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { BotAvatar } from "../components/BotAvatar";
 import { MenuIcon, PlayIcon, PlusIcon, TrashIcon } from "../components/Icons";
 import { crewStore } from "../store";
 import type { Bot, RoutineView, Skill, Thread } from "../types";
@@ -122,7 +123,7 @@ export function RoutinesPage({
           type="button"
           disabled={bots.length === 0}
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-medium transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium transition-colors"
         >
           <PlusIcon className="w-3.5 h-3.5" />
           <span>{showForm ? "Close form" : "New routine"}</span>
@@ -155,7 +156,7 @@ export function RoutinesPage({
                   >
                     {bots.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.emoji} {b.name} (@{b.handle})
+                        {b.name} (@{b.handle})
                       </option>
                     ))}
                   </select>
@@ -290,7 +291,7 @@ export function RoutinesPage({
                 <button
                   type="submit"
                   disabled={submitting || !name.trim() || !prompt.trim() || !botId}
-                  className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-medium"
+                  className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium"
                 >
                   {submitting ? "Creating…" : "Create routine"}
                 </button>
@@ -310,7 +311,7 @@ export function RoutinesPage({
                 <button
                   type="button"
                   onClick={() => setShowForm(true)}
-                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-medium"
+                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-medium"
                 >
                   <PlusIcon className="w-3.5 h-3.5" />
                   <span>Create your first routine</span>
@@ -347,8 +348,8 @@ export function RoutinesPage({
                             </div>
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5">
-                              <span>{bot?.emoji ?? "🤖"}</span>
+                            <div className="flex items-center gap-2">
+                              <BotAvatar icon={bot?.emoji} name={bot?.name} provider={bot?.provider} size="xs" />
                               <span className="text-fg font-medium">{bot?.name ?? "Unknown"}</span>
                             </div>
                             {targetThread && (

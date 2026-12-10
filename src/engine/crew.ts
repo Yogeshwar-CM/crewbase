@@ -108,7 +108,7 @@ export class Crew {
     const bot = this.store.createBot({
       handle,
       name,
-      emoji: input.emoji?.trim() || "🤖",
+      emoji: input.emoji?.trim() || "terminal",
       job: input.job.trim(),
       provider: input.provider,
       model: input.model?.trim() || null,

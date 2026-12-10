@@ -11,12 +11,12 @@ import type {
   UpdateBotPayload,
 } from "../types";
 import {
-  EMOJI_CHOICES,
   formatCost,
   formatDuration,
   formatRelativeTime,
   formatTokens,
 } from "../utils";
+import { BOT_ICON_OPTIONS, BotAvatar, BotGlyph, resolveBotIconId } from "./BotAvatar";
 import { AlertIcon, TrashIcon } from "./Icons";
 import { Drawer } from "./Modal";
 import { ProviderBadge } from "./ProviderBadge";
@@ -48,7 +48,7 @@ export function BotSettingsDrawer({
 
   // General form state
   const [name, setName] = useState("");
-  const [emoji, setEmoji] = useState("🤖");
+  const [emoji, setEmoji] = useState("terminal");
   const [job, setJob] = useState("");
   const [provider, setProvider] = useState<ProviderId>("mock");
   const [model, setModel] = useState("");
@@ -74,7 +74,7 @@ export function BotSettingsDrawer({
     if (!bot) return;
     setTab("general");
     setName(bot.name);
-    setEmoji(bot.emoji);
+    setEmoji(resolveBotIconId(bot.emoji) ?? "terminal");
     setJob(bot.job);
     setProvider(bot.provider);
     setModel(bot.model ?? "");
@@ -186,7 +186,7 @@ export function BotSettingsDrawer({
       onClose={onClose}
       title={
         <div className="flex items-center gap-2">
-          <span className="text-lg leading-none">{bot.emoji}</span>
+          <BotAvatar icon={bot.emoji} name={bot.name} provider={bot.provider} size="sm" />
           <span>{bot.name}</span>
           <span className="text-xs font-mono font-normal text-fg-muted">@{bot.handle}</span>
         </div>
@@ -259,22 +259,23 @@ export function BotSettingsDrawer({
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-fg-secondary mb-1.5">Emoji</span>
-            <div className="grid grid-cols-8 gap-1.5">
-              {EMOJI_CHOICES.map((ch) => (
+            <span className="block text-xs font-medium text-fg-secondary mb-1.5">Icon</span>
+            <div className="grid grid-cols-6 gap-1.5">
+              {BOT_ICON_OPTIONS.map((opt) => (
                 <button
-                  key={ch}
+                  key={opt.id}
                   type="button"
-                  onClick={() => setEmoji(ch)}
-                  aria-label={`Select emoji ${ch}`}
-                  aria-pressed={emoji === ch}
-                  className={`h-8 rounded-lg flex items-center justify-center text-base transition-colors ${
-                    emoji === ch
-                      ? "bg-accent-soft ring-2 ring-accent"
-                      : "bg-elevated/60 hover:bg-hover border border-border-subtle"
+                  onClick={() => setEmoji(opt.id)}
+                  title={opt.label}
+                  aria-label={`Select icon ${opt.label}`}
+                  aria-pressed={emoji === opt.id}
+                  className={`h-8 rounded-lg flex items-center justify-center transition-colors ${
+                    emoji === opt.id
+                      ? "bg-accent text-accent-fg"
+                      : "bg-elevated/70 hover:bg-hover text-fg-secondary hover:text-fg border border-border-subtle"
                   }`}
                 >
-                  {ch}
+                  <BotGlyph icon={opt.id} className="w-4 h-4" />
                 </button>
               ))}
             </div>
@@ -427,7 +428,7 @@ export function BotSettingsDrawer({
             <button
               type="submit"
               disabled={savingGeneral || !job.trim()}
-              className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-medium transition-colors"
+              className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
             >
               {savingGeneral ? "Saving…" : "Save changes"}
             </button>
@@ -497,7 +498,7 @@ export function BotSettingsDrawer({
               type="button"
               onClick={handleSaveMemory}
               disabled={savingMemory || loadingMemory || !memoryDirty}
-              className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-xs font-medium transition-colors shrink-0"
+              className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium transition-colors shrink-0"
             >
               {savingMemory ? "Saving…" : memoryDirty ? "Save" : "Saved"}
             </button>

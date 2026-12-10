@@ -7,21 +7,21 @@ export function seedDemo(crew: Crew, scheduler: Scheduler): void {
   const pm = crew.createBot({
     handle: "atlas",
     name: "Atlas",
-    emoji: "🧭",
+    emoji: "compass",
     job: "Product lead. Breaks fuzzy asks into a plan and hands pieces to the right teammate.",
     provider: "mock",
   });
   const dev = crew.createBot({
     handle: "forge",
     name: "Forge",
-    emoji: "🛠️",
+    emoji: "terminal",
     job: "Engineer. Writes and fixes code in the workspace.",
     provider: "mock",
   });
   const qa = crew.createBot({
     handle: "lens",
     name: "Lens",
-    emoji: "🔎",
+    emoji: "search",
     job: "Reviewer. Reviews changes for bugs and missing tests.",
     provider: "mock",
   });

@@ -9,6 +9,7 @@ import {
   PlusIcon,
   SparklesIcon,
 } from "./Icons";
+import { BotAvatar } from "./BotAvatar";
 import { ProviderBadge } from "./ProviderBadge";
 
 interface SidebarProps {
@@ -73,17 +74,23 @@ export function Sidebar({
           ? "Connecting…"
           : "Disconnected";
 
+  const isMacDesktop =
+    typeof window !== "undefined" &&
+    (window as { crewbaseDesktop?: { platform?: string } }).crewbaseDesktop?.platform === "darwin";
+
   const content = (
-    <aside className="w-[252px] shrink-0 h-full flex flex-col bg-sidebar border-r border-border-subtle select-none">
+    <aside className="w-[256px] shrink-0 h-full flex flex-col bg-sidebar border-r border-border-subtle select-none">
       {/* Brand header */}
-      <div className="h-12 px-3.5 flex items-center justify-between border-b border-border-subtle shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <CrewLogo className="w-5 h-5 text-accent shrink-0" />
-          <span className="text-[14.5px] font-semibold tracking-tight text-fg truncate">
+      <div
+        className={`h-12 ${isMacDesktop ? "pl-[78px] pr-3.5" : "px-3.5"} flex items-center justify-between border-b border-border-subtle shrink-0 app-drag`}
+      >
+        <div className="flex items-center gap-2 min-w-0 app-no-drag">
+          <CrewLogo className="w-5 h-5 text-fg shrink-0" />
+          <span className="text-[14px] font-semibold tracking-tight text-fg truncate">
             crewbase
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 app-no-drag">
           <span
             className={`w-2 h-2 rounded-full ${statusColor}`}
             title={statusTitle}
@@ -148,8 +155,8 @@ export function Sidebar({
                           : "text-fg-secondary hover:bg-hover hover:text-fg"
                       }`}
                     >
-                      <span className="relative text-[15px] leading-none shrink-0 w-5 text-center">
-                        {bot.emoji}
+                      <span className="relative shrink-0">
+                        <BotAvatar icon={bot.emoji} name={bot.name} provider={bot.provider} size="sm" />
                         {isRunning && (
                           <span
                             className="absolute -top-0.5 -right-0.5 flex h-2 w-2"

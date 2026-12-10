@@ -3,6 +3,7 @@ import { crewStore } from "../store";
 import type { Bot, Thread } from "../types";
 import { TrashIcon } from "./Icons";
 import { Drawer } from "./Modal";
+import { BotAvatar } from "./BotAvatar";
 import { ProviderBadge } from "./ProviderBadge";
 
 interface ChannelSettingsDrawerProps {
@@ -112,9 +113,9 @@ export function ChannelSettingsDrawer({
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleBot(bot.id)}
-                    className="accent-indigo-500"
+                    className="accent-zinc-300"
                   />
-                  <span className="text-base leading-none">{bot.emoji}</span>
+                  <BotAvatar icon={bot.emoji} name={bot.name} provider={bot.provider} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-medium text-fg truncate">{bot.name}</div>
                     <div className="text-[11px] font-mono text-fg-muted">@{bot.handle}</div>
@@ -130,7 +131,7 @@ export function ChannelSettingsDrawer({
           <button
             type="submit"
             disabled={!name.trim() || selectedIds.length === 0 || saving}
-            className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-medium transition-colors"
+            className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
           >
             {saving ? "Saving…" : "Save changes"}
           </button>

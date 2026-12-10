@@ -5,11 +5,70 @@ type IconProps = SVGProps<SVGSVGElement>;
 export function CrewLogo({ className = "w-5 h-5", ...props }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" {...props}>
-      <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="1.5" />
-      <circle cx="9" cy="10" r="2.2" fill="currentColor" />
-      <circle cx="15.5" cy="9.5" r="1.8" fill="currentColor" fillOpacity="0.7" />
-      <path d="M5.8 16.5c.6-1.8 1.9-2.8 3.6-2.8s3 1 3.6 2.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M14 15.8c.5-1.2 1.4-1.9 2.6-1.9 1.1 0 2 .6 2.5 1.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeOpacity="0.7" />
+      <rect x="2.25" y="2.25" width="19.5" height="19.5" rx="5.5" fill="currentColor" fillOpacity="0.1" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M7.5 8.5 11 12l-3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12.75 8.5 16.25 12l-3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.55" />
+    </svg>
+  );
+}
+
+export function ClaudeLogo({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" {...props}>
+      <path
+        d="M12 2.5v4.2M12 17.3v4.2M2.5 12h4.2M17.3 12h4.2M5.28 5.28l2.97 2.97M15.75 15.75l2.97 2.97M18.72 5.28l-2.97 2.97M8.25 15.75l-2.97 2.97M8.35 3.4l1.62 3.88M14.03 16.72l1.62 3.88M3.4 15.65l3.88-1.62M16.72 9.97l3.88-1.62"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function CodexLogo({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" {...props}>
+      <path
+        d="M12 3.25 19.6 7.6v8.8L12 20.75 4.4 16.4V7.6L12 3.25Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 7.5 15.9 9.75v4.5L12 16.5l-3.9-2.25v-4.5L12 7.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function GeminiLogo({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" {...props}>
+      <path
+        d="M12 2.5c.9 5.3 4.2 8.6 9.5 9.5-5.3.9-8.6 4.2-9.5 9.5-.9-5.3-4.2-8.6-9.5-9.5 5.3-.9 8.6-4.2 9.5-9.5Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function OpenCodeLogo({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M7.5 9.5 10.5 12l-3 2.5M12.5 14.5h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function MockLogo({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M12 12v9M12 12l8-4.5M12 12 4 7.5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
   );
 }

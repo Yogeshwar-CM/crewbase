@@ -4,6 +4,8 @@
   "description": "Your AI crew, on the subscriptions you already pay for. Open-source, local-first Grok Bot alternative that runs persistent bots on Claude Code, Codex, Gemini CLI and opencode.",
   "license": "MIT",
   "type": "module",
+  "main": "electron/main.mjs",
+  "author": "Yogeshwar CM",
   "bin": {
     "crewbase": "dist/cli/index.js"
   },
@@ -21,7 +23,12 @@
     "build": "tsc -p tsconfig.build.json && vite build --config web/vite.config.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
     "test": "vitest run",
-    "start": "node dist/cli/index.js"
+    "start": "node dist/cli/index.js",
+    "desktop": "npm run build && electron .",
+    "dist:dir": "electron-builder --dir",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never",
+    "dist:win": "electron-builder --win --publish never"
   },
   "keywords": [
     "ai-agents",
@@ -48,6 +55,8 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

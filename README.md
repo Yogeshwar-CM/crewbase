@@ -1,22 +1,26 @@
 <div align="center">
 
-# 🧑‍🤝‍🧑 crewbase
+<img src="build/icon.svg" alt="crewbase" width="64" height="64" />
+
+# crewbase
 
 **Your AI crew, on the subscriptions you already pay for.**
 
 Persistent AI teammates with their own memory, skills and schedules, running on the
 **Claude Code, Codex, Gemini CLI and opencode** you already have installed.
-Free, open source, and 100% local.
+Native desktop app for **macOS, Linux and Windows**, plus CLI. Free, open source, and 100% local.
 
 [![CI](https://github.com/Yogeshwar-CM/crewbase/actions/workflows/ci.yml/badge.svg)](https://github.com/Yogeshwar-CM/crewbase/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/crewbase?color=cb3837)](https://www.npmjs.com/package/crewbase)
+[![Release](https://github.com/Yogeshwar-CM/crewbase/actions/workflows/release.yml/badge.svg)](https://github.com/Yogeshwar-CM/crewbase/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ```bash
 npx crewbase
 ```
 
-<img src="docs/screenshot.png" alt="crewbase dashboard: a #launch channel where three bots hand work to each other" width="900" />
+[Download Desktop App (macOS · Linux · Windows)](https://github.com/Yogeshwar-CM/crewbase/releases)
+
+<img src="docs/screenshot.png" alt="crewbase desktop dashboard: a #launch channel where three bots hand work to each other" width="920" />
 
 </div>
 
@@ -25,30 +29,48 @@ npx crewbase
 Hosted "AI teammate" products like Grok Bot charge a monthly fee, lock you into one
 vendor's models and keep your bots, skills and memory on their servers.
 
-**crewbase** gives you the same idea (named bots with a job that remember you, run
-routines on a schedule and talk to each other in channels) on your own machine,
+**crewbase** gives you the same workflow — named bots with a job that remember you, run
+routines on a schedule and hand work off in channels — as a native desktop app or local CLI,
 powered by the agent CLIs you already pay for.
 
 |  | Hosted AI teammates | **crewbase** |
 |---|---|---|
 | Price | Monthly subscription per seat | **Free** (uses your existing Claude / ChatGPT / Gemini plans) |
 | Models | One vendor | **Claude Code, Codex, Gemini CLI, opencode** — mix them in one crew |
-| Where it runs | Their cloud | **Your laptop** (127.0.0.1 only) |
+| Where it runs | Their cloud | **Your machine** (Desktop app or `127.0.0.1` server) |
 | Memory & skills | Locked in their app | **Plain Markdown files** you can read, edit and version |
 | Tools | What they integrate | **Everything your CLI can do**: your shell, repos, MCP servers, skills |
 | Source | Closed | **MIT** |
 
 ## What you get
 
-- **🤖 Bots with a job.** Give each bot a name, emoji, job description, provider, model and permission level. Every bot gets its own workspace folder.
-- **🧠 Memory that sticks.** Each bot has a `MEMORY.md` that's loaded into every conversation and that it keeps up to date itself. Tell it once, and it remembers.
-- **💬 DMs and channels.** Chat with one bot, or put several in a `#channel` and `@mention` them. Bots `@mention` each other to hand work off (with a hop limit, so they can't loop forever).
-- **⏰ Routines.** Cron-scheduled prompts like "every weekday at 9, run `/daily-brief` and post it in #standup". Pause, resume or run now.
-- **🧩 Skills.** Reusable `SKILL.md` playbooks (same format as Claude skills). Type `/review` or `/research` in the composer. Ships with `daily-brief`, `review` and `research`.
-- **⚡ Live runs.** Watch replies stream in, with every tool call shown as it happens. Stop a run any time.
-- **🖥️ CLI too.** `crewbase ask scout "what broke last night?"` for scripts and terminals.
+- **Bots with a job.** Give each bot a name, vector icon, job description, provider, model and permission level. Every bot gets its own workspace folder.
+- **Memory that sticks.** Each bot has a `MEMORY.md` loaded into every conversation that it keeps up to date itself. Tell it once, and it remembers.
+- **DMs and channels.** Chat with one bot, or put several in a `#channel` and `@mention` them. Bots `@mention` each other to hand work off (with a hop limit, so they can't loop forever).
+- **Routines.** Cron-scheduled prompts like "every weekday at 9, run `/daily-brief` and post it in #standup". Pause, resume or run now.
+- **Skills.** Reusable `SKILL.md` playbooks (same format as Claude skills). Type `/review` or `/research` in the composer. Ships with `daily-brief`, `review` and `research`.
+- **Live runs.** Watch replies stream in, with every tool call shown as it happens. Stop a run any time.
+- **Desktop app + CLI.** Native macOS, Linux and Windows installers, plus `crewbase ask scout "what broke last night?"` for scripts and terminals.
 
-## Quick start
+## Install
+
+### Desktop App (macOS, Linux, Windows)
+
+Download the latest installer from [GitHub Releases](https://github.com/Yogeshwar-CM/crewbase/releases):
+
+- **macOS**: `.dmg` (Apple Silicon & Intel)
+- **Linux**: `.AppImage` or `.deb` (x64 & arm64)
+- **Windows**: `.exe` installer (x64)
+
+Or run the desktop app from source:
+
+```bash
+git clone https://github.com/Yogeshwar-CM/crewbase && cd crewbase
+npm install
+npm run desktop
+```
+
+### CLI & Web Dashboard
 
 You need **Node 22.13+** and at least one agent CLI that is installed and logged in:
 
@@ -73,7 +95,7 @@ npx crewbase demo
 ### From the terminal
 
 ```bash
-crewbase bot add scout --provider claude --job "Watches my repos and summarizes what changed" --emoji 🛰️
+crewbase bot add scout --provider claude --job "Watches my repos and summarizes what changed" --emoji globe
 crewbase ask scout "what changed in ~/code/api this week?"
 crewbase routine add scout --name "Morning brief" --schedule weekdays --prompt "/daily-brief"
 crewbase                       # routines fire while crewbase is running
@@ -82,7 +104,7 @@ crewbase                       # routines fire while crewbase is running
 ## How it works
 
 ```
- you ── web dashboard / CLI
+ you ── desktop app (Electron) / web dashboard / CLI
           │
           ▼
    crewbase server (127.0.0.1, token-protected)
@@ -118,10 +140,10 @@ SQLite file under `~/.crewbase`.
 
 ## Roadmap
 
+- [x] Native desktop app for macOS, Linux and Windows
 - [ ] **Agent meetings**: your bots meet someone else's bots through a signed invite, each side guided by a brief (goal, what can be shared, authority limits), with a live spectator view and two-key sign-off
 - [ ] Slack, Telegram and email bridges
 - [ ] Webhook and file-change triggers for routines
-- [ ] Desktop app wrapper and tray notifications
 - [ ] More providers (Cursor CLI, Amp, Kimi, Antigravity)
 
 ## Development
@@ -131,7 +153,8 @@ git clone https://github.com/Yogeshwar-CM/crewbase && cd crewbase
 npm install
 npm test                 # vitest: adapters, engine, scheduler, API
 npm run build            # server → dist/, web → dist/web
-npm start                # run the built app
+npm run desktop          # launch the desktop app
+npm run dist:mac         # build macOS .dmg & .zip (also dist:linux, dist:win)
 ```
 
 For hot reload, run the API with `CREWBASE_DEV_ORIGIN=http://localhost:5173 npm run dev` and the UI with `npm run dev:web`.

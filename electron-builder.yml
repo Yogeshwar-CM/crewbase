@@ -1,0 +1,59 @@
+appId: dev.crewbase.app
+productName: Crewbase
+copyright: Copyright © 2026 Yogeshwar CM
+
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+  - "!release/**"
+  - "!web/**"
+  - "!test/**"
+  - "!docs/**"
+
+asar: true
+
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+
+dmg:
+  title: Crewbase
+
+linux:
+  category: Development
+  icon: build/icon.png
+  maintainer: Yogeshwar CM
+  target:
+    - target: AppImage
+      arch:
+        - x64
+        - arm64
+    - target: deb
+      arch:
+        - x64
+        - arm64
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

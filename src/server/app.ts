@@ -3,7 +3,6 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve, type ServerType } from "@hono/node-server";
-import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Paths } from "../core/paths.js";
@@ -257,8 +256,32 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
 
   const root = webRoot();
   if (root) {
-    app.use("/*", serveStatic({ root }));
-    app.get("*", (c) => c.html(readFileSync(join(root, "index.html"), "utf8")));
+    const MIME: Record<string, string> = {
+      ".html": "text/html; charset=utf-8",
+      ".js": "application/javascript; charset=utf-8",
+      ".css": "text/css; charset=utf-8",
+      ".svg": "image/svg+xml",
+      ".png": "image/png",
+      ".ico": "image/x-icon",
+      ".json": "application/json; charset=utf-8",
+      ".woff2": "font/woff2",
+      ".map": "application/json; charset=utf-8",
+    };
+    const indexHtml = () => readFileSync(join(root, "index.html"), "utf8");
+    app.get("*", (c) => {
+      const reqPath = c.req.path.replace(/^\/+/, "");
+      if (reqPath && !reqPath.includes("..")) {
+        const candidate = join(root, reqPath);
+        if (existsSync(candidate)) {
+          const ext = candidate.slice(candidate.lastIndexOf(".")).toLowerCase();
+          const type = MIME[ext];
+          if (type) {
+            return c.body(readFileSync(candidate), 200, { "content-type": type });
+          }
+        }
+      }
+      return c.html(indexHtml());
+    });
   } else {
     app.get("/", (c) =>
       c.text("crewbase API is running. The web UI isn't built: run `npm run build` (or `npm run dev:web` in development)."),

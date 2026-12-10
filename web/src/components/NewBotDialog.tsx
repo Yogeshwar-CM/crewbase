@@ -6,7 +6,8 @@ import type {
   ProviderInfo,
   Skill,
 } from "../types";
-import { EMOJI_CHOICES, sanitizeHandle } from "../utils";
+import { sanitizeHandle } from "../utils";
+import { BOT_ICON_OPTIONS, BotGlyph } from "./BotAvatar";
 import { AlertIcon } from "./Icons";
 import { Modal } from "./Modal";
 import { ProviderBadge } from "./ProviderBadge";
@@ -42,7 +43,7 @@ export function NewBotDialog({
   const [handle, setHandle] = useState("");
   const [handleTouched, setHandleTouched] = useState(false);
   const [name, setName] = useState("");
-  const [emoji, setEmoji] = useState<string>("🤖");
+  const [emoji, setEmoji] = useState<string>("terminal");
   const [job, setJob] = useState("");
   const [provider, setProvider] = useState<ProviderId>(defaultProvider);
   const [model, setModel] = useState("");
@@ -56,7 +57,7 @@ export function NewBotDialog({
     setHandle("");
     setHandleTouched(false);
     setName("");
-    setEmoji("🤖");
+    setEmoji("terminal");
     setJob("");
     setProvider(providers.find((p) => p.id !== "mock" && p.installed)?.id ?? "mock");
     setModel("");
@@ -153,24 +154,25 @@ export function NewBotDialog({
           </div>
         </div>
 
-        {/* Emoji picker */}
+        {/* Icon picker */}
         <div>
-          <span className="block text-xs font-medium text-fg-secondary mb-1.5">Emoji</span>
-          <div className="grid grid-cols-8 sm:grid-cols-12 gap-1.5">
-            {EMOJI_CHOICES.map((ch) => (
+          <span className="block text-xs font-medium text-fg-secondary mb-1.5">Icon</span>
+          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+            {BOT_ICON_OPTIONS.map((opt) => (
               <button
-                key={ch}
+                key={opt.id}
                 type="button"
-                onClick={() => setEmoji(ch)}
-                aria-label={`Select emoji ${ch}`}
-                aria-pressed={emoji === ch}
-                className={`h-8 rounded-lg flex items-center justify-center text-base transition-colors ${
-                  emoji === ch
-                    ? "bg-accent-soft ring-2 ring-accent"
-                    : "bg-elevated/60 hover:bg-hover border border-border-subtle"
+                onClick={() => setEmoji(opt.id)}
+                title={opt.label}
+                aria-label={`Select icon ${opt.label}`}
+                aria-pressed={emoji === opt.id}
+                className={`h-8 rounded-lg flex items-center justify-center transition-colors ${
+                  emoji === opt.id
+                    ? "bg-accent text-accent-fg"
+                    : "bg-elevated/70 hover:bg-hover text-fg-secondary hover:text-fg border border-border-subtle"
                 }`}
               >
-                {ch}
+                <BotGlyph icon={opt.id} className="w-4 h-4" />
               </button>
             ))}
           </div>
@@ -354,7 +356,7 @@ export function NewBotDialog({
           <button
             type="submit"
             disabled={!handle.trim() || !job.trim() || submitting}
-            className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-white text-sm font-medium transition-colors"
+            className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
           >
             {submitting ? "Creating…" : "Create bot"}
           </button>

@@ -17,6 +17,7 @@ import {
   StopIcon,
 } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
+import { BotAvatar } from "../components/BotAvatar";
 import { ProviderBadge } from "../components/ProviderBadge";
 import { CollapsedToolCalls, LiveToolCalls } from "../components/ToolCalls";
 import { crewStore } from "../store";
@@ -182,7 +183,7 @@ export function ThreadView({
           insert: `@${b.handle} `,
           primary: `@${b.handle}`,
           secondary: b.name,
-          prefix: b.emoji,
+          prefix: "@",
         }));
     }
     return skills
@@ -280,8 +281,8 @@ export function ThreadView({
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full bg-app">
       {/* Thread Header */}
-      <header className="h-12 px-4 flex items-center justify-between gap-3 border-b border-border-subtle bg-app shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="h-12 px-4 flex items-center justify-between gap-3 border-b border-border-subtle bg-app shrink-0 app-drag">
+        <div className="flex items-center gap-2.5 min-w-0 app-no-drag">
           <button
             type="button"
             onClick={onOpenMobileSidebar}
@@ -293,8 +294,8 @@ export function ThreadView({
 
           {thread.kind === "dm" && dmBot ? (
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-lg leading-none shrink-0">{dmBot.emoji}</span>
-              <h1 className="text-[14.5px] font-semibold text-fg m-0 truncate">{dmBot.name}</h1>
+              <BotAvatar icon={dmBot.emoji} name={dmBot.name} provider={dmBot.provider} size="sm" />
+              <h1 className="text-[14px] font-semibold text-fg m-0 truncate">{dmBot.name}</h1>
               <span className="text-xs font-mono text-fg-muted hidden sm:inline">
                 @{dmBot.handle}
               </span>
@@ -311,17 +312,17 @@ export function ThreadView({
           ) : (
             <div className="flex items-center gap-2 min-w-0">
               <HashIcon className="w-4 h-4 text-fg-muted shrink-0" />
-              <h1 className="text-[14.5px] font-semibold text-fg m-0 truncate">{thread.name}</h1>
-              <div className="hidden sm:flex items-center gap-1 pl-2 border-l border-border-subtle">
+              <h1 className="text-[14px] font-semibold text-fg m-0 truncate">{thread.name}</h1>
+              <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-border-subtle">
                 {members.map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => onOpenBotSettings(m)}
                     title={`${m.name} (@${m.handle}) — click for settings`}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-elevated hover:bg-hover border border-border-subtle text-xs text-fg-secondary transition-colors"
+                    className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-md bg-elevated hover:bg-hover border border-border-subtle text-xs text-fg-secondary transition-colors"
                   >
-                    <span className="leading-none">{m.emoji}</span>
+                    <BotAvatar icon={m.emoji} name={m.name} provider={m.provider} size="xs" className="border-0 bg-transparent" />
                     <span className="text-[11px] font-mono hidden md:inline">@{m.handle}</span>
                   </button>
                 ))}
@@ -330,7 +331,7 @@ export function ThreadView({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 app-no-drag">
           <button
             type="button"
             onClick={handleReset}
@@ -371,7 +372,9 @@ export function ThreadView({
               <div className="py-14 text-center space-y-2">
                 {dmBot ? (
                   <>
-                    <div className="text-3xl">{dmBot.emoji}</div>
+                    <div className="flex justify-center">
+                      <BotAvatar icon={dmBot.emoji} name={dmBot.name} provider={dmBot.provider} size="lg" />
+                    </div>
                     <div className="text-sm font-medium text-fg">
                       Start a conversation with {dmBot.name}
                     </div>
@@ -431,9 +434,14 @@ export function ThreadView({
                         onClick={() => bot && onOpenBotSettings(bot)}
                         disabled={!bot}
                         title={bot ? `${bot.name} settings` : undefined}
-                        className="w-8 h-8 rounded-lg bg-elevated border border-border-subtle flex items-center justify-center text-base shrink-0 mt-0.5 hover:bg-hover transition-colors"
+                        className="shrink-0 mt-0.5 rounded-lg hover:brightness-110 transition-all"
                       >
-                        {bot?.emoji ?? "🤖"}
+                        <BotAvatar
+                          icon={bot?.emoji}
+                          name={bot?.name}
+                          provider={bot?.provider}
+                          size="md"
+                        />
                       </button>
 
                       <div className="flex-1 min-w-0">
@@ -521,8 +529,13 @@ export function ThreadView({
                   const bot = botsById.get(run.botId);
                   return (
                     <div key={run.id} className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-elevated border border-border-subtle flex items-center justify-center text-base shrink-0 mt-0.5">
-                        {bot?.emoji ?? "🤖"}
+                      <div className="shrink-0 mt-0.5">
+                        <BotAvatar
+                          icon={bot?.emoji}
+                          name={bot?.name}
+                          provider={bot?.provider}
+                          size="md"
+                        />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
@@ -632,7 +645,7 @@ export function ThreadView({
               onClick={() => void handleSend()}
               disabled={!draft.trim() || sending}
               aria-label="Send message"
-              className="w-7 h-7 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-35 text-white flex items-center justify-center shrink-0 transition-colors"
+              className="w-7 h-7 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-35 text-accent-fg flex items-center justify-center shrink-0 transition-colors"
             >
               <SendIcon className="w-3.5 h-3.5" />
             </button>
