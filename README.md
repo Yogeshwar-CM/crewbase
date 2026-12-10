@@ -44,12 +44,13 @@ powered by the agent CLIs you already pay for.
 
 ## What you get
 
+- **Customizable split-pane workbench.** Tile any combination of agent sessions, **Git Diff**, **File Explorer**, **GitHub Pull Requests**, and **Integrated Terminals** in one window — drag to resize, split right (`⌘\`) or down (`⌘⇧\`), switch presets (`Single`, `Dual`, `Workbench`, `PR Review`, `Quad`), or save your own custom layouts.
+- **Multi-session side-by-side.** Run multiple bot DMs and `#channels` simultaneously in the same window (`⌘`-click or click the split button on any bot/channel in the sidebar).
+- **Git Diff, Files, PRs & Terminal built in.** Inspect working/staged diffs with line numbers, browse workspace files, view GitHub PRs with CI checks and diffs (via `gh`), send any file/diff/PR straight to a bot with one click, and run commands in live integrated terminals.
 - **Bots with a job.** Give each bot a name, vector icon, job description, provider, model and permission level. Every bot gets its own workspace folder.
 - **Memory that sticks.** Each bot has a `MEMORY.md` loaded into every conversation that it keeps up to date itself. Tell it once, and it remembers.
 - **DMs and channels.** Chat with one bot, or put several in a `#channel` and `@mention` them. Bots `@mention` each other to hand work off (with a hop limit, so they can't loop forever).
-- **Routines.** Cron-scheduled prompts like "every weekday at 9, run `/daily-brief` and post it in #standup". Pause, resume or run now.
-- **Skills.** Reusable `SKILL.md` playbooks (same format as Claude skills). Type `/review` or `/research` in the composer. Ships with `daily-brief`, `review` and `research`.
-- **Live runs.** Watch replies stream in, with every tool call shown as it happens. Stop a run any time.
+- **Routines & Skills.** Cron-scheduled prompts (`/daily-brief`, `/review`, `/research`) and reusable `SKILL.md` playbooks.
 - **Desktop app + CLI.** Native macOS, Linux and Windows installers, plus `crewbase ask scout "what broke last night?"` for scripts and terminals.
 
 ## Install

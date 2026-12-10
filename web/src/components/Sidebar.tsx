@@ -8,6 +8,7 @@ import {
   HashIcon,
   PlusIcon,
   SparklesIcon,
+  SplitRightIcon,
 } from "./Icons";
 import { BotAvatar } from "./BotAvatar";
 import { ProviderBadge } from "./ProviderBadge";
@@ -18,12 +19,13 @@ interface SidebarProps {
   routines: RoutineView[];
   skills: Skill[];
   runningBotIds: Set<string>;
+  openThreadIds?: Set<string>;
   activeView: ActiveView;
   sseStatus: SseStatus;
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  onSelectBotDm: (bot: Bot) => void;
-  onSelectThread: (threadId: string) => void;
+  onSelectBotDm: (bot: Bot, openInSplit?: boolean) => void;
+  onSelectThread: (threadId: string, openInSplit?: boolean) => void;
   onOpenNewBot: () => void;
   onOpenNewChannel: () => void;
   onSelectNav: (kind: "routines" | "skills" | "settings") => void;
@@ -35,6 +37,7 @@ export function Sidebar({
   routines,
   skills,
   runningBotIds,
+  openThreadIds,
   activeView,
   sseStatus,
   mobileOpen,
@@ -140,19 +143,26 @@ export function Sidebar({
             <ul className="space-y-0.5 list-none m-0 p-0">
               {bots.map((bot) => {
                 const active = isBotDmActive(bot);
+                const dm = threads.find(
+                  (t) => t.kind === "dm" && t.botIds.length === 1 && t.botIds[0] === bot.id,
+                );
+                const isOpenInSplit = Boolean(dm && openThreadIds?.has(dm.id) && !active);
                 const isRunning = runningBotIds.has(bot.id);
                 return (
-                  <li key={bot.id}>
+                  <li key={bot.id} className="group/item relative flex items-center">
                     <button
                       type="button"
-                      onClick={() => {
-                        onSelectBotDm(bot);
+                      onClick={(e) => {
+                        onSelectBotDm(bot, e.metaKey || e.ctrlKey);
                         onCloseMobile();
                       }}
+                      title={`${bot.name} (@${bot.handle}) — ⌘-click to open in split`}
                       className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors ${
                         active
                           ? "bg-active text-fg font-medium"
-                          : "text-fg-secondary hover:bg-hover hover:text-fg"
+                          : isOpenInSplit
+                            ? "bg-elevated/60 text-fg hover:bg-hover"
+                            : "text-fg-secondary hover:bg-hover hover:text-fg"
                       }`}
                     >
                       <span className="relative shrink-0">
@@ -167,8 +177,22 @@ export function Sidebar({
                           </span>
                         )}
                       </span>
-                      <span className="text-[13.5px] truncate flex-1">{bot.name}</span>
-                      <ProviderBadge provider={bot.provider} compact />
+                      <span className="text-[13px] truncate flex-1">{bot.name}</span>
+                      <span className="group-hover/item:hidden">
+                        <ProviderBadge provider={bot.provider} compact />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectBotDm(bot, true);
+                        onCloseMobile();
+                      }}
+                      title={`Open ${bot.name} in split pane`}
+                      className="hidden group-hover/item:flex absolute right-1.5 p-1 rounded bg-elevated hover:bg-active border border-border-subtle text-fg-secondary hover:text-fg transition-colors"
+                    >
+                      <SplitRightIcon className="w-3 h-3" />
                     </button>
                   </li>
                 );
@@ -203,28 +227,46 @@ export function Sidebar({
             <ul className="space-y-0.5 list-none m-0 p-0">
               {channels.map((ch) => {
                 const active = activeThreadId === ch.id;
+                const isOpenInSplit = Boolean(openThreadIds?.has(ch.id) && !active);
                 const chRunning = ch.botIds.some((id) => runningBotIds.has(id));
                 return (
-                  <li key={ch.id}>
+                  <li key={ch.id} className="group/item relative flex items-center">
                     <button
                       type="button"
-                      onClick={() => {
-                        onSelectThread(ch.id);
+                      onClick={(e) => {
+                        onSelectThread(ch.id, e.metaKey || e.ctrlKey);
                         onCloseMobile();
                       }}
+                      title={`#${ch.name} — ⌘-click to open in split`}
                       className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors ${
                         active
                           ? "bg-active text-fg font-medium"
-                          : "text-fg-secondary hover:bg-hover hover:text-fg"
+                          : isOpenInSplit
+                            ? "bg-elevated/60 text-fg hover:bg-hover"
+                            : "text-fg-secondary hover:bg-hover hover:text-fg"
                       }`}
                     >
                       <HashIcon className="w-3.5 h-3.5 text-fg-muted shrink-0" />
-                      <span className="text-[13.5px] truncate flex-1">{ch.name}</span>
-                      {chRunning ? (
-                        <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse shrink-0" />
-                      ) : (
-                        <span className="text-[11px] text-fg-muted shrink-0">{ch.botIds.length}</span>
-                      )}
+                      <span className="text-[13px] truncate flex-1">{ch.name}</span>
+                      <span className="group-hover/item:hidden">
+                        {chRunning ? (
+                          <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse shrink-0 block" />
+                        ) : (
+                          <span className="text-[11px] text-fg-muted shrink-0">{ch.botIds.length}</span>
+                        )}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectThread(ch.id, true);
+                        onCloseMobile();
+                      }}
+                      title={`Open #${ch.name} in split pane`}
+                      className="hidden group-hover/item:flex absolute right-1.5 p-1 rounded bg-elevated hover:bg-active border border-border-subtle text-fg-secondary hover:text-fg transition-colors"
+                    >
+                      <SplitRightIcon className="w-3 h-3" />
                     </button>
                   </li>
                 );

@@ -71,3 +71,78 @@ export type ActiveView =
   | { kind: "skills" }
   | { kind: "settings" }
   | { kind: "empty" };
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  kind: "file" | "dir";
+  size?: number;
+}
+
+export interface FileContent {
+  path: string;
+  name: string;
+  size: number;
+  binary: boolean;
+  truncated: boolean;
+  language: string;
+  content: string;
+}
+
+export interface DiffFileEntry {
+  path: string;
+  status: "modified" | "added" | "deleted" | "renamed" | "untracked";
+  staged: boolean;
+  unstaged: boolean;
+  additions: number;
+  deletions: number;
+}
+
+export interface RepoDiffSummary {
+  isGitRepo: boolean;
+  root: string;
+  branch: string;
+  files: DiffFileEntry[];
+  totalAdditions: number;
+  totalDeletions: number;
+}
+
+export interface PrSummary {
+  number: number;
+  title: string;
+  state: string;
+  isDraft: boolean;
+  author: string;
+  headRefName: string;
+  baseRefName: string;
+  updatedAt: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+  reviewDecision: string;
+  url: string;
+  labels: { name: string; color: string }[];
+  checksState: "pass" | "fail" | "pending" | "none";
+}
+
+export interface PrDetail extends PrSummary {
+  body: string;
+  comments: { author: string; body: string; createdAt: string }[];
+  checks: { name: string; status: string; conclusion: string; url: string }[];
+  diff: string;
+}
+
+export interface TerminalChunk {
+  seq: number;
+  kind: "cmd" | "stdout" | "stderr" | "system";
+  text: string;
+  ts: string;
+}
+
+export interface TerminalSnapshot {
+  id: string;
+  cwd: string;
+  running: boolean;
+  lastExitCode: number | null;
+  chunks: TerminalChunk[];
+}

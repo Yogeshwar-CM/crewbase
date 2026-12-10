@@ -33,6 +33,7 @@ interface ThreadViewProps {
   runsById: Record<string, Run>;
   eventsByRunId: Record<string, CrewEvent[]>;
   fetchedRunDetails: Record<string, boolean>;
+  embedded?: boolean;
   onOpenMobileSidebar: () => void;
   onOpenBotSettings: (bot: Bot) => void;
   onOpenChannelSettings: (thread: Thread) => void;
@@ -52,6 +53,7 @@ export function ThreadView({
   runsById,
   eventsByRunId,
   fetchedRunDetails,
+  embedded = false,
   onOpenMobileSidebar,
   onOpenBotSettings,
   onOpenChannelSettings,
@@ -279,8 +281,9 @@ export function ThreadView({
       : `Message #${thread.name} (use @handle to direct a bot)…`;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full bg-app">
-      {/* Thread Header */}
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full bg-app">
+      {/* Thread Header (hidden when embedded in WorkspaceGrid pane chrome) */}
+      {!embedded && (
       <header className="h-12 px-4 flex items-center justify-between gap-3 border-b border-border-subtle bg-app shrink-0 app-drag">
         <div className="flex items-center gap-2.5 min-w-0 app-no-drag">
           <button
@@ -357,6 +360,7 @@ export function ThreadView({
           </button>
         </div>
       </header>
+      )}
 
       {/* Message List */}
       <div className="relative flex-1 min-h-0">

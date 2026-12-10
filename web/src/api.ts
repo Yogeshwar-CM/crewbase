@@ -4,13 +4,19 @@ import type {
   BusEvent,
   CreateBotPayload,
   CreateRoutinePayload,
+  FileContent,
+  FileEntry,
   MemoryResponse,
   Message,
+  PrDetail,
+  PrSummary,
   ProviderInfo,
+  RepoDiffSummary,
   RoutineView,
   Run,
   RunDetail,
   Skill,
+  TerminalSnapshot,
   Thread,
   UpdateBotPayload,
   UpdateRoutinePayload,
@@ -216,6 +222,59 @@ export const api = {
     }),
   deleteSkill: (name: string) =>
     request<{ ok: true }>(`/api/skills/${encodeURIComponent(name)}`, { method: "DELETE" }),
+
+  // Workspace (files, diff, PRs)
+  listFiles: (cwd: string, path = "") =>
+    request<{ root: string; dir: string; entries: FileEntry[] }>(
+      `/api/workspace/files?cwd=${encodeURIComponent(cwd)}&path=${encodeURIComponent(path)}`,
+    ),
+  readFile: (cwd: string, path: string) =>
+    request<FileContent>(
+      `/api/workspace/file?cwd=${encodeURIComponent(cwd)}&path=${encodeURIComponent(path)}`,
+    ),
+  getDiffSummary: (cwd: string) =>
+    request<RepoDiffSummary>(`/api/workspace/diff?cwd=${encodeURIComponent(cwd)}`),
+  getFileDiff: (cwd: string, file?: string, staged = false) =>
+    request<{ diff: string; truncated: boolean }>(
+      `/api/workspace/diff?cwd=${encodeURIComponent(cwd)}&file=${encodeURIComponent(file ?? "")}&staged=${staged ? "1" : "0"}`,
+    ),
+  listPrs: (cwd: string, state: "open" | "closed" | "merged" | "all" = "open") =>
+    request<{ available: boolean; repo?: string; error?: string; prs: PrSummary[] }>(
+      `/api/workspace/prs?cwd=${encodeURIComponent(cwd)}&state=${state}`,
+    ),
+  getPrDetail: (cwd: string, prNumber: number) =>
+    request<PrDetail>(
+      `/api/workspace/prs/${prNumber}?cwd=${encodeURIComponent(cwd)}`,
+    ),
+
+  // Integrated terminals
+  createTerminal: (cwd?: string) =>
+    request<TerminalSnapshot>("/api/terminals", {
+      method: "POST",
+      body: JSON.stringify({ cwd }),
+    }),
+  getTerminal: (id: string) =>
+    request<TerminalSnapshot>(`/api/terminals/${encodeURIComponent(id)}`),
+  execTerminal: (id: string, command: string) =>
+    request<TerminalSnapshot>(`/api/terminals/${encodeURIComponent(id)}/exec`, {
+      method: "POST",
+      body: JSON.stringify({ command }),
+    }),
+  sendTerminalInput: (id: string, data: string) =>
+    request<{ ok: true }>(`/api/terminals/${encodeURIComponent(id)}/input`, {
+      method: "POST",
+      body: JSON.stringify({ data }),
+    }),
+  interruptTerminal: (id: string) =>
+    request<{ ok: true }>(`/api/terminals/${encodeURIComponent(id)}/interrupt`, { method: "POST" }),
+  clearTerminal: (id: string) =>
+    request<{ ok: true }>(`/api/terminals/${encodeURIComponent(id)}/clear`, { method: "POST" }),
+  closeTerminal: (id: string) =>
+    request<{ ok: true }>(`/api/terminals/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  terminalStreamUrl: (id: string) => {
+    const token = getToken() ?? "";
+    return `/api/terminals/${encodeURIComponent(id)}/stream?token=${encodeURIComponent(token)}`;
+  },
 };
 
 export type SseStatus = "connecting" | "connected" | "reconnecting" | "disconnected";

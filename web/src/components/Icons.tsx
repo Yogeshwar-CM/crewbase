@@ -234,3 +234,130 @@ export function ArrowDownIcon({ className = "w-3.5 h-3.5", ...props }: IconProps
     </svg>
   );
 }
+
+export function SplitRightIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <rect x="2" y="2.5" width="12" height="11" rx="1.75" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M8 2.5v11" stroke="currentColor" strokeWidth="1.35" />
+    </svg>
+  );
+}
+
+export function SplitDownIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <rect x="2" y="2.5" width="12" height="11" rx="1.75" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M2 8h12" stroke="currentColor" strokeWidth="1.35" />
+    </svg>
+  );
+}
+
+export function GitDiffIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M8 3.25v4.5M5.75 5.5h4.5M5.75 11.5h4.5" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function FolderIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M2 4.25A1.25 1.25 0 0 1 3.25 3h3l1.3 1.45h5.2A1.25 1.25 0 0 1 14 5.7v6.05A1.25 1.25 0 0 1 12.75 13h-9.5A1.25 1.25 0 0 1 2 11.75V4.25Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function FileIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M4 2.25h5.25L12.5 5.5v8.25H4a1 1 0 0 1-1-1v-9.5a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+      <path d="M9 2.25V5.5h3.5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function PullRequestIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <circle cx="4.5" cy="4" r="1.5" stroke="currentColor" strokeWidth="1.35" />
+      <circle cx="4.5" cy="12" r="1.5" stroke="currentColor" strokeWidth="1.35" />
+      <circle cx="11.5" cy="12" r="1.5" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M4.5 5.5v5M11.5 10.5V6.25a2.25 2.25 0 0 0-2.25-2.25H8" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+      <path d="M9.25 2.5 7.75 4l1.5 1.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function TerminalIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <rect x="2" y="2.75" width="12" height="10.5" rx="1.75" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M4.75 6.25 7 8 4.75 9.75M8.25 10h2.75" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ChatIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M3 4.25A1.75 1.75 0 0 1 4.75 2.5h6.5A1.75 1.75 0 0 1 13 4.25v5A1.75 1.75 0 0 1 11.25 11H6.5L3.5 13.5V11h-.5A1.75 1.75 0 0 1 3 9.25v-5Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function RefreshIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M13 8a5 5 0 1 1-1.46-3.54L13 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13 3v3h-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function MaximizeIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9.25 6.75M2.5 13.5l4.25-4.25" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function MinimizeIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M10 2.5v3.5h3.5M6 13.5V10H2.5M10 6l3.5-3.5M6 10l-3.5 3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ExternalLinkIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9v3.25A1.25 1.25 0 0 1 10.75 13.5H3.75A1.25 1.25 0 0 1 2.5 12.25v-7A1.25 1.25 0 0 1 3.75 4H7" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function LayoutGridIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+      <rect x="9" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+      <rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+      <rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.35" />
+    </svg>
+  );
+}
+
+export function GitBranchIcon({ className = "w-3.5 h-3.5", ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true" {...props}>
+      <circle cx="5" cy="3.75" r="1.5" stroke="currentColor" strokeWidth="1.35" />
+      <circle cx="5" cy="12.25" r="1.5" stroke="currentColor" strokeWidth="1.35" />
+      <circle cx="11.25" cy="6.25" r="1.5" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M5 5.25v5.5M11.25 7.75c0 2-1.5 2.75-6.25 2.75" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+    </svg>
+  );
+}

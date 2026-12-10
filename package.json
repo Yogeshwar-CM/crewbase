@@ -1,6 +1,6 @@
 {
   "name": "crewbase",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Your AI crew, on the subscriptions you already pay for. Open-source, local-first Grok Bot alternative that runs persistent bots on Claude Code, Codex, Gemini CLI and opencode.",
   "license": "MIT",
   "type": "module",

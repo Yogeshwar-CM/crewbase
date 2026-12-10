@@ -9,10 +9,24 @@ import { NewChannelDialog } from "./components/NewChannelDialog";
 import { Sidebar } from "./components/Sidebar";
 import { ToastStack } from "./components/ToastStack";
 import { UnauthorizedScreen } from "./components/UnauthorizedScreen";
+import { WorkspaceGrid } from "./components/WorkspaceGrid";
+import {
+  findLeaf,
+  listLeaves,
+  loadCustomPresets,
+  loadSavedLayout,
+  makeLeaf,
+  nextNodeId,
+  saveCustomPresets,
+  saveLayout,
+  splitPane,
+  updatePane,
+  type LayoutNode,
+  type SavedLayoutPreset,
+} from "./layout";
 import { RoutinesPage } from "./pages/RoutinesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SkillsPage } from "./pages/SkillsPage";
-import { ThreadView } from "./pages/ThreadView";
 import { crewStore, useCrewStore } from "./store";
 import type { ActiveView, Bot, CreateBotPayload, Thread } from "./types";
 
@@ -23,11 +37,45 @@ function findDmThread(threads: Thread[], botId: string): Thread | undefined {
 export function App() {
   const state = useCrewStore();
   const [activeView, setActiveView] = useState<ActiveView>({ kind: "empty" });
+
+  // Herdr-style binary split tree workspace state
+  const [layout, setLayout] = useState<LayoutNode>(() => {
+    return loadSavedLayout() ?? makeLeaf({ kind: "thread", threadId: null });
+  });
+  const [activePaneId, setActivePaneId] = useState<string>(() => listLeaves(layout)[0]?.id ?? "");
+  const [customPresets, setCustomPresets] = useState<SavedLayoutPreset[]>(() => loadCustomPresets());
+
   const [newBotOpen, setNewBotOpen] = useState(false);
   const [newChannelOpen, setNewChannelOpen] = useState(false);
   const [settingsBotId, setSettingsBotId] = useState<string | null>(null);
   const [settingsChannelId, setSettingsChannelId] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  // Persist layout changes
+  const handleChangeLayout = useCallback((next: LayoutNode) => {
+    setLayout(next);
+    saveLayout(next);
+  }, []);
+
+  const handleSavePreset = useCallback(
+    (name: string) => {
+      const preset: SavedLayoutPreset = { id: nextNodeId("preset"), name, root: layout };
+      const next = [...customPresets, preset];
+      setCustomPresets(next);
+      saveCustomPresets(next);
+      crewStore.pushToast(`Saved layout "${name}"`, "success");
+    },
+    [layout, customPresets],
+  );
+
+  const handleDeletePreset = useCallback(
+    (id: string) => {
+      const next = customPresets.filter((p) => p.id !== id);
+      setCustomPresets(next);
+      saveCustomPresets(next);
+    },
+    [customPresets],
+  );
 
   // Initial data fetch
   useEffect(() => {
@@ -44,25 +92,71 @@ export function App() {
   );
   useCrewEvents(state.token, !state.unauthorized && !state.bootLoading, sseHandlers);
 
-  // Choose an initial view once data loads, or recover if the active thread disappears
+  // Sync layout thread references and choose initial workspace view once data loads
   useEffect(() => {
     if (state.bootLoading || state.unauthorized) return;
 
-    if (activeView.kind === "thread") {
-      const exists = state.threads.some((t) => t.id === activeView.threadId);
-      if (exists) return;
-      const fallback = state.threads[0];
-      setActiveView(fallback ? { kind: "thread", threadId: fallback.id } : { kind: "empty" });
+    if (state.bots.length === 0) {
+      if (activeView.kind === "thread") setActiveView({ kind: "empty" });
       return;
     }
 
-    if (activeView.kind === "empty" && state.bots.length > 0) {
-      const firstDm = findDmThread(state.threads, state.bots[0].id) ?? state.threads[0];
-      if (firstDm) {
-        setActiveView({ kind: "thread", threadId: firstDm.id });
+    const firstThread =
+      state.threads.find((t) => t.kind === "channel") ??
+      findDmThread(state.threads, state.bots[0].id) ??
+      state.threads[0];
+    const defaultCwd = state.bots[0]?.workspace ?? "";
+
+    // Ensure every leaf has valid threadId / cwd
+    const leaves = listLeaves(layout);
+    const threadIds = new Set(state.threads.map((t) => t.id));
+    let patched = layout;
+    let changed = false;
+    for (const leaf of leaves) {
+      const needsThread =
+        leaf.pane.kind === "thread" && (!leaf.pane.threadId || !threadIds.has(leaf.pane.threadId));
+      const needsCwd = !leaf.pane.cwd && Boolean(defaultCwd);
+      if (needsThread || needsCwd) {
+        patched = updatePane(patched, leaf.id, {
+          ...(needsThread ? { threadId: firstThread?.id ?? null } : {}),
+          ...(needsCwd ? { cwd: defaultCwd } : {}),
+        });
+        changed = true;
       }
     }
-  }, [state.bootLoading, state.unauthorized, state.bots, state.threads, activeView]);
+    if (changed) {
+      handleChangeLayout(patched);
+    }
+
+    if (!findLeaf(patched, activePaneId) && leaves[0]) {
+      setActivePaneId(leaves[0].id);
+    }
+
+    if (activeView.kind === "empty" && firstThread) {
+      setActiveView({ kind: "thread", threadId: firstThread.id });
+    }
+  }, [
+    state.bootLoading,
+    state.unauthorized,
+    state.bots,
+    state.threads,
+    activeView.kind,
+    layout,
+    activePaneId,
+    handleChangeLayout,
+  ]);
+
+  // Keep activeView.threadId aligned with the focused pane's thread when in workspace mode
+  const focusedLeaf = useMemo(() => findLeaf(layout, activePaneId) ?? listLeaves(layout)[0] ?? null, [layout, activePaneId]);
+  const openThreadIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const leaf of listLeaves(layout)) {
+      if (leaf.pane.kind === "thread" && leaf.pane.threadId) {
+        set.add(leaf.pane.threadId);
+      }
+    }
+    return set;
+  }, [layout]);
 
   const runningBotIds = useMemo(() => {
     const set = new Set<string>();
@@ -74,16 +168,43 @@ export function App() {
     return set;
   }, [state.runsById]);
 
+  const openThreadInWorkspace = useCallback(
+    (threadId: string, openInSplit = false) => {
+      const thread = state.threads.find((t) => t.id === threadId);
+      const dmBot = thread?.kind === "dm" ? state.bots.find((b) => b.id === thread.botIds[0]) : undefined;
+      const cwd = dmBot?.workspace || state.bots[0]?.workspace || "";
+
+      if (openInSplit && focusedLeaf) {
+        const res = splitPane(layout, focusedLeaf.id, "horizontal", {
+          kind: "thread",
+          threadId,
+          cwd,
+        });
+        handleChangeLayout(res.root);
+        setActivePaneId(res.newPaneId);
+      } else if (focusedLeaf) {
+        const next = updatePane(layout, focusedLeaf.id, {
+          kind: "thread",
+          threadId,
+          ...(cwd ? { cwd } : {}),
+        });
+        handleChangeLayout(next);
+      }
+      setActiveView({ kind: "thread", threadId });
+    },
+    [state.threads, state.bots, focusedLeaf, layout, handleChangeLayout],
+  );
+
   const handleSelectBotDm = useCallback(
-    (bot: Bot) => {
+    (bot: Bot, openInSplit = false) => {
       const dm = findDmThread(state.threads, bot.id);
       if (dm) {
-        setActiveView({ kind: "thread", threadId: dm.id });
+        openThreadInWorkspace(dm.id, openInSplit);
       } else {
         crewStore.pushToast(`No DM thread found for @${bot.handle}`, "error");
       }
     },
-    [state.threads],
+    [state.threads, openThreadInWorkspace],
   );
 
   const handleCreateBot = async (payload: CreateBotPayload) => {
@@ -91,7 +212,7 @@ export function App() {
     if (res) {
       setNewBotOpen(false);
       if (res.dmThread) {
-        setActiveView({ kind: "thread", threadId: res.dmThread.id });
+        openThreadInWorkspace(res.dmThread.id, false);
       }
     }
   };
@@ -100,7 +221,7 @@ export function App() {
     const thread = await crewStore.createChannel(name, botIds);
     if (thread) {
       setNewChannelOpen(false);
-      setActiveView({ kind: "thread", threadId: thread.id });
+      openThreadInWorkspace(thread.id, false);
     }
   };
 
@@ -121,10 +242,10 @@ export function App() {
     );
   }
 
-  const activeThread =
-    activeView.kind === "thread"
-      ? state.threads.find((t) => t.id === activeView.threadId) ?? null
-      : null;
+  const sidebarActiveView: ActiveView =
+    activeView.kind === "thread" && focusedLeaf?.pane.kind === "thread" && focusedLeaf.pane.threadId
+      ? { kind: "thread", threadId: focusedLeaf.pane.threadId }
+      : activeView;
 
   const settingsBot = settingsBotId
     ? state.bots.find((b) => b.id === settingsBotId) ?? null
@@ -142,28 +263,36 @@ export function App() {
         routines={state.routines}
         skills={state.skills}
         runningBotIds={runningBotIds}
-        activeView={activeView}
+        openThreadIds={activeView.kind === "thread" ? openThreadIds : undefined}
+        activeView={sidebarActiveView}
         sseStatus={state.sseStatus}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onSelectBotDm={handleSelectBotDm}
-        onSelectThread={(threadId) => setActiveView({ kind: "thread", threadId })}
+        onSelectThread={openThreadInWorkspace}
         onOpenNewBot={() => setNewBotOpen(true)}
         onOpenNewChannel={() => setNewChannelOpen(true)}
         onSelectNav={(kind) => setActiveView({ kind })}
       />
 
       <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        {activeView.kind === "thread" && activeThread ? (
-          <ThreadView
-            thread={activeThread}
+        {activeView.kind === "thread" ? (
+          <WorkspaceGrid
+            root={layout}
+            activePaneId={focusedLeaf?.id ?? activePaneId}
+            customPresets={customPresets}
             bots={state.bots}
+            threads={state.threads}
             skills={state.skills}
-            messages={state.messagesByThread[activeThread.id] ?? []}
-            loading={Boolean(state.loadingThreads[activeThread.id])}
+            messagesByThread={state.messagesByThread}
+            loadingThreads={state.loadingThreads}
             runsById={state.runsById}
             eventsByRunId={state.eventsByRunId}
             fetchedRunDetails={state.fetchedRunDetails}
+            onChangeLayout={handleChangeLayout}
+            onChangeActivePane={setActivePaneId}
+            onSavePreset={handleSavePreset}
+            onDeletePreset={handleDeletePreset}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
             onOpenBotSettings={(bot) => setSettingsBotId(bot.id)}
             onOpenChannelSettings={(thread) => setSettingsChannelId(thread.id)}
@@ -175,7 +304,7 @@ export function App() {
             threads={state.threads}
             skills={state.skills}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-            onSelectThread={(threadId) => setActiveView({ kind: "thread", threadId })}
+            onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
           />
         ) : activeView.kind === "skills" ? (
           <SkillsPage

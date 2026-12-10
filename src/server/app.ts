@@ -12,8 +12,17 @@ import { Scheduler } from "../engine/scheduler.js";
 import { SKILL_NAME } from "../engine/skills.js";
 import { botHome } from "../core/paths.js";
 import { detectProviders } from "../providers/index.js";
+import { TerminalManager } from "./terminal.js";
+import {
+  getGitDiffSummary,
+  getGitFileDiff,
+  getPullRequestDetail,
+  listPullRequests,
+  listWorkspaceFiles,
+  readWorkspaceFile,
+} from "./workspace.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 const MIN_TOKEN = 16;
 
@@ -70,6 +79,7 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   if (token.length < MIN_TOKEN) throw new Error("crewbase token is too short");
   const crew = new Crew(paths, options);
   const scheduler = new Scheduler(crew);
+  const terminals = new TerminalManager();
   scheduler.start();
   const app = new Hono();
 
@@ -94,8 +104,11 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   app.get("/api/health", (c) => c.json({ ok: true, version: VERSION }));
 
   app.use("/api/*", async (c, next) => {
-    // EventSource can't send headers, so the SSE stream alone accepts the token as a query parameter.
-    const fromQuery = c.req.path === "/api/events" ? c.req.query("token") : undefined;
+    // EventSource can't send headers, so SSE endpoints accept the token as a query parameter.
+    const isSse =
+      c.req.path === "/api/events" ||
+      (c.req.path.startsWith("/api/terminals/") && c.req.path.endsWith("/stream"));
+    const fromQuery = isSse ? c.req.query("token") : undefined;
     const given = c.req.header("x-crewbase-token") ?? fromQuery ?? "";
     if (!safeEqual(given, token)) return c.json({ error: "missing or wrong crewbase token" }, 401);
     await next();
@@ -254,6 +267,115 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
     }),
   );
 
+  // --- Workspace inspection (files, git diff, GitHub PRs) ---
+  app.get("/api/workspace/files", (c) => {
+    const cwd = c.req.query("cwd") ?? "";
+    const path = c.req.query("path") ?? "";
+    return c.json(listWorkspaceFiles(cwd, path));
+  });
+
+  app.get("/api/workspace/file", (c) => {
+    const cwd = c.req.query("cwd") ?? "";
+    const path = c.req.query("path") ?? "";
+    return c.json(readWorkspaceFile(cwd, path));
+  });
+
+  app.get("/api/workspace/diff", async (c) => {
+    const cwd = c.req.query("cwd") ?? "";
+    const file = c.req.query("file");
+    const staged = c.req.query("staged") === "1";
+    if (file !== undefined) {
+      return c.json(await getGitFileDiff(cwd, file || undefined, staged));
+    }
+    return c.json(await getGitDiffSummary(cwd));
+  });
+
+  app.get("/api/workspace/prs", async (c) => {
+    const cwd = c.req.query("cwd") ?? "";
+    const state = (c.req.query("state") ?? "open") as "open" | "closed" | "merged" | "all";
+    return c.json(await listPullRequests(cwd, state));
+  });
+
+  app.get("/api/workspace/prs/:number", async (c) => {
+    const cwd = c.req.query("cwd") ?? "";
+    const num = Number.parseInt(c.req.param("number"), 10);
+    return c.json(await getPullRequestDetail(cwd, num));
+  });
+
+  // --- Integrated terminals ---
+  app.post("/api/terminals", async (c) => {
+    const b = await body(c).catch(() => ({} as Record<string, any>));
+    return c.json(terminals.create(b.cwd), 201);
+  });
+
+  app.get("/api/terminals/:id", (c) => {
+    const snap = terminals.get(c.req.param("id"));
+    if (!snap) throw new NotFound("Terminal session not found");
+    return c.json(snap);
+  });
+
+  app.post("/api/terminals/:id/exec", async (c) => {
+    const b = await body(c);
+    if (typeof b.command !== "string") throw new UserError("command must be a string");
+    return c.json(terminals.exec(c.req.param("id"), b.command));
+  });
+
+  app.post("/api/terminals/:id/input", async (c) => {
+    const b = await body(c);
+    if (typeof b.data !== "string") throw new UserError("data must be a string");
+    terminals.sendInput(c.req.param("id"), b.data);
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/terminals/:id/interrupt", (c) => {
+    terminals.interrupt(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/terminals/:id/clear", (c) => {
+    terminals.clear(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  app.delete("/api/terminals/:id", (c) => {
+    terminals.close(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/terminals/:id/stream", (c) => {
+    const id = c.req.param("id");
+    if (!terminals.get(id)) throw new NotFound("Terminal session not found");
+    return streamSSE(c, async (stream) => {
+      const queue: string[] = [];
+      let wake: (() => void) | null = null;
+      const off = terminals.subscribe(id, (ev) => {
+        queue.push(JSON.stringify(ev));
+        wake?.();
+      });
+      stream.onAbort(() => {
+        off();
+        wake?.();
+      });
+      await stream.writeSSE({ event: "ready", data: "{}" });
+      while (!stream.aborted) {
+        if (queue.length === 0) {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          await Promise.race([
+            new Promise<void>((r) => (wake = r)),
+            new Promise<void>((r) => (timer = setTimeout(r, 15000))),
+          ]);
+          clearTimeout(timer);
+          wake = null;
+          if (queue.length === 0 && !stream.aborted) await stream.writeSSE({ event: "ping", data: "{}" });
+          continue;
+        }
+        const data = queue.shift()!;
+        await stream.writeSSE({ event: "term", data });
+      }
+      off();
+    });
+  });
+
   const root = webRoot();
   if (root) {
     const MIME: Record<string, string> = {
@@ -288,7 +410,7 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
     );
   }
 
-  return { app, crew, scheduler };
+  return { app, crew, scheduler, terminals };
 }
 
 export interface StartedServer {
@@ -302,7 +424,7 @@ export interface StartedServer {
 
 export async function startServer(paths: Paths, opts: AppOptions & { port?: number } = {}): Promise<StartedServer> {
   const token = loadToken(paths);
-  const { app, crew, scheduler } = createApp(paths, token, opts);
+  const { app, crew, scheduler, terminals } = createApp(paths, token, opts);
   const port = opts.port ?? 4747;
   const server: ServerType = await new Promise((resolve, reject) => {
     const s = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => resolve(s));
@@ -320,6 +442,7 @@ export async function startServer(paths: Paths, opts: AppOptions & { port?: numb
     scheduler,
     close: () =>
       new Promise<void>((resolve) => {
+        terminals.closeAll();
         scheduler.stop();
         crew.close();
         server.close(() => resolve());
