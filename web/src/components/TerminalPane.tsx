@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { api } from "../api";
+import { api, openSse } from "../api";
 import type { TerminalChunk } from "../types";
 import { StopIcon } from "./Icons";
 
@@ -118,10 +118,10 @@ export function TerminalPane({ cwd }: TerminalPaneProps) {
   // Subscribe to live output stream
   useEffect(() => {
     if (!termId) return;
-    const es = new EventSource(api.terminalStreamUrl(termId));
-    es.addEventListener("term", (ev) => {
+    const conn = openSse(api.terminalStreamUrl(termId), { onEvent: (event, raw) => {
+      if (event !== "term") return;
       try {
-        const data = JSON.parse((ev as MessageEvent).data) as
+        const data = JSON.parse(raw) as
           | TerminalChunk
           | { kind: "state"; cwd: string; running: boolean; exitCode: number | null };
         if (data.kind === "state") {
@@ -138,8 +138,8 @@ export function TerminalPane({ cwd }: TerminalPaneProps) {
       } catch {
         // ignore
       }
-    });
-    return () => es.close();
+    } });
+    return () => conn.close();
   }, [termId]);
 
   useEffect(() => {

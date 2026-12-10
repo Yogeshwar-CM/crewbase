@@ -34,6 +34,11 @@ describe("security", () => {
     expect(res.status).toBe(403);
   });
 
+  it("never accepts the token from the URL", async () => {
+    const res = await fetch(`${server.url}/api/events?token=${server.token}`);
+    expect(res.status).toBe(401);
+  });
+
   it("allows same-origin requests", async () => {
     const res = await api("/bots", { headers: { origin: server.url } });
     expect(res.status).toBe(200);
@@ -94,7 +99,7 @@ describe("api", () => {
 
   it("streams bus events over SSE", async () => {
     const controller = new AbortController();
-    const res = await fetch(`${server.url}/api/events?token=${server.token}`, { signal: controller.signal });
+    const res = await fetch(`${server.url}/api/events`, { signal: controller.signal, headers: { "x-crewbase-token": server.token } });
     expect(res.headers.get("content-type")).toContain("text/event-stream");
     const reader = res.body!.getReader();
     const decoder = new TextDecoder();

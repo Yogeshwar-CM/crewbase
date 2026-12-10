@@ -271,11 +271,80 @@ export const api = {
     request<{ ok: true }>(`/api/terminals/${encodeURIComponent(id)}/clear`, { method: "POST" }),
   closeTerminal: (id: string) =>
     request<{ ok: true }>(`/api/terminals/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  terminalStreamUrl: (id: string) => {
-    const token = getToken() ?? "";
-    return `/api/terminals/${encodeURIComponent(id)}/stream?token=${encodeURIComponent(token)}`;
-  },
+  terminalStreamUrl: (id: string) => `/api/terminals/${encodeURIComponent(id)}/stream`,
 };
+
+export interface SseConnection {
+  close(): void;
+}
+
+/**
+ * Server-sent events over fetch, so the token travels in a header instead of the URL
+ * (EventSource can't set headers). Reconnects with backoff until closed.
+ */
+export function openSse(
+  url: string,
+  handlers: {
+    onEvent: (event: string, data: string) => void;
+    onOpen?: () => void;
+    onError?: (status: number | null) => void;
+  },
+): SseConnection {
+  let closed = false;
+  let controller: AbortController | null = null;
+  let attempt = 0;
+
+  const run = async () => {
+    while (!closed) {
+      controller = new AbortController();
+      let status: number | null = null;
+      try {
+        const res = await fetch(url, {
+          headers: { "x-crewbase-token": getToken() ?? "", accept: "text/event-stream" },
+          signal: controller.signal,
+        });
+        status = res.status;
+        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+        attempt = 0;
+        handlers.onOpen?.();
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let split: number;
+          while ((split = buffer.search(/\r?\n\r?\n/)) !== -1) {
+            const block = buffer.slice(0, split);
+            buffer = buffer.slice(split).replace(/^\r?\n\r?\n/, "");
+            let event = "message";
+            const data: string[] = [];
+            for (const line of block.split(/\r?\n/)) {
+              if (line.startsWith("event:")) event = line.slice(6).trim();
+              else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+            }
+            if (data.length) handlers.onEvent(event, data.join("\n"));
+          }
+        }
+      } catch {
+        // fall through to reconnect
+      }
+      if (closed) return;
+      handlers.onError?.(status);
+      if (status === 401 || status === 404) return;
+      attempt++;
+      await new Promise((r) => setTimeout(r, Math.min(10_000, 500 * 2 ** Math.min(attempt, 5))));
+    }
+  };
+  void run();
+  return {
+    close() {
+      closed = true;
+      controller?.abort();
+    },
+  };
+}
 
 export type SseStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 
@@ -296,38 +365,22 @@ export function useCrewEvents(
     }
 
     onStatus("connecting");
-    const url = `/api/events?token=${encodeURIComponent(token)}`;
-    const es = new EventSource(url);
-
-    const handleReady = () => {
-      onStatus("connected");
-    };
-
-    const handlePing = () => {
-      onStatus("connected");
-    };
-
-    const handleCrew = (ev: MessageEvent) => {
-      try {
-        const parsed = JSON.parse(ev.data) as BusEvent;
-        onEvent(parsed);
-      } catch {
-        // Ignore malformed payloads
-      }
-    };
-
-    es.addEventListener("ready", handleReady);
-    es.addEventListener("ping", handlePing);
-    es.addEventListener("crew", handleCrew);
-    es.onerror = () => {
-      onStatus("reconnecting");
-    };
-
-    return () => {
-      es.removeEventListener("ready", handleReady);
-      es.removeEventListener("ping", handlePing);
-      es.removeEventListener("crew", handleCrew);
-      es.close();
-    };
+    const conn = openSse("/api/events", {
+      onOpen: () => onStatus("connected"),
+      onError: () => onStatus("reconnecting"),
+      onEvent: (event, data) => {
+        if (event === "ready" || event === "ping") {
+          onStatus("connected");
+          return;
+        }
+        if (event !== "crew") return;
+        try {
+          onEvent(JSON.parse(data) as BusEvent);
+        } catch {
+          // Ignore malformed payloads
+        }
+      },
+    });
+    return () => conn.close();
   }, [token, enabled, onEvent, onStatus]);
 }

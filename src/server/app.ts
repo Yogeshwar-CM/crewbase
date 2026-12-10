@@ -104,12 +104,8 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   app.get("/api/health", (c) => c.json({ ok: true, version: VERSION }));
 
   app.use("/api/*", async (c, next) => {
-    // EventSource can't send headers, so SSE endpoints accept the token as a query parameter.
-    const isSse =
-      c.req.path === "/api/events" ||
-      (c.req.path.startsWith("/api/terminals/") && c.req.path.endsWith("/stream"));
-    const fromQuery = isSse ? c.req.query("token") : undefined;
-    const given = c.req.header("x-crewbase-token") ?? fromQuery ?? "";
+    // Token only in a header: never in URLs, where it would leak into logs and history.
+    const given = c.req.header("x-crewbase-token") ?? "";
     if (!safeEqual(given, token)) return c.json({ error: "missing or wrong crewbase token" }, 401);
     await next();
   });
