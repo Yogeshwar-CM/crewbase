@@ -70,6 +70,20 @@ describe("api", () => {
     expect(detail.events.length).toBeGreaterThan(0);
   });
 
+  it("creates and renames extra sessions with a bot", async () => {
+    const bot = await (await api("/bots", { method: "POST", body: JSON.stringify({ handle: "sam", job: "j", provider: "mock" }) })).json();
+    const res = await api("/threads", { method: "POST", body: JSON.stringify({ kind: "dm", botIds: [bot.id], name: "Retry middleware" }) });
+    expect(res.status).toBe(201);
+    const session = await res.json();
+    expect(session).toMatchObject({ kind: "dm", name: "Retry middleware", botIds: [bot.id] });
+    const renamed = await (await api(`/threads/${session.id}`, { method: "PATCH", body: JSON.stringify({ name: "API retries" }) })).json();
+    expect(renamed.name).toBe("API retries");
+    const sessions = (await (await api("/threads")).json()).filter((t: any) => t.kind === "dm" && t.botIds[0] === bot.id);
+    expect(sessions).toHaveLength(2);
+    await api(`/bots/${bot.id}`, { method: "DELETE" });
+    expect((await (await api("/threads")).json()).filter((t: any) => t.botIds.includes(bot.id))).toHaveLength(0);
+  });
+
   it("returns readable validation errors", async () => {
     const res = await api("/bots", { method: "POST", body: JSON.stringify({ handle: "Nope!", job: "", provider: "mock" }) });
     expect(res.status).toBe(400);

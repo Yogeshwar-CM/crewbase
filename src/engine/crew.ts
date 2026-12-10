@@ -147,8 +147,9 @@ export class Crew {
 
   deleteBot(botId: string): void {
     this.requireBot(botId);
-    const dm = this.store.findDm(botId);
-    if (dm) this.store.deleteThread(dm.id);
+    for (const t of this.store.listThreads()) {
+      if (t.kind === "dm" && t.botIds.length === 1 && t.botIds[0] === botId) this.store.deleteThread(t.id);
+    }
     for (const t of this.store.listThreads()) {
       if (t.botIds.includes(botId)) this.store.updateThread(t.id, { botIds: t.botIds.filter((b) => b !== botId) });
     }
@@ -166,6 +167,15 @@ export class Crew {
   }
 
   // ---- threads ----------------------------------------------------------
+
+  /** Starts another DM session with a bot (a bot can have many, like threads in a project). */
+  createSession(botId: string, name?: string): Thread {
+    const bot = this.requireBot(botId);
+    const title = (name ?? "").trim().slice(0, 80) || "New session";
+    const thread = this.store.createThread("dm", title, [bot.id]);
+    this.bus.emit({ type: "thread.updated", thread });
+    return thread;
+  }
 
   createChannel(name: string, botIds: string[]): Thread {
     const clean = name.trim().replace(/^#/, "").toLowerCase().replace(/\s+/g, "-");
