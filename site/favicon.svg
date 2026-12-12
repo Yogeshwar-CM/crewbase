@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.45" />
+      <stop offset="60%" stop-color="#8b5cf6" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="base" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </radialGradient>
+    <radialGradient id="low" cx="30%" cy="26%" r="58%">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#67e8f9" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="high" cx="74%" cy="76%" r="64%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.82" />
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="spec" cx="30%" cy="25%" r="56%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.48" />
+      <stop offset="32%" stop-color="#ffffff" stop-opacity="0.14" />
+      <stop offset="68%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="31" fill="url(#glow)" />
+  <circle cx="32" cy="32" r="24" fill="url(#base)" />
+  <circle cx="32" cy="32" r="24" fill="url(#low)" />
+  <circle cx="32" cy="32" r="24" fill="url(#high)" />
+  <circle cx="32" cy="32" r="24" fill="url(#spec)" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.25" />
+</svg>

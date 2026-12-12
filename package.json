@@ -28,7 +28,8 @@
     "dist:dir": "electron-builder --dir",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:linux": "electron-builder --linux --publish never",
-    "dist:win": "electron-builder --win --publish never"
+    "dist:win": "electron-builder --win --publish never",
+    "prepublishOnly": "npm run build"
   },
   "keywords": [
     "ai-agents",
@@ -66,5 +67,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "homepage": "https://yogeshwar-cm.github.io/crewbase/"
 }
