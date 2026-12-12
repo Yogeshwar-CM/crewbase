@@ -1,0 +1,202 @@
+/* Ink crew faces. Shared by the app and the landing page. */
+
+.face-host {
+  --lx: 0;
+  --ly: 0;
+  --blink-delay: 0s;
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 0;
+  user-select: none;
+}
+
+.face-host > .face {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.face .face-rig {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.face .face-look {
+  transform: translate(calc(var(--lx) * 1px), calc(var(--ly) * 1px));
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.face .face-eyes-open {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: face-blink 5.2s var(--blink-delay) infinite;
+}
+
+.face .face-eyes-happy,
+.face .face-eyes-failed,
+.face .face-eyes-closed,
+.face .face-mouth-talk,
+.face .face-thought {
+  display: none;
+}
+
+.face .face-mouth-talk {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+/* thinking: look up and to the side, bubble rises */
+.face-host[data-state="thinking"] .face-look {
+  transform: translate(2.6px, -2.8px);
+}
+.face-host[data-state="thinking"] .face-thought {
+  display: inline;
+}
+.face-host[data-state="thinking"] .face-thought circle {
+  animation: face-thought 1.4s ease-in-out infinite;
+}
+.face-host[data-state="thinking"] .face-thought circle:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.face-host[data-state="thinking"] .face-thought circle:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+/* working: hop, eyes down on the task */
+.face-host[data-state="working"] .face-rig {
+  animation: face-hop 0.62s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+.face-host[data-state="working"] .face-look {
+  transform: translate(calc(var(--lx) * 0.4px), 2.2px);
+}
+.face-host[data-state="working"] .face-acc-antenna circle {
+  animation: face-signal 0.62s ease-in-out infinite;
+}
+
+/* talking: mouth flaps, small sway */
+.face-host[data-state="talking"] .face-mouth-rest {
+  display: none;
+}
+.face-host[data-state="talking"] .face-mouth-talk {
+  display: inline;
+  animation: face-talk 0.32s ease-in-out infinite alternate;
+}
+.face-host[data-state="talking"] .face-rig {
+  animation: face-sway 1.1s ease-in-out infinite;
+}
+
+/* happy: ^^ eyes and a single bounce */
+.face-host[data-state="happy"] .face-eyes-open {
+  display: none;
+}
+.face-host[data-state="happy"] .face-eyes-happy {
+  display: inline;
+}
+.face-host[data-state="happy"] .face-rig {
+  animation: face-bounce 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 1;
+}
+
+/* failed: crossed eyes and a shake */
+.face-host[data-state="failed"] .face-eyes-open {
+  display: none;
+}
+.face-host[data-state="failed"] .face-eyes-failed {
+  display: inline;
+}
+.face-host[data-state="failed"] .face-rig {
+  animation: face-shake 0.42s ease-in-out 1;
+}
+
+/* offline: asleep and washed out */
+.face-host[data-state="offline"] .face-eyes-open {
+  display: none;
+}
+.face-host[data-state="offline"] .face-eyes-closed {
+  display: inline;
+}
+.face-host[data-state="offline"] .face {
+  filter: saturate(0.25);
+  opacity: 0.75;
+}
+
+/* small faces: less motion, no look tracking */
+.face-small .face-look {
+  transform: none !important;
+}
+.face-host[data-state="working"] .face-small .face-rig {
+  animation-duration: 0.9s;
+}
+
+.face-host[data-unread="true"]::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 34%;
+  height: 34%;
+  min-width: 5px;
+  min-height: 5px;
+  border-radius: 999px;
+  background: var(--face-ink);
+  box-shadow: 0 0 0 1.5px var(--face-ring, #fff);
+}
+
+@keyframes face-blink {
+  0%, 46%, 50%, 100% { transform: scaleY(1); }
+  48% { transform: scaleY(0.08); }
+}
+
+@keyframes face-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(0) scale(1.06, 0.93); }
+  55% { transform: translateY(-7%) scale(0.97, 1.04); }
+  80% { transform: translateY(0) scale(1.03, 0.97); }
+}
+
+@keyframes face-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@keyframes face-talk {
+  from { transform: scale(1, 0.35); }
+  to { transform: scale(1, 1.05); }
+}
+
+@keyframes face-bounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  40% { transform: translateY(-10%) scale(0.95, 1.06); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes face-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5%) rotate(-3deg); }
+  40% { transform: translateX(5%) rotate(3deg); }
+  60% { transform: translateX(-3%); }
+  80% { transform: translateX(3%); }
+}
+
+@keyframes face-thought {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-1.5px); }
+}
+
+@keyframes face-signal {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face .face-rig,
+  .face .face-eyes-open,
+  .face .face-mouth-talk,
+  .face .face-thought circle,
+  .face .face-acc-antenna circle {
+    animation: none !important;
+  }
+  .face .face-look {
+    transition: none;
+  }
+}

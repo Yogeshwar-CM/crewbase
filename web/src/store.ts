@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { syncFaceRegistry } from "./faces/registry";
 import { api, ApiError, getToken, setOnUnauthorized, setToken, type SseStatus } from "./api";
 import {
   applyThemeToDocument,
@@ -197,6 +198,7 @@ class CrewStore {
 
   private setState(patch: Partial<AppState> | ((prev: AppState) => AppState)): void {
     this.state = typeof patch === "function" ? patch(this.state) : { ...this.state, ...patch };
+    syncFaceRegistry(this.state.bots);
     for (const listener of this.listeners) listener();
   }
 

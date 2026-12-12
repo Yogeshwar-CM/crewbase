@@ -16,7 +16,9 @@ import {
   formatRelativeTime,
   formatTokens,
 } from "../utils";
-import { BOT_ICON_OPTIONS, BotAvatar, BotGlyph, resolveBotIconId } from "./BotAvatar";
+import { FaceDesigner } from "../faces/FaceDesigner";
+import { encodeFace, resolveFace, type FaceSpec } from "../faces/core";
+import { Orb } from "./Orb";
 import { AlertIcon, TrashIcon } from "./Icons";
 import { Drawer } from "./Modal";
 import { ProviderBadge } from "./ProviderBadge";
@@ -48,7 +50,7 @@ export function BotSettingsDrawer({
 
   // General form state
   const [name, setName] = useState("");
-  const [emoji, setEmoji] = useState("terminal");
+  const [face, setFace] = useState<FaceSpec | null>(null);
   const [job, setJob] = useState("");
   const [provider, setProvider] = useState<ProviderId>("mock");
   const [model, setModel] = useState("");
@@ -74,7 +76,7 @@ export function BotSettingsDrawer({
     if (!bot) return;
     setTab("general");
     setName(bot.name);
-    setEmoji(resolveBotIconId(bot.emoji) ?? "terminal");
+    setFace(resolveFace(bot.handle, bot.emoji));
     setJob(bot.job);
     setProvider(bot.provider);
     setModel(bot.model ?? "");
@@ -139,7 +141,7 @@ export function BotSettingsDrawer({
     try {
       const patch: UpdateBotPayload = {
         name: name.trim() || bot.name,
-        emoji,
+        emoji: face ? encodeFace(face) : bot.emoji,
         job: job.trim(),
         provider,
         model: model.trim() || null,
@@ -186,7 +188,7 @@ export function BotSettingsDrawer({
       onClose={onClose}
       title={
         <div className="flex items-center gap-2">
-          <BotAvatar icon={bot.emoji} name={bot.name} provider={bot.provider} size="sm" />
+          <Orb seed={bot.handle} size={26} />
           <span>{bot.name}</span>
           <span className="text-xs font-mono font-normal text-fg-muted">@{bot.handle}</span>
         </div>
@@ -258,28 +260,12 @@ export function BotSettingsDrawer({
             </div>
           </div>
 
-          <div>
-            <span className="block text-xs font-medium text-fg-secondary mb-1.5">Icon</span>
-            <div className="grid grid-cols-6 gap-1.5">
-              {BOT_ICON_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setEmoji(opt.id)}
-                  title={opt.label}
-                  aria-label={`Select icon ${opt.label}`}
-                  aria-pressed={emoji === opt.id}
-                  className={`h-8 rounded-lg flex items-center justify-center transition-colors ${
-                    emoji === opt.id
-                      ? "bg-accent text-accent-fg"
-                      : "bg-elevated/70 hover:bg-hover text-fg-secondary hover:text-fg border border-border-subtle"
-                  }`}
-                >
-                  <BotGlyph icon={opt.id} className="w-4 h-4" />
-                </button>
-              ))}
+          {face && (
+            <div>
+              <span className="block text-xs font-medium text-fg-secondary mb-2">Character</span>
+              <FaceDesigner value={face} name={name} onChange={setFace} />
             </div>
-          </div>
+          )}
 
           <div>
             <label htmlFor="eb-job" className="block text-xs font-medium text-fg-secondary mb-1">

@@ -7,7 +7,8 @@ import type {
   Skill,
 } from "../types";
 import { sanitizeHandle } from "../utils";
-import { BOT_ICON_OPTIONS, BotGlyph } from "./BotAvatar";
+import { FaceDesigner } from "../faces/FaceDesigner";
+import { encodeFace, faceFromSeed, type FaceSpec } from "../faces/core";
 import { AlertIcon } from "./Icons";
 import { Modal } from "./Modal";
 import { ProviderBadge } from "./ProviderBadge";
@@ -43,7 +44,8 @@ export function NewBotDialog({
   const [handle, setHandle] = useState("");
   const [handleTouched, setHandleTouched] = useState(false);
   const [name, setName] = useState("");
-  const [emoji, setEmoji] = useState<string>("terminal");
+  const [face, setFace] = useState<FaceSpec>(() => faceFromSeed("new-bot"));
+  const [faceTouched, setFaceTouched] = useState(false);
   const [job, setJob] = useState("");
   const [provider, setProvider] = useState<ProviderId>(defaultProvider);
   const [model, setModel] = useState("");
@@ -57,7 +59,8 @@ export function NewBotDialog({
     setHandle("");
     setHandleTouched(false);
     setName("");
-    setEmoji("terminal");
+    setFace(faceFromSeed(String(Date.now())));
+    setFaceTouched(false);
     setJob("");
     setProvider(providers.find((p) => p.id !== "mock" && p.installed)?.id ?? "mock");
     setModel("");
@@ -77,6 +80,7 @@ export function NewBotDialog({
     setName(val);
     if (!handleTouched) {
       setHandle(sanitizeHandle(val));
+      if (!faceTouched && val.trim()) setFace(faceFromSeed(sanitizeHandle(val)));
     }
   };
 
@@ -88,7 +92,7 @@ export function NewBotDialog({
       await onCreate({
         handle: handle.trim().toLowerCase(),
         name: name.trim() || undefined,
-        emoji,
+        emoji: encodeFace(face),
         job: job.trim(),
         provider,
         model: model.trim() || null,
@@ -106,7 +110,7 @@ export function NewBotDialog({
       open={open}
       onClose={onClose}
       title="New bot"
-      subtitle="Give your teammate a role, memory, and agent CLI."
+      subtitle="Pick a look, give it a job, choose which agent CLI it runs on."
       maxWidthClass="max-w-2xl"
     >
       <form onSubmit={handleSubmit} className="p-5 space-y-5">
@@ -154,28 +158,17 @@ export function NewBotDialog({
           </div>
         </div>
 
-        {/* Icon picker */}
+        {/* Character */}
         <div>
-          <span className="block text-xs font-medium text-fg-secondary mb-1.5">Icon</span>
-          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
-            {BOT_ICON_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setEmoji(opt.id)}
-                title={opt.label}
-                aria-label={`Select icon ${opt.label}`}
-                aria-pressed={emoji === opt.id}
-                className={`h-8 rounded-lg flex items-center justify-center transition-colors ${
-                  emoji === opt.id
-                    ? "bg-accent text-accent-fg"
-                    : "bg-elevated/70 hover:bg-hover text-fg-secondary hover:text-fg border border-border-subtle"
-                }`}
-              >
-                <BotGlyph icon={opt.id} className="w-4 h-4" />
-              </button>
-            ))}
-          </div>
+          <span className="block text-xs font-medium text-fg-secondary mb-2">Character</span>
+          <FaceDesigner
+            value={face}
+            name={name || handle}
+            onChange={(next) => {
+              setFaceTouched(true);
+              setFace(next);
+            }}
+          />
         </div>
 
         {/* Job */}

@@ -4,6 +4,29 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ------------------------------------------------------------------------
+     0. Bot avatars: swap every orb for the bot's face
+     ------------------------------------------------------------------------ */
+  const ORB_HUE_TO_BOT = { 182: "atlas", 54: "forge", 326: "lens" };
+  const ORB_SIZE = { "orb-brand": 22, "orb-xs": 20, "orb-sm": 32, "orb-md": 44, "orb-hero": 60 };
+
+  function initFaces() {
+    const F = window.CrewFaces;
+    if (!F) return;
+    document.querySelectorAll(".orb").forEach((orb) => {
+      const hue = Number.parseInt(orb.style.getPropertyValue("--orb-hue"), 10);
+      const handle = ORB_HUE_TO_BOT[hue] || "atlas";
+      const sizeClass = Object.keys(ORB_SIZE).find((c) => orb.classList.contains(c));
+      const size = ORB_SIZE[sizeClass] || 32;
+      const host = document.createElement("span");
+      host.className = "bot-face";
+      host.setAttribute("aria-hidden", "true");
+      host.dataset.bot = handle;
+      orb.replaceWith(host);
+      F.mount(host, F.faceFromSeed(handle), { size, state: "idle", look: size >= 30 });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
      1. OS-aware Download button label
      ------------------------------------------------------------------------ */
   const RELEASES_URL = "https://github.com/Yogeshwar-CM/crewbase/releases/latest";
@@ -226,6 +249,8 @@
 
       nodes.forEach((n, idx) => {
         n.classList.toggle("is-active", idx === stage.node);
+        const face = n.querySelector(".bot-face");
+        if (face) face.dataset.state = idx === stage.node ? "talking" : "idle";
       });
 
       if (dot) dot.style.setProperty("--handoff-hue", String(stage.hue));
@@ -424,6 +449,7 @@
   /* ------------------------------------------------------------------------
      Boot
      ------------------------------------------------------------------------ */
+  initFaces();
   initDownloadLabel();
   initMobileNav();
   initCopyButtons();
