@@ -15,8 +15,7 @@ Native desktop app for **macOS, Linux and Windows**, plus CLI. Free, open source
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ```bash
-git clone https://github.com/Yogeshwar-CM/crewbase.git
-cd crewbase && npm install && npm run dev
+npx crewbase
 ```
 
 [Download Desktop App (macOS · Linux · Windows)](https://github.com/Yogeshwar-CM/crewbase/releases)
@@ -84,16 +83,14 @@ You need **Node 22.13+** and at least one agent CLI that is installed and logged
 | opencode | `npm i -g opencode-ai` | `opencode auth login` |
 
 ```bash
-git clone https://github.com/Yogeshwar-CM/crewbase.git && cd crewbase
-npm install
-npm run dev            # dashboard at http://127.0.0.1:4747
-npx tsx src/cli/index.ts doctor
+npx crewbase doctor   # see which CLIs crewbase can drive
+npx crewbase          # start the dashboard at http://127.0.0.1:4747
 ```
 
 No agent CLI yet? The built-in demo crew runs on a mock agent:
 
 ```bash
-npx tsx src/cli/index.ts demo
+npx crewbase demo
 ```
 
 ### From the terminal
