@@ -22,7 +22,7 @@ import {
   readWorkspaceFile,
 } from "./workspace.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 
 const MIN_TOKEN = 16;
 

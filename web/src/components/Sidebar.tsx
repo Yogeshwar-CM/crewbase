@@ -457,7 +457,7 @@ export function Sidebar({
                         }}
                         className="flex items-center gap-2 min-w-0 flex-1 h-full text-left cursor-pointer"
                       >
-                        <Orb seed={bot.handle} hue={hue} size={16} state={orbState} />
+                        <Orb seed={bot.handle} hue={hue} size={22} state={orbState} />
                         <span
                           className={cn(
                             "text-[13px] truncate flex-1",

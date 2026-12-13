@@ -384,7 +384,7 @@ export function WorkspaceGrid({
             {pane.kind === "thread" ? (
               thread?.kind === "dm" && dmBot ? (
                 <>
-                  <Orb seed={dmBot.handle} hue={botHue(dmBot)} size={16} state={dmOrbState} />
+                  <Orb seed={dmBot.handle} hue={botHue(dmBot)} size={20} state={dmOrbState} />
                   <span
                     className={cn(
                       "font-medium truncate shrink-0",

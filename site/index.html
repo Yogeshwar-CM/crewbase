@@ -117,69 +117,33 @@
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-heading">
       <div class="container hero-inner">
-        <!-- Orbital Crew Constellation -->
-        <div class="hero-constellation" aria-hidden="true" data-constellation>
-          <svg class="constellation-lines" viewBox="0 0 560 132" fill="none" preserveAspectRatio="xMidYMid meet">
-            <defs>
-              <linearGradient id="grad-teal-amber" x1="18%" y1="68%" x2="50%" y2="28%">
-                <stop offset="0%" stop-color="oklch(0.76 0.14 182)" stop-opacity="0.95" />
-                <stop offset="100%" stop-color="oklch(0.76 0.14 54)" stop-opacity="0.95" />
-              </linearGradient>
-              <linearGradient id="grad-amber-magenta" x1="50%" y1="28%" x2="82%" y2="68%">
-                <stop offset="0%" stop-color="oklch(0.76 0.14 54)" stop-opacity="0.95" />
-                <stop offset="100%" stop-color="oklch(0.74 0.16 326)" stop-opacity="0.95" />
-              </linearGradient>
-              <linearGradient id="grad-magenta-teal" x1="82%" y1="68%" x2="18%" y2="68%">
-                <stop offset="0%" stop-color="oklch(0.74 0.16 326)" stop-opacity="0.95" />
-                <stop offset="100%" stop-color="oklch(0.76 0.14 182)" stop-opacity="0.95" />
-              </linearGradient>
-            </defs>
-
-            <!-- Base hairline links -->
-            <path class="link-base" d="M 118 82 Q 196 26 280 42" />
-            <path class="link-base" d="M 280 42 Q 364 26 442 82" />
-            <path class="link-base" d="M 442 82 Q 280 124 118 82" />
-
-            <!-- Animated hand-off beams -->
-            <path class="link-pulse is-active" data-beam="0" stroke="url(#grad-teal-amber)" d="M 118 82 Q 196 26 280 42" pathLength="100" />
-            <path class="link-pulse" data-beam="1" stroke="url(#grad-amber-magenta)" d="M 280 42 Q 364 26 442 82" pathLength="100" />
-            <path class="link-pulse" data-beam="2" stroke="url(#grad-magenta-teal)" d="M 442 82 Q 280 124 118 82" pathLength="100" />
-          </svg>
-
-          <!-- Teal Orb (Atlas) -->
-          <div class="hero-orb-node node-teal is-active" data-orb-node="0">
-            <span class="orb orb-hero orb-running" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 214;">
+        <!-- Crew hand-off. Orbs are replaced with each bot's face at runtime. -->
+        <div class="hero-crew" aria-hidden="true" data-constellation>
+          <div class="hero-crew-card is-active" data-orb-node="0">
+            <span class="orb orb-hero" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 214;">
               <span class="orb-glow"></span>
-              <span class="orb-sphere">
-                <span class="orb-conic"></span>
-                <span class="orb-highlight"></span>
-              </span>
+              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
             </span>
             <span class="node-label">@atlas</span>
+            <span class="node-role">Plans</span>
           </div>
-
-          <!-- Amber Orb (Forge) -->
-          <div class="hero-orb-node node-amber" data-orb-node="1">
-            <span class="orb orb-hero orb-running orb-delay-1" style="--orb-hue: 54; --orb-hue-low: 28; --orb-hue-high: 84;">
+          <span class="hero-crew-beam is-active" data-beam="0"></span>
+          <div class="hero-crew-card" data-orb-node="1">
+            <span class="orb orb-hero" style="--orb-hue: 54; --orb-hue-low: 28; --orb-hue-high: 84;">
               <span class="orb-glow"></span>
-              <span class="orb-sphere">
-                <span class="orb-conic"></span>
-                <span class="orb-highlight"></span>
-              </span>
+              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
             </span>
             <span class="node-label">@forge</span>
+            <span class="node-role">Builds</span>
           </div>
-
-          <!-- Magenta Orb (Lens) -->
-          <div class="hero-orb-node node-magenta" data-orb-node="2">
-            <span class="orb orb-hero orb-running orb-delay-2" style="--orb-hue: 326; --orb-hue-low: 296; --orb-hue-high: 356;">
+          <span class="hero-crew-beam" data-beam="1"></span>
+          <div class="hero-crew-card" data-orb-node="2">
+            <span class="orb orb-hero" style="--orb-hue: 326; --orb-hue-low: 296; --orb-hue-high: 356;">
               <span class="orb-glow"></span>
-              <span class="orb-sphere">
-                <span class="orb-conic"></span>
-                <span class="orb-highlight"></span>
-              </span>
+              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
             </span>
             <span class="node-label">@lens</span>
+            <span class="node-role">Reviews</span>
           </div>
         </div>
 
@@ -215,11 +179,11 @@
           <button
             class="cmd-pill"
             type="button"
-            data-copy="npx crewbase"
-            aria-label="Copy npx crewbase command"
+            data-copy="git clone https://github.com/Yogeshwar-CM/crewbase.git"
+            aria-label="Copy the git clone command"
           >
             <span class="cmd-prompt" aria-hidden="true">$</span>
-            <code class="cmd-code">npx crewbase</code>
+            <code class="cmd-code">git clone Yogeshwar-CM/crewbase</code>
             <span class="cmd-copy-icon" aria-hidden="true">
               <svg class="icon icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
@@ -234,9 +198,9 @@
         </div>
 
         <p class="hero-meta">
-          <span>No CLI installed yet? Try</span>
-          <button class="inline-copy" type="button" data-copy="npx crewbase demo" aria-label="Copy npx crewbase demo">
-            <code>npx crewbase demo</code>
+          <span>From a checkout</span>
+          <button class="inline-copy" type="button" data-copy="npm install && npm run dev" aria-label="Copy npm install and npm run dev">
+            <code>npm install && npm run dev</code>
           </button>
           <span class="meta-sep" aria-hidden="true">·</span>
           <a class="meta-link" href="https://github.com/Yogeshwar-CM/crewbase/releases/latest" target="_blank" rel="noopener noreferrer">All platforms <span data-release-version hidden></span></a>
@@ -292,7 +256,7 @@
           <p class="eyebrow">Capabilities</p>
           <h2 class="section-title" id="features-heading">Quiet chrome. Living teammates.</h2>
           <p class="section-desc">
-            Every bot brings its own hue, workspace, and memory. Tile sessions beside diffs, files, PRs, and terminals across five built-in themes.
+            Each bot is its own character, with a workspace and a memory. Tile sessions beside diffs, files, PRs, and terminals across five themes.
           </p>
         </div>
 
@@ -551,7 +515,7 @@
             <span class="step-num mono">01</span>
             <h3>Install</h3>
             <p>
-              Download the desktop app for macOS, Linux, or Windows, or start the local web dashboard with <code>npx crewbase</code>. Run <code>npx crewbase demo</code> to try it with no CLI installed.
+              Download the desktop app for macOS, Linux, or Windows. From source, clone the repo and run <code>npm install && npm run dev</code>. <code>npx tsx src/cli/index.ts demo</code> runs a mock crew with no agent CLI installed.
             </p>
           </li>
           <li class="step-card reveal">

@@ -59,10 +59,10 @@ export function BotGlyph({
 }
 
 const SIZE_MAP = {
-  xs: 16,
-  sm: 20,
-  md: 28,
-  lg: 48,
+  xs: 18,
+  sm: 22,
+  md: 40,
+  lg: 72,
 } as const;
 
 /**

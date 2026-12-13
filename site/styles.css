@@ -400,7 +400,7 @@ td code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 12px;
 }
 
 .brand {
@@ -536,118 +536,99 @@ td code {
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
+  min-width: 0;
   text-align: center;
 }
 
-.hero-constellation {
-  position: relative;
-  width: min(560px, 100%);
-  height: 132px;
-  margin-bottom: 14px;
+.hero-inner > * {
+  max-width: 100%;
+  min-width: 0;
 }
 
-.constellation-lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+.hero-crew {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(680px, 100%);
+  max-width: 100%;
+  margin: 4px 0 10px;
 }
 
-.link-base {
-  stroke: rgba(255, 255, 255, 0.09);
-  stroke-width: 1;
-  stroke-dasharray: 3 4;
-}
-
-.link-pulse {
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-dasharray: 22 100;
-  stroke-dashoffset: 100;
-  opacity: 0;
-  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.25));
-}
-
-.link-pulse.is-active {
-  animation: beam-travel 2.4s var(--ease-out) forwards;
-}
-
-@keyframes beam-travel {
-  0% {
-    stroke-dashoffset: 100;
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.95;
-  }
-  80% {
-    opacity: 0.85;
-  }
-  100% {
-    stroke-dashoffset: -22;
-    opacity: 0;
-  }
-}
-
-.hero-orb-node {
-  position: absolute;
+.hero-crew-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  transform: translate(-50%, -50%);
-  will-change: transform;
+  width: 132px;
+  padding: 12px 10px 10px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: border-color 280ms var(--ease-out), background-color 280ms var(--ease-out);
 }
 
-.node-teal {
-  left: 21%;
-  top: 62%;
-  animation: float-slow-a 5.6s ease-in-out infinite;
-}
-
-.node-amber {
-  left: 50%;
-  top: 32%;
-  animation: float-slow-b 6.2s ease-in-out infinite;
-}
-
-.node-magenta {
-  left: 79%;
-  top: 62%;
-  animation: float-slow-c 5.9s ease-in-out infinite;
-}
-
-@keyframes float-slow-a {
-  0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
-  50% { transform: translate(-50%, -50%) translateY(-6px); }
-}
-
-@keyframes float-slow-b {
-  0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
-  50% { transform: translate(-50%, -50%) translateY(-7px); }
-}
-
-@keyframes float-slow-c {
-  0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
-  50% { transform: translate(-50%, -50%) translateY(-5px); }
+.hero-crew-card.is-active {
+  border-color: var(--border-default);
+  background: rgba(255, 255, 255, 0.035);
 }
 
 .node-label {
+  margin-top: 10px;
   font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-  letter-spacing: 0.01em;
-  transition: color 300ms var(--ease-out);
-}
-
-.hero-orb-node.is-active .node-label {
+  font-size: 12px;
   color: var(--text-secondary);
+  letter-spacing: 0.01em;
+  transition: color 280ms var(--ease-out);
 }
 
-.hero-orb-node.is-active .orb-glow {
-  transform: scale(1.26);
-  opacity: 1;
+.hero-crew-card.is-active .node-label {
+  color: var(--text-primary);
+}
+
+.node-role {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.hero-crew-beam {
+  position: relative;
+  width: 48px;
+  height: 1px;
+  margin-bottom: 34px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.hero-crew-beam.is-active::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -45%;
+  width: 45%;
+  height: 3px;
+  border-radius: 999px;
+  background: #f4f4f6;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.65);
+  animation: beam-slide 2.2s var(--ease-out) forwards;
+}
+
+@keyframes beam-slide {
+  0% {
+    left: -45%;
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    left: 110%;
+    opacity: 0;
+  }
 }
 
 .hero-handoff-chip {
@@ -674,7 +655,7 @@ td code {
 
 .hero-title {
   margin: 0;
-  max-width: 19ch;
+  max-width: min(19ch, 100%);
   font-size: clamp(2.2rem, 5.2vw, 4.05rem);
   font-weight: 600;
   line-height: 1.06;
@@ -687,7 +668,7 @@ td code {
 
 .hero-subhead {
   margin: 20px 0 0;
-  max-width: 58ch;
+  max-width: min(58ch, 100%);
   font-size: clamp(1rem, 1.55vw, 1.125rem);
   line-height: 1.6;
   color: var(--text-secondary);
@@ -730,6 +711,10 @@ td code {
 
 .cmd-code {
   color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cmd-copy-icon {
@@ -2035,6 +2020,22 @@ td code {
 }
 
 @media (max-width: 720px) {
+  .hero-crew-card {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 2px 6px;
+  }
+
+  .hero-crew-card .face-host {
+    width: min(72px, 20vw) !important;
+    height: min(72px, 20vw) !important;
+  }
+
+  .hero-crew-beam {
+    width: 14px;
+  }
+
   .nav-links {
     display: none;
   }
@@ -2115,13 +2116,24 @@ td code {
     padding-inline: 16px;
   }
 
-  .hero-constellation {
-    height: 112px;
+  .hero-crew-card {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    padding: 8px 4px 6px;
   }
 
-  .orb-hero {
-    width: 34px;
-    height: 34px;
+  .hero-crew-card .face-host {
+    width: 52px !important;
+    height: 52px !important;
+  }
+
+  .hero-crew-beam {
+    width: 16px;
+  }
+
+  .node-label {
+    font-size: 10.5px;
   }
 
   .hero-ctas {
@@ -2132,7 +2144,22 @@ td code {
   .hero-ctas .btn-lg,
   .hero-ctas .cmd-pill {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     justify-content: center;
+    overflow: hidden;
+  }
+
+  .hero-meta {
+    max-width: 100%;
+  }
+
+  .inline-copy {
+    max-width: 100%;
+  }
+
+  .inline-copy code {
+    white-space: normal;
   }
 
   .window-bar {
@@ -2183,18 +2210,16 @@ td code {
   .orb-running .orb-conic,
   .orb-running .orb-sphere,
   .orb-running .orb-glow,
-  .hero-orb-node,
-  .link-pulse,
+  .hero-crew-beam.is-active::after,
   .mini-shimmer-bar,
   .caret,
   .handoff-wire-packet {
     animation: none !important;
   }
 
-  .link-pulse {
-    opacity: 0.35;
-    stroke-dasharray: none;
-    stroke-dashoffset: 0;
+  .hero-crew-beam.is-active::after {
+    left: 28%;
+    opacity: 0.85;
   }
 
   .js-ready .reveal {

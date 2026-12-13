@@ -17,7 +17,7 @@ import {
   StopIcon,
 } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
-import { BotAvatar } from "../components/BotAvatar";
+import { BotAvatar, botHue, botHueStyle } from "../components/BotAvatar";
 import { ProviderBadge } from "../components/ProviderBadge";
 import { CollapsedToolCalls, LiveToolCalls } from "../components/ToolCalls";
 import { crewStore } from "../store";
@@ -325,7 +325,7 @@ export function ThreadView({
                     title={`${m.name} (@${m.handle}) — click for settings`}
                     className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-md bg-elevated hover:bg-hover border border-border-subtle text-xs text-fg-secondary transition-colors"
                   >
-                    <BotAvatar icon={m.emoji} name={m.name} provider={m.provider} size="xs" className="border-0 bg-transparent" />
+                    <BotAvatar icon={m.emoji} name={m.name} provider={m.provider} size="sm" className="border-0 bg-transparent" />
                     <span className="text-[11px] font-mono hidden md:inline">@{m.handle}</span>
                   </button>
                 ))}
@@ -386,11 +386,27 @@ export function ThreadView({
                   </>
                 ) : (
                   <>
-                    <div className="text-sm font-medium text-fg">Welcome to #{thread.name}</div>
+                    {members.length > 0 && (
+                      <div className="flex items-end justify-center gap-6 pb-2">
+                        {members.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => onOpenBotSettings(m)}
+                            className="flex flex-col items-center gap-2 rounded-lg hover:bg-hover px-2 py-2 transition-colors"
+                            title={`${m.name} settings`}
+                          >
+                            <BotAvatar icon={m.emoji} name={m.name} provider={m.provider} size="lg" />
+                            <span className="text-[11px] font-mono text-fg-muted">@{m.handle}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="text-sm font-medium text-fg">#{thread.name}</div>
                     <p className="text-xs text-fg-muted max-w-md mx-auto m-0">
-                      Mention bots with{" "}
+                      Mention a teammate with{" "}
                       <code className="px-1 py-0.5 rounded bg-code-bg font-mono">@handle</code> to
-                      assign tasks. Bots can mention each other to hand off work.
+                      hand them work. They can mention each other to pass it on.
                     </p>
                   </>
                 )}
@@ -430,9 +446,10 @@ export function ThreadView({
                   const isActive = run?.status === "running" || run?.status === "queued";
                   const isFailed = run?.status === "failed";
                   const isCancelled = run?.status === "cancelled";
+                  const hue = botHue({ handle: bot?.handle || bot?.name, emoji: bot?.emoji });
 
                   return (
-                    <div key={msg.id} className="flex items-start gap-3 group">
+                    <div key={msg.id} className="flex items-start gap-3 group" style={botHueStyle(hue)}>
                       <button
                         type="button"
                         onClick={() => bot && onOpenBotSettings(bot)}
@@ -445,12 +462,13 @@ export function ThreadView({
                           name={bot?.name}
                           provider={bot?.provider}
                           size="md"
+                          state={isActive ? "running" : isFailed ? "failed" : "idle"}
                         />
                       </button>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center flex-wrap gap-2 mb-1">
-                          <span className="text-[13.5px] font-semibold text-fg">
+                          <span className="text-[13.5px] font-semibold bot-name-tint">
                             {bot?.name ?? "Bot"}
                           </span>
                           {bot && (
@@ -483,7 +501,7 @@ export function ThreadView({
                           <div className="mt-2 space-y-1.5">
                             <div className="flex items-center gap-2.5">
                               <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                                <span className="w-1.5 h-1.5 rounded-full bot-accent-line animate-pulse" />
                                 <span className="working-shimmer">
                                   {run.status === "queued" ? "queued…" : "working…"}
                                 </span>
@@ -531,19 +549,21 @@ export function ThreadView({
                 {/* Queued runs not yet attached to a message */}
                 {orphanActiveRuns.map((run) => {
                   const bot = botsById.get(run.botId);
+                  const hue = botHue({ handle: bot?.handle || bot?.name, emoji: bot?.emoji });
                   return (
-                    <div key={run.id} className="flex items-start gap-3">
+                    <div key={run.id} className="flex items-start gap-3" style={botHueStyle(hue)}>
                       <div className="shrink-0 mt-0.5">
                         <BotAvatar
                           icon={bot?.emoji}
                           name={bot?.name}
                           provider={bot?.provider}
                           size="md"
+                          state={run.status === "running" || run.status === "queued" ? "running" : "idle"}
                         />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="text-[13.5px] font-semibold text-fg">
+                          <span className="text-[13.5px] font-semibold bot-name-tint">
                             {bot?.name ?? "Bot"}
                           </span>
                           {bot && (
@@ -552,7 +572,7 @@ export function ThreadView({
                         </div>
                         <div className="flex items-center gap-2.5">
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                            <span className="w-1.5 h-1.5 rounded-full bot-accent-line animate-pulse" />
                             <span className="working-shimmer">
                               {run.status === "queued" ? "queued…" : "working…"}
                             </span>

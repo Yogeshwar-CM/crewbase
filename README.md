@@ -15,7 +15,8 @@ Native desktop app for **macOS, Linux and Windows**, plus CLI. Free, open source
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ```bash
-npx crewbase
+git clone https://github.com/Yogeshwar-CM/crewbase.git
+cd crewbase && npm install && npm run dev
 ```
 
 [Download Desktop App (macOS · Linux · Windows)](https://github.com/Yogeshwar-CM/crewbase/releases)
@@ -47,7 +48,7 @@ powered by the agent CLIs you already pay for.
 - **Customizable split-pane workbench.** Tile any combination of agent sessions, **Git Diff**, **File Explorer**, **GitHub Pull Requests**, and **Integrated Terminals** in one window — drag to resize, split right (`⌘\`) or down (`⌘⇧\`), switch presets (`Single`, `Dual`, `Workbench`, `PR Review`, `Quad`), or save your own custom layouts.
 - **Multi-session side-by-side.** Run multiple bot DMs and `#channels` simultaneously in the same window (`⌘`-click or click the split button on any bot/channel in the sidebar).
 - **Git Diff, Files, PRs & Terminal built in.** Inspect working/staged diffs with line numbers, browse workspace files, view GitHub PRs with CI checks and diffs (via `gh`), send any file/diff/PR straight to a bot with one click, and run commands in live integrated terminals.
-- **Bots with a job.** Give each bot a name, vector icon, job description, provider, model and permission level. Every bot gets its own workspace folder.
+- **Bots with a job.** Give each bot a name, a generated character, a job description, provider, model and permission level. Every bot gets its own workspace folder.
 - **Memory that sticks.** Each bot has a `MEMORY.md` loaded into every conversation that it keeps up to date itself. Tell it once, and it remembers.
 - **DMs and channels.** Chat with one bot, or put several in a `#channel` and `@mention` them. Bots `@mention` each other to hand work off (with a hop limit, so they can't loop forever).
 - **Routines & Skills.** Cron-scheduled prompts (`/daily-brief`, `/review`, `/research`) and reusable `SKILL.md` playbooks.
@@ -83,20 +84,22 @@ You need **Node 22.13+** and at least one agent CLI that is installed and logged
 | opencode | `npm i -g opencode-ai` | `opencode auth login` |
 
 ```bash
-npx crewbase doctor   # see which CLIs crewbase can drive
-npx crewbase          # start the dashboard at http://127.0.0.1:4747
+git clone https://github.com/Yogeshwar-CM/crewbase.git && cd crewbase
+npm install
+npm run dev            # dashboard at http://127.0.0.1:4747
+npx tsx src/cli/index.ts doctor
 ```
 
-No agent CLI yet? Try the built-in demo crew, which runs on a mock agent and needs nothing else installed:
+No agent CLI yet? The built-in demo crew runs on a mock agent:
 
 ```bash
-npx crewbase demo
+npx tsx src/cli/index.ts demo
 ```
 
 ### From the terminal
 
 ```bash
-crewbase bot add scout --provider claude --job "Watches my repos and summarizes what changed" --emoji globe
+crewbase bot add scout --provider claude --job "Watches my repos and summarizes what changed"
 crewbase ask scout "what changed in ~/code/api this week?"
 crewbase routine add scout --name "Morning brief" --schedule weekdays --prompt "/daily-brief"
 crewbase                       # routines fire while crewbase is running

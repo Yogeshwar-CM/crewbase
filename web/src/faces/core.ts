@@ -479,15 +479,15 @@ function accessoryNode(spec: FaceSpec, geo: BodyGeometry): FaceNode | null {
 }
 
 /**
- * Build the SVG tree for a face. Detail drops at small sizes: no halftone,
- * mouth or accessory under 28px, so a 16px face is just body, offset plate
- * and eyes.
+ * Build the SVG tree for a face. Detail scales with size:
+ * under 20px is body and eyes, 20px adds the mouth, 32px adds the accessory.
  */
 export function renderFace(spec: FaceSpec, opts: RenderOptions): FaceNode {
   const geo = bodyGeometry(spec.shape);
-  const small = opts.size < 28;
-  const tiny = opts.size < 20;
-  const hi = opts.size >= 44;
+  const tiny = opts.size < 18;
+  const compact = opts.size < 20;
+  const small = opts.size < 32;
+  const hi = opts.size >= 48;
   const offset = small ? 3.2 : 3.6;
   const tone = `face-tone-${opts.uid}`;
   const toneMask = `face-tonemask-${opts.uid}`;
@@ -534,7 +534,7 @@ export function renderFace(spec: FaceSpec, opts: RenderOptions): FaceNode {
           }),
         )
       : null,
-    small ? null : mouthNode(spec, geo),
+    compact ? null : mouthNode(spec, geo),
     eyesNode(spec, geo, small),
     !small && (spec.mouth === 0 || spec.mouth === 3)
       ? el(
@@ -560,7 +560,7 @@ export function renderFace(spec: FaceSpec, opts: RenderOptions): FaceNode {
     "svg",
     {
       class: `face${tiny ? " face-tiny" : ""}${small ? " face-small" : ""}`,
-      viewBox: small ? "9 17 86 86" : opts.size < 80 ? "-1 1 102 102" : "-6 -12 112 112",
+      viewBox: compact ? "9 17 86 86" : small ? "-1 1 102 102" : "-6 -12 112 112",
       "aria-hidden": "true",
       focusable: "false",
     },

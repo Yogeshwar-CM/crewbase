@@ -7,7 +7,7 @@
      0. Bot avatars: swap every orb for the bot's face
      ------------------------------------------------------------------------ */
   const ORB_HUE_TO_BOT = { 182: "atlas", 54: "forge", 326: "lens" };
-  const ORB_SIZE = { "orb-brand": 22, "orb-xs": 20, "orb-sm": 32, "orb-md": 44, "orb-hero": 60 };
+  const ORB_SIZE = { "orb-brand": 26, "orb-xs": 22, "orb-sm": 40, "orb-md": 56, "orb-hero": 84 };
 
   function initFaces() {
     const F = window.CrewFaces;
@@ -231,7 +231,7 @@
     const stages = [
       { beam: 0, node: 0, hue: 182, msg: "@atlas → @forge · handing off spec" },
       { beam: 1, node: 1, hue: 54, msg: "@forge → @lens · diff ready for review" },
-      { beam: 2, node: 2, hue: 326, msg: "@lens → @atlas · tests passing, ready to merge" },
+      { beam: -1, node: 2, hue: 326, msg: "@lens → @atlas · tests passing, ready to merge" },
     ];
 
     let index = 0;
