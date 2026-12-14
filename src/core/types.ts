@@ -76,7 +76,7 @@ export interface Skill {
 
 export type CrewEvent =
   | { type: "session"; sessionId: string }
-  | { type: "text"; text: string }
+  | { type: "text"; text: string; delta?: boolean }
   | { type: "tool"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; output: string; isError: boolean }
   | { type: "usage"; inputTokens?: number; outputTokens?: number; costUsd?: number }

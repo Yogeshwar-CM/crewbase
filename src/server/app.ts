@@ -177,7 +177,7 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
       const sessions = crew.store.listThreads().filter((t) => t.kind === "dm" && t.botIds[0] === thread.botIds[0]);
       if (sessions.length <= 1) throw new UserError("This is the bot's last session; delete the bot instead.");
     }
-    crew.store.deleteThread(thread.id);
+    crew.deleteThread(thread.id);
     return c.json({ ok: true });
   });
   app.get("/api/threads/:id/messages", (c) => {

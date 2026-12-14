@@ -1,8 +1,8 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createInterface } from "node:readline";
 import type { CrewEvent } from "../core/types.js";
 import type { Provider, RunSpec } from "../providers/types.js";
+import { killProcessTree, spawnDetached } from "./process.js";
 
 export interface RunHandle {
   cancel(): void;
@@ -24,24 +24,13 @@ export interface RunOptions {
 }
 
 /** Providers whose `text` events are deltas to append; the rest send whole chunks. */
-const DELTA_PROVIDERS = new Set(["gemini", "mock"]);
-
-/** Signals the CLI's whole process group: the leader may have exited while its children still run. */
-function killTree(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (!child.pid) return;
-  try {
-    if (process.platform !== "win32") process.kill(-child.pid, signal);
-    else child.kill(signal);
-  } catch {
-    child.kill(signal);
-  }
-}
+export const DELTA_PROVIDERS = new Set(["gemini", "mock"]);
 
 export function startRun(provider: Provider, spec: RunSpec, options: RunOptions = {}): RunHandle {
   const { cmd, args, env } = provider.command(spec);
   mkdirSync(spec.cwd, { recursive: true });
   const parse = provider.createParser();
-  const delta = DELTA_PROVIDERS.has(provider.id);
+  const defaultDelta = DELTA_PROVIDERS.has(provider.id);
 
   let text = "";
   let finalText: string | undefined;
@@ -53,14 +42,13 @@ export function startRun(provider: Provider, spec: RunSpec, options: RunOptions 
   let stderr = "";
   let settled = false;
   const kill = (signal: NodeJS.Signals) => {
-    if (!settled) killTree(child, signal);
+    if (!settled) killProcessTree(child, signal);
   };
 
-  const child = spawn(cmd, args, {
+  const child = spawnDetached(cmd, args, {
     cwd: spec.cwd,
-    env: { ...process.env, ...env, CREWBASE: "1" },
+    env,
     stdio: ["ignore", "pipe", "pipe"],
-    detached: process.platform !== "win32",
   });
 
   const emit = (event: CrewEvent) => {
@@ -69,9 +57,11 @@ export function startRun(provider: Provider, spec: RunSpec, options: RunOptions 
       case "session":
         sessionId = event.sessionId;
         break;
-      case "text":
-        text = delta ? text + event.text : text ? `${text}\n\n${event.text}` : event.text;
+      case "text": {
+        const isDelta = event.delta ?? defaultDelta;
+        text = isDelta ? text + event.text : text ? `${text}\n\n${event.text}` : event.text;
         break;
+      }
       case "usage":
         usage = {
           inputTokens: event.inputTokens ?? usage.inputTokens,

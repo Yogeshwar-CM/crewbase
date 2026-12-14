@@ -8,8 +8,10 @@ import { getProvider } from "../providers/index.js";
 import { ensureMemory, memoryFile, readMemory } from "./memory.js";
 import { buildSystemPrompt, buildUserPrompt, extractMentions } from "./prompt.js";
 import { KeyedQueue } from "./queue.js";
-import { startRun, type RunHandle } from "./runner.js";
+import { DELTA_PROVIDERS } from "./runner.js";
 import { parseSlashCommand, SkillLibrary, STARTER_SKILLS } from "./skills.js";
+import { WarmSessionPool } from "./warm-pool.js";
+import type { WarmPoolOptions, WarmRunHandle } from "./warm-types.js";
 
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const PROVIDER_IDS: ProviderId[] = ["claude", "codex", "gemini", "opencode", "mock"];
@@ -20,6 +22,8 @@ export interface CrewOptions {
   runTimeoutMs?: number;
   /** Max bot-to-bot hand-offs triggered by one human message in a channel. */
   maxHops?: number;
+  /** Configuration for long-lived warm CLI processes. */
+  warm?: WarmPoolOptions;
 }
 
 export interface BotInput {
@@ -56,23 +60,30 @@ export class Crew {
   readonly store: Store;
   readonly bus = new Bus();
   readonly skills: SkillLibrary;
+  readonly warm: WarmSessionPool;
   private queue: KeyedQueue;
-  private active = new Map<string, RunHandle>();
-  private opts: Required<CrewOptions>;
+  private active = new Map<string, WarmRunHandle>();
+  private opts: { maxConcurrent: number; runTimeoutMs: number; maxHops: number };
 
   constructor(
     readonly paths: Paths,
     options: CrewOptions = {},
   ) {
-    this.opts = { maxConcurrent: 4, runTimeoutMs: 30 * 60_000, maxHops: 4, ...options };
+    this.opts = {
+      maxConcurrent: options.maxConcurrent ?? 4,
+      runTimeoutMs: options.runTimeoutMs ?? 30 * 60_000,
+      maxHops: options.maxHops ?? 4,
+    };
     this.store = new Store(paths.db);
     this.skills = new SkillLibrary(paths.skills);
     this.queue = new KeyedQueue(this.opts.maxConcurrent);
+    this.warm = new WarmSessionPool(options.warm);
     if (this.skills.list().length === 0) for (const s of STARTER_SKILLS) this.skills.save(s);
   }
 
   close(): void {
     for (const handle of this.active.values()) handle.cancel();
+    this.warm.closeAll();
     this.store.close();
   }
 
@@ -141,12 +152,21 @@ export class Crew {
       next.workspace = patch.workspace.trim();
     }
     const bot = this.store.updateBot(botId, next)!;
+    if (
+      patch.provider !== undefined ||
+      patch.model !== undefined ||
+      patch.permission !== undefined ||
+      patch.workspace !== undefined
+    ) {
+      this.warm.closeByBot(botId);
+    }
     this.bus.emit({ type: "bot.updated", bot });
     return bot;
   }
 
   deleteBot(botId: string): void {
     this.requireBot(botId);
+    this.warm.closeByBot(botId);
     for (const t of this.store.listThreads()) {
       if (t.kind === "dm" && t.botIds.length === 1 && t.botIds[0] === botId) this.store.deleteThread(t.id);
     }
@@ -193,8 +213,14 @@ export class Crew {
     return t;
   }
 
+  deleteThread(threadId: string): void {
+    this.warm.closeByThread(threadId);
+    this.store.deleteThread(threadId);
+  }
+
   resetThread(threadId: string): void {
     const thread = this.requireThread(threadId);
+    this.warm.closeByThread(threadId);
     for (const botId of thread.botIds) this.store.clearSession(botId, threadId);
     const msg = this.store.addMessage({ threadId, role: "system", text: "Context reset. Bots start a fresh session from here (memory is kept)." });
     this.bus.emit({ type: "message.created", message: msg });
@@ -319,7 +345,8 @@ export class Crew {
       if (m) this.bus.emit({ type: "message.updated", message: m });
     };
 
-    const handle = startRun(
+    const handle = this.warm.run(
+      `${bot.id}:${thread.id}`,
       provider,
       {
         prompt: buildUserPrompt(ctx),
@@ -332,13 +359,17 @@ export class Crew {
       },
       {
         timeoutMs: this.opts.runTimeoutMs,
+        onFallback: () => {
+          liveText = "";
+        },
         onEvent: (event) => {
           if (event.type === "done") return;
           this.store.appendRunEvent(queued.id, seq++, event);
           this.bus.emit({ type: "run.event", runId: queued.id, event });
           if (event.type === "session") this.store.setSession(bot.id, thread.id, bot.provider, event.sessionId);
           if (event.type === "text") {
-            liveText = provider.id === "gemini" || provider.id === "mock" ? liveText + event.text : liveText ? `${liveText}\n\n${event.text}` : event.text;
+            const isDelta = event.delta ?? DELTA_PROVIDERS.has(provider.id);
+            liveText = isDelta ? liveText + event.text : liveText ? `${liveText}\n\n${event.text}` : event.text;
             flush();
           }
         },
