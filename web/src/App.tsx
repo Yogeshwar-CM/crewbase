@@ -297,7 +297,7 @@ export function App() {
       const thread = state.threads.find((t) => t.id === threadId);
       const dmBot =
         thread?.kind === "dm" ? state.bots.find((b) => b.id === thread.botIds[0]) : undefined;
-      const cwd = dmBot?.workspace || state.bots[0]?.workspace || "";
+      const cwd = thread?.worktreePath || dmBot?.workspace || state.bots[0]?.workspace || "";
 
       crewStore.markThreadRead(threadId);
 
@@ -324,8 +324,8 @@ export function App() {
   );
 
   const handleCreateSession = useCallback(
-    async (bot: Bot) => {
-      const session = await crewStore.createSession(bot.id);
+    async (bot: Bot, opts?: { worktree?: boolean }) => {
+      const session = await crewStore.createSession(bot.id, undefined, opts);
       if (session) {
         openThreadInWorkspace(session.id, false);
       }
@@ -738,7 +738,7 @@ export function App() {
                 onChangeLayout={handleChangeLayout}
                 onChangeActivePane={handleChangeActivePane}
                 onChangeMaximizedPane={(id) => crewStore.setMaximizedPaneId(id)}
-                onCreateSession={(bot) => void handleCreateSession(bot)}
+                onCreateSession={(bot, opts) => void handleCreateSession(bot, opts)}
                 onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
                 onOpenBotSettings={(bot) => setSettingsBotId(bot.id)}
                 onOpenChannelSettings={(thread) => setSettingsChannelId(thread.id)}

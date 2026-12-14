@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   Columns2,
   FolderTree,
+  GitBranch,
   GitCompareArrows,
   GitPullRequest,
   Hash,
@@ -71,7 +72,7 @@ export interface WorkspaceGridProps {
   onChangeLayout: (next: LayoutNode) => void;
   onChangeActivePane: (paneId: string) => void;
   onChangeMaximizedPane: (paneId: string | null) => void;
-  onCreateSession: (bot: Bot) => void;
+  onCreateSession: (bot: Bot, opts?: { worktree?: boolean }) => void;
   onOpenMobileSidebar: () => void;
   onOpenBotSettings: (bot: Bot) => void;
   onOpenChannelSettings: (thread: Thread) => void;
@@ -221,7 +222,12 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
       thread?.kind === "dm" && thread.botIds[0] ? botsById.get(thread.botIds[0]) : undefined;
     const channelFirstBot =
       thread?.kind === "channel" && thread.botIds[0] ? botsById.get(thread.botIds[0]) : undefined;
-    const paneCwd = pane.cwd || dmBot?.workspace || defaultCwd;
+    const paneCwd =
+      (pane.kind === "thread" && thread?.worktreePath) ||
+      pane.cwd ||
+      thread?.worktreePath ||
+      dmBot?.workspace ||
+      defaultCwd;
     const cwdBot = bots.find((b) => b.workspace === paneCwd);
 
     const accentBot = pane.kind === "thread" ? (dmBot ?? channelFirstBot) : (cwdBot ?? dmBot);
@@ -266,6 +272,12 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
                     icon: <Plus size={14} strokeWidth={1.75} />,
                     shortcut: ["mod", "N"],
                     onSelect: () => onCreateSession(dmBot),
+                  },
+                  {
+                    id: "new-worktree-session",
+                    label: "New isolated copy (worktree)",
+                    icon: <GitBranch size={14} strokeWidth={1.75} />,
+                    onSelect: () => onCreateSession(dmBot, { worktree: true }),
                   },
                 ]
               : []),
@@ -398,6 +410,15 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
                   <span className="text-secondary truncate">
                     {formatSessionTitle(thread, dmBot)}
                   </span>
+                  {thread.worktreeBranch && (
+                    <span
+                      title={thread.worktreePath ?? thread.worktreeBranch}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-elevated border border-subtle font-mono text-[10.5px] text-muted shrink-0 max-w-[160px] truncate"
+                    >
+                      <GitBranch size={10} strokeWidth={1.75} className="shrink-0" />
+                      <span className="truncate">{thread.worktreeBranch}</span>
+                    </span>
+                  )}
                 </>
               ) : thread?.kind === "channel" ? (
                 <>

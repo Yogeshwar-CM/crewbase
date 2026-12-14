@@ -153,11 +153,16 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   // threads
   app.get("/api/threads", (c) => c.json(crew.store.listThreads()));
   app.post("/api/threads", async (c) => {
-    const { name, botIds, kind } = await body(c);
+    const { name, botIds, kind, worktree } = await body(c);
     if (!Array.isArray(botIds)) throw new UserError("botIds must be an array");
     if (kind === "dm") {
       if (botIds.length !== 1) throw new UserError("A session has exactly one bot");
-      return c.json(crew.createSession(String(botIds[0]), typeof name === "string" ? name : undefined), 201);
+      return c.json(
+        crew.createSession(String(botIds[0]), typeof name === "string" ? name : undefined, {
+          worktree: worktree === true,
+        }),
+        201,
+      );
     }
     return c.json(crew.createChannel(String(name ?? ""), botIds), 201);
   });
@@ -177,8 +182,8 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
       const sessions = crew.store.listThreads().filter((t) => t.kind === "dm" && t.botIds[0] === thread.botIds[0]);
       if (sessions.length <= 1) throw new UserError("This is the bot's last session; delete the bot instead.");
     }
-    crew.deleteThread(thread.id);
-    return c.json({ ok: true });
+    const res = crew.deleteThread(thread.id);
+    return c.json({ ok: true, ...res });
   });
   app.get("/api/threads/:id/messages", (c) => {
     const thread = crew.requireThread(c.req.param("id"));

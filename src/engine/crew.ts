@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Bus } from "../core/bus.js";
 import { Store, type NewBot } from "../core/db.js";
@@ -22,6 +22,7 @@ import { DELTA_PROVIDERS } from "./runner.js";
 import { parseSlashCommand, SkillLibrary, STARTER_SKILLS } from "./skills.js";
 import { WarmSessionPool } from "./warm-pool.js";
 import type { WarmPoolOptions, WarmRunHandle } from "./warm-types.js";
+import { createThreadWorktree, removeThreadWorktree } from "./worktree.js";
 
 export const HANDLE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const PROVIDER_IDS: ProviderId[] = ["claude", "codex", "gemini", "opencode", "mock"];
@@ -219,11 +220,23 @@ export class Crew {
 
   // ---- threads ----------------------------------------------------------
 
-  /** Starts another DM session with a bot (a bot can have many, like threads in a project). */
-  createSession(botId: string, name?: string): Thread {
+  /** Starts another DM session with a bot (optionally in an isolated git worktree, off by default). */
+  createSession(botId: string, name?: string, opts?: { worktree?: boolean }): Thread {
     const bot = this.requireBot(botId);
     const title = (name ?? "").trim().slice(0, 80) || "New session";
-    const thread = this.store.createThread("dm", title, [bot.id]);
+    const threadId = randomUUID();
+    let worktreePath: string | null = null;
+    let worktreeBranch: string | null = null;
+    if (opts?.worktree) {
+      const wt = createThreadWorktree(bot.workspace, join(this.paths.home, "worktrees"), threadId, title);
+      worktreePath = wt.path;
+      worktreeBranch = wt.branch;
+    }
+    const thread = this.store.createThread("dm", title, [bot.id], {
+      id: threadId,
+      worktreePath,
+      worktreeBranch,
+    });
     this.bus.emit({ type: "thread.updated", thread });
     return thread;
   }
@@ -244,9 +257,17 @@ export class Crew {
     return t;
   }
 
-  deleteThread(threadId: string): void {
+  deleteThread(threadId: string): { worktreeKept?: string } {
+    const thread = this.store.getThread(threadId);
     this.warm.closeByThread(threadId);
+    let worktreeKept: string | undefined;
+    if (thread?.worktreePath && thread.worktreeBranch) {
+      const bot = thread.botIds[0] ? this.store.getBot(thread.botIds[0]) : undefined;
+      const res = removeThreadWorktree(bot?.workspace ?? thread.worktreePath, thread.worktreePath, thread.worktreeBranch);
+      if (!res.removed) worktreeKept = res.keptReason;
+    }
     this.store.deleteThread(threadId);
+    return worktreeKept ? { worktreeKept } : {};
   }
 
   resetThread(threadId: string): void {
@@ -481,13 +502,16 @@ export class Crew {
       if (m) this.bus.emit({ type: "message.updated", message: m });
     };
 
+    const effectiveCwd =
+      thread.worktreePath && existsSync(thread.worktreePath) ? thread.worktreePath : bot.workspace;
+
     const handle = this.warm.run(
       `${bot.id}:${thread.id}`,
       provider,
       {
         prompt: buildUserPrompt(ctx),
         systemPrompt: buildSystemPrompt(ctx),
-        cwd: bot.workspace,
+        cwd: effectiveCwd,
         model: bot.model,
         permission: bot.permission,
         sessionId,

@@ -114,6 +114,8 @@ function toThread(r: Row): Thread {
     kind: r.kind as ThreadKind,
     name: r.name as string,
     botIds: JSON.parse(r.bot_ids as string),
+    worktreePath: (r.worktree_path as string | null) ?? null,
+    worktreeBranch: (r.worktree_branch as string | null) ?? null,
     createdAt: r.created_at as string,
   };
 }
@@ -179,6 +181,14 @@ export class Store {
     this.db = new DatabaseSync(file);
     this.db.exec("pragma journal_mode = wal; pragma foreign_keys = on;");
     this.db.exec(SCHEMA);
+    // Backward-compatible additive migrations for existing DB files.
+    const threadCols = this.db.prepare("pragma table_info(threads)").all() as Array<{ name: string }>;
+    if (!threadCols.some((c) => c.name === "worktree_path")) {
+      this.db.exec("alter table threads add column worktree_path text");
+    }
+    if (!threadCols.some((c) => c.name === "worktree_branch")) {
+      this.db.exec("alter table threads add column worktree_branch text");
+    }
     if (file !== ":memory:") {
       for (const candidate of [file, `${file}-wal`, `${file}-shm`]) {
         if (!existsSync(candidate)) continue;
@@ -273,11 +283,34 @@ export class Store {
     return this.listThreads().find((t) => t.kind === "dm" && t.botIds.length === 1 && t.botIds[0] === botId);
   }
 
-  createThread(kind: ThreadKind, name: string, botIds: string[]): Thread {
-    const thread: Thread = { id: id(), kind, name, botIds, createdAt: now() };
+  createThread(
+    kind: ThreadKind,
+    name: string,
+    botIds: string[],
+    opts?: { id?: string; worktreePath?: string | null; worktreeBranch?: string | null },
+  ): Thread {
+    const thread: Thread = {
+      id: opts?.id ?? id(),
+      kind,
+      name,
+      botIds,
+      worktreePath: opts?.worktreePath ?? null,
+      worktreeBranch: opts?.worktreeBranch ?? null,
+      createdAt: now(),
+    };
     this.db
-      .prepare("insert into threads (id, kind, name, bot_ids, created_at) values (?, ?, ?, ?, ?)")
-      .run(thread.id, kind, name, JSON.stringify(botIds), thread.createdAt);
+      .prepare(
+        "insert into threads (id, kind, name, bot_ids, worktree_path, worktree_branch, created_at) values (?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        thread.id,
+        kind,
+        name,
+        JSON.stringify(botIds),
+        thread.worktreePath ?? null,
+        thread.worktreeBranch ?? null,
+        thread.createdAt,
+      );
     return thread;
   }
 

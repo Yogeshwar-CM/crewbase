@@ -722,9 +722,13 @@ class CrewStore {
 
   // ---- Sessions (DM Threads per Bot) ---------------------------------------
 
-  async createSession(botId: string, name?: string): Promise<Thread | null> {
+  async createSession(
+    botId: string,
+    name?: string,
+    opts?: { worktree?: boolean },
+  ): Promise<Thread | null> {
     try {
-      const thread = await api.createSession(botId, name);
+      const thread = await api.createSession(botId, name, opts);
       this.setState((prev) => {
         const exists = prev.threads.some((t) => t.id === thread.id);
         return {
@@ -734,6 +738,9 @@ class CrewStore {
             : [...prev.threads, thread],
         };
       });
+      if (thread.worktreeBranch) {
+        this.pushToast(`Isolated worktree ${thread.worktreeBranch} ready`, "success");
+      }
       return thread;
     } catch (err) {
       this.handleError(err, "Failed to create session");
@@ -759,7 +766,7 @@ class CrewStore {
 
   async deleteSession(threadId: string): Promise<boolean> {
     try {
-      await api.deleteThread(threadId);
+      const res = (await api.deleteThread(threadId)) as { ok: true; worktreeKept?: string };
       this.setState((prev) => {
         const nextMessages = { ...prev.messagesByThread };
         delete nextMessages[threadId];
@@ -772,7 +779,10 @@ class CrewStore {
           unreadThreadIds: nextUnread,
         };
       });
-      this.pushToast("Session deleted", "info");
+      this.pushToast(
+        res.worktreeKept ? `Session deleted (worktree kept: ${res.worktreeKept})` : "Session deleted",
+        "info",
+      );
       return true;
     } catch (err) {
       this.handleError(err, "Failed to delete session");

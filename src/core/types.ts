@@ -23,6 +23,8 @@ export interface Thread {
   kind: ThreadKind;
   name: string;
   botIds: string[];
+  worktreePath?: string | null;
+  worktreeBranch?: string | null;
   createdAt: string;
 }
 

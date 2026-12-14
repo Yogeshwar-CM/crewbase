@@ -174,13 +174,14 @@ export const api = {
 
   // Threads
   listThreads: () => request<Thread[]>("/api/threads"),
-  createSession: (botId: string, name?: string) =>
+  createSession: (botId: string, name?: string, opts?: { worktree?: boolean }) =>
     request<Thread>("/api/threads", {
       method: "POST",
       body: JSON.stringify({
         kind: "dm",
         botIds: [botId],
         ...(name?.trim() ? { name: name.trim() } : {}),
+        ...(opts?.worktree ? { worktree: true } : {}),
       }),
     }),
   createChannel: (name: string, botIds: string[]) =>

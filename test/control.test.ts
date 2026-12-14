@@ -24,15 +24,11 @@ describe("run controls: queue, steer, and approvals", () => {
     const running = await until(() => crew.store.listRuns({ threadId: dm.id }).find((r) => r.status === "running"));
 
     const second = crew.postUserMessage(dm.id, "MOCK_REPLY: queued-cancelled").runs;
-    const third = crew.postUserMessage(dm.id, "MOCK_REPLY: queued-kept").runs;
+    const secondRun = crew.store.listRuns({ threadId: dm.id }).find((r) => r.status === "queued")!;
+    expect(secondRun).toBeDefined();
 
-    const queuedRuns = await until(() => {
-      const q = crew.store.listRuns({ threadId: dm.id }).filter((r) => r.status === "queued");
-      return q.length === 2 ? q : undefined;
-    });
-    // Cancel only the first queued run (oldest queued = second message).
-    const oldestQueued = queuedRuns.sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
-    expect(crew.cancelRun(oldestQueued.id)).toBe(true);
+    const third = crew.postUserMessage(dm.id, "MOCK_REPLY: queued-kept").runs;
+    expect(crew.cancelRun(secondRun.id)).toBe(true);
 
     // Steer the slow run so it finishes quickly, then third queued run executes on the warm process.
     expect((await crew.steerRun(running.id, "wrap up")).steered).toBe(true);
