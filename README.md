@@ -44,6 +44,8 @@ powered by the agent CLIs you already pay for.
 
 ## What you get
 
+- **Warm CLI sessions & live run controls.** Keeps a long-lived process warm per active thread for **Claude Code** (`--input-format stream-json`) and **Codex** (`codex app-server`) with idle timeout, process cap, and automatic fallback to one-shot runs. While a bot is working you can **Stop**, **Queue** follow-ups, **Steer** mid-turn (on Codex), and answer inline **Allow once / Deny** approval prompts in `workspace` mode (unanswered prompts deny automatically).
+- **Per-thread git worktrees (opt-in).** Start an isolated session copy on its own git branch from the pane menu without touching your main checkout; deleting a session never deletes a worktree that has uncommitted or unmerged work.
 - **Customizable split-pane workbench.** Tile any combination of agent sessions, **Git Diff**, **File Explorer**, **GitHub Pull Requests**, and **Integrated Terminals** in one window — drag to resize, split right (`⌘\`) or down (`⌘⇧\`), switch presets (`Single`, `Dual`, `Workbench`, `PR Review`, `Quad`), or save your own custom layouts.
 - **Multi-session side-by-side.** Run multiple bot DMs and `#channels` simultaneously in the same window (`⌘`-click or click the split button on any bot/channel in the sidebar).
 - **Git Diff, Files, PRs & Terminal built in.** Inspect working/staged diffs with line numbers, browse workspace files, view GitHub PRs with CI checks and diffs (via `gh`), send any file/diff/PR straight to a bot with one click, and run commands in live integrated terminals.
@@ -113,17 +115,18 @@ crewbase                       # routines fire while crewbase is running
    ├─ scheduler  cron routines
    ├─ memory     ~/.crewbase/bots/<bot>/MEMORY.md
    ├─ skills     ~/.crewbase/skills/<skill>/SKILL.md
-   └─ runner ──► claude -p --output-format stream-json …
-                 codex exec --json …
-                 gemini -p -o stream-json …
-                 opencode run --format json …
+   └─ runner ──► warm pool: claude -p --input-format stream-json …
+                            codex app-server (JSON-RPC stdio)
+                 one-shot:  gemini -p -o stream-json …
+                            opencode run --format json …
 ```
 
-crewbase spawns your CLI in headless mode inside the bot's workspace and gives it the
-bot's job, memory, crew roster and skills as a system prompt. It parses the CLI's JSON
-event stream into one common format and resumes the CLI's own session on every
-message, so each conversation keeps its full context. Everything is stored in a single
-SQLite file under `~/.crewbase`.
+crewbase keeps a warm CLI process per active thread for Claude Code and Codex (with an idle
+timeout, a concurrency cap, clean process-group teardown, and automatic fallback to one-shot
+runs), and spawns Gemini CLI and opencode in headless JSON-stream mode. Each bot receives its
+job, memory, crew roster and skills as a system prompt, and its CLI session ID is persisted in
+SQLite under `~/.crewbase` so restarts resume cleanly. See [docs/T3-PARITY.md](docs/T3-PARITY.md)
+for the feature parity roadmap.
 
 ## Safety
 
