@@ -1,16 +1,8 @@
 import { Fragment, memo, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { CodeBlock } from "./chat/CodeBlock";
+import { isSafeHref } from "../utils";
 import { cn, useReducedMotion } from "./ui";
-
-function isSafeHref(raw: string): boolean {
-  const trimmed = raw.trim().toLowerCase();
-  return (
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("mailto:")
-  );
-}
 
 function StreamingCaret() {
   const reduced = useReducedMotion();

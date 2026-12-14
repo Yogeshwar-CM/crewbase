@@ -7,6 +7,7 @@ export interface WarmApprovalRequest {
   id: string;
   tool: string;
   summary: string;
+  note?: string | null;
   input: unknown;
 }
 

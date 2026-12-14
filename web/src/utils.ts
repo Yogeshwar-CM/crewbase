@@ -207,3 +207,13 @@ export function sanitizeHandle(raw: string): string {
     .replace(/^-+/, "")
     .slice(0, 32);
 }
+
+/** Links from Markdown, GitHub or agents: only web and mail links, never `javascript:` and friends. */
+export function isSafeHref(raw: string): boolean {
+  const trimmed = raw.trim().toLowerCase();
+  return (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("mailto:")
+  );
+}

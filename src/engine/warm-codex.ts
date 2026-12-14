@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { createInterface, type Interface as ReadlineInterface } from "node:readline";
 import type { CrewEvent, PermissionLevel } from "../core/types.js";
 import { parseJsonLine, stringify, type RunSpec } from "../providers/types.js";
+import { agentNote, describeOperation } from "./approval.js";
 import { spawnDetached, terminateProcessTree } from "./process.js";
 import type { RunResult } from "./runner.js";
 import {
@@ -79,6 +80,8 @@ interface ActiveTurn {
   text: string;
   lastAgentText: string;
   streamedItemIds: Set<string>;
+  /** Files named by each started fileChange item: its approval request only carries the item id. */
+  pendingFileChanges: Map<string, string>;
   error: string | null;
   usage: RunResult["usage"];
   cancelled: boolean;
@@ -89,16 +92,21 @@ interface ActiveTurn {
   reject: (err: Error) => void;
 }
 
-function summarizeCodexApproval(method: string, params: Record<string, any>): { tool: string; summary: string } {
-  if (method === "item/commandExecution/requestApproval" || method === "execCommandApproval") {
-    const cmd = Array.isArray(params.command) ? params.command.join(" ") : String(params.command ?? "shell command");
-    return { tool: "shell", summary: cmd };
-  }
+function describeFileChanges(changes: any[] | undefined): string {
+  return (changes ?? []).map((c) => `${c.kind?.type ?? c.kind ?? "edit"} ${c.path}`).join("\n");
+}
+
+function describeCodexApproval(
+  method: string,
+  params: Record<string, any>,
+  files: string | undefined,
+): { tool: string; summary: string; note: string | null } {
+  const note = agentNote(params.reason);
   if (method === "item/fileChange/requestApproval" || method === "applyPatchApproval") {
-    const reason = typeof params.reason === "string" && params.reason ? params.reason : "Apply file changes";
-    return { tool: "edit", summary: reason };
+    const named = files ?? Object.keys(params.fileChanges ?? {}).join("\n");
+    return { tool: "edit", summary: named || "Change files (Codex did not say which)", note };
   }
-  return { tool: method, summary: `Codex requested ${method}` };
+  return { tool: "shell", summary: describeOperation("shell", params), note };
 }
 
 export class CodexWarmSession implements WarmSession {
@@ -376,6 +384,8 @@ export class CodexWarmSession implements WarmSession {
           });
         } else if (t === "webSearch" || t === "web_search") {
           this.emitTurnEvent(turn, { type: "tool", id: item.id, name: "web_search", input: { query: item.query } });
+        } else if (t === "fileChange" || t === "file_change") {
+          turn.pendingFileChanges.set(String(item.id), describeFileChanges(item.changes));
         }
         break;
       }
@@ -399,7 +409,7 @@ export class CodexWarmSession implements WarmSession {
             isError: typeof exitCode === "number" && exitCode !== 0,
           });
         } else if (t === "fileChange" || t === "file_change") {
-          const files = (item.changes ?? []).map((c: any) => `${c.kind?.type ?? c.kind ?? "edit"} ${c.path}`).join("\n");
+          const files = describeFileChanges(item.changes);
           this.emitTurnEvent(turn, { type: "tool", id: item.id, name: "edit", input: { files } });
           this.emitTurnEvent(turn, {
             type: "tool_result",
@@ -473,13 +483,15 @@ export class CodexWarmSession implements WarmSession {
     // Never widen read-only permissions; unanswered/errored approvals ALWAYS deny.
     let decision: "allow" | "deny" = "deny";
     if (turn && turn.permission === "workspace" && turn.options.onApproval && !turn.settled && !turn.cancelled) {
-      const { tool, summary } = summarizeCodexApproval(method, params);
+      const files = turn.pendingFileChanges.get(String(params.itemId ?? ""));
+      const { tool, summary, note } = describeCodexApproval(method, params, files);
       try {
         decision = await turn.options.onApproval({
           id: String(id),
           tool,
           summary,
-          input: params,
+          note,
+          input: files ? { ...params, files: files.split("\n") } : params,
         });
       } catch {
         decision = "deny";
@@ -550,6 +562,7 @@ export class CodexWarmSession implements WarmSession {
       text: "",
       lastAgentText: "",
       streamedItemIds: new Set(),
+      pendingFileChanges: new Map(),
       error: null,
       usage: {},
       cancelled: false,

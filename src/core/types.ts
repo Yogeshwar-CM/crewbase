@@ -51,7 +51,10 @@ export interface ApprovalRequest {
   threadId: string;
   botId: string;
   tool: string;
+  /** The operation itself (command, path…), never the agent's description of it. */
   summary: string;
+  /** The agent's own explanation, if it gave one. Untrusted text. */
+  note: string | null;
   input: unknown;
   status: ApprovalStatus;
   createdAt: string;

@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { createInterface, type Interface as ReadlineInterface } from "node:readline";
 import type { CrewEvent, PermissionLevel } from "../core/types.js";
 import { parseJsonLine, stringify, type RunSpec } from "../providers/types.js";
+import { agentNote, describeOperation } from "./approval.js";
 import { spawnDetached, terminateProcessTree } from "./process.js";
 import type { RunResult } from "./runner.js";
 import {
@@ -61,17 +62,6 @@ interface ActiveTurn {
   timer: ReturnType<typeof setTimeout> | null;
   resolve: (result: RunResult) => void;
   reject: (err: Error) => void;
-}
-
-function summarizeApproval(tool: string, input: unknown, description?: string): string {
-  if (description && typeof description === "string") return description;
-  if (input && typeof input === "object") {
-    const rec = input as Record<string, unknown>;
-    if (typeof rec.command === "string") return rec.command;
-    if (typeof rec.file_path === "string") return rec.file_path;
-    if (typeof rec.path === "string") return rec.path;
-  }
-  return `${tool} approval requested`;
 }
 
 export class ClaudeWarmSession implements WarmSession {
@@ -367,7 +357,8 @@ export class ClaudeWarmSession implements WarmSession {
         decision = await turn.options.onApproval({
           id: requestId,
           tool: String(req.tool_name ?? "tool"),
-          summary: summarizeApproval(String(req.tool_name ?? "tool"), req.input, req.description),
+          summary: describeOperation(String(req.tool_name ?? "tool"), req.input),
+          note: agentNote(req.description),
           input: req.input ?? {},
         });
       } catch {

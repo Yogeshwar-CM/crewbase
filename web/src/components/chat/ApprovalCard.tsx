@@ -18,7 +18,7 @@ export const ApprovalCard = memo(function ApprovalCard({
   onDecide,
 }: ApprovalCardProps) {
   const [submitting, setSubmitting] = useState<ApprovalDecision | null>(null);
-  const [showRaw, setShowRaw] = useState(false);
+  const [showRaw, setShowRaw] = useState(true);
 
   const handle = async (decision: ApprovalDecision) => {
     if (submitting) return;
@@ -53,9 +53,14 @@ export const ApprovalCard = memo(function ApprovalCard({
                 {approval.tool}
               </span>
             </div>
-            <div className="font-mono text-[12px] text-primary bg-code-bg border border-subtle rounded-[6px] px-2.5 py-1.5 break-all">
+            <div className="font-mono text-[12px] text-primary bg-code-bg border border-subtle rounded-[6px] px-2.5 py-1.5 break-all whitespace-pre-wrap max-h-60 overflow-auto">
               {approval.summary}
             </div>
+            {approval.note && (
+              <div className="text-[11.5px] text-muted break-words">
+                {bot?.name ?? "The bot"} says: {approval.note}
+              </div>
+            )}
           </div>
         </div>
       </div>

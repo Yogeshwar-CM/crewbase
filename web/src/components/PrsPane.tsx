@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import type { PrDetail, PrSummary } from "../types";
-import { formatRelativeTime } from "../utils";
+import { formatRelativeTime, isSafeHref } from "../utils";
 import { DiffRenderer } from "./DiffRenderer";
 import { Markdown } from "./Markdown";
 import { BotActionMenu } from "./tools/BotActionMenu";
@@ -509,7 +509,7 @@ export function PrsPane({ cwd, onCwdChange }: PrsPaneProps) {
                         variant="primary"
                         buildPrompt={buildPrReviewPrompt}
                       />
-                      {detail.url && (
+                      {detail.url && isSafeHref(detail.url) && (
                         <a
                           href={detail.url}
                           target="_blank"
@@ -632,7 +632,7 @@ export function PrsPane({ cwd, onCwdChange }: PrsPaneProps) {
                                   >
                                     {ch.conclusion || ch.status || "PENDING"}
                                   </Badge>
-                                  {ch.url && (
+                                  {ch.url && isSafeHref(ch.url) && (
                                     <a
                                       href={ch.url}
                                       target="_blank"

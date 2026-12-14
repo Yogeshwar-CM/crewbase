@@ -386,7 +386,7 @@ export class Crew {
     runId: string,
     threadId: string,
     botId: string,
-    req: { tool: string; summary: string; input: unknown },
+    req: { tool: string; summary: string; note?: string | null; input: unknown },
   ): Promise<ApprovalDecision> {
     if (!this.opts.approvalsEnabled) return Promise.resolve("deny");
     const approvalId = randomUUID();
@@ -397,6 +397,7 @@ export class Crew {
       botId,
       tool: req.tool,
       summary: req.summary,
+      note: req.note ?? null,
       input: req.input,
       status: "pending",
       createdAt: new Date().toISOString(),
