@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import type {
+  ApprovalDecision,
+  ApprovalRequest,
   Bot,
   BusEvent,
   CreateBotPayload,
@@ -211,6 +213,22 @@ export const api = {
   getRun: (id: string) => request<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
   cancelRun: (id: string) =>
     request<{ ok: boolean }>(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  steerRun: (id: string, text: string) =>
+    request<{ ok: boolean; steered: boolean; message?: Message }>(
+      `/api/runs/${encodeURIComponent(id)}/steer`,
+      { method: "POST", body: JSON.stringify({ text }) },
+    ),
+
+  // Approvals
+  listApprovals: (threadId?: string) =>
+    request<ApprovalRequest[]>(
+      threadId ? `/api/approvals?threadId=${encodeURIComponent(threadId)}` : "/api/approvals",
+    ),
+  resolveApproval: (id: string, decision: ApprovalDecision) =>
+    request<ApprovalRequest>(`/api/approvals/${encodeURIComponent(id)}`, {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    }),
 
   // Routines
   listRoutines: () => request<RoutineView[]>("/api/routines"),

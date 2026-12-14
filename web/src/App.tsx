@@ -1,13 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { useCrewEvents } from "./api";
-import { BotSettingsDrawer } from "./components/BotSettingsDrawer";
-import { ChannelSettingsDrawer } from "./components/ChannelSettingsDrawer";
-import { CommandPalette } from "./components/CommandPalette";
 import { EmptyCrewState } from "./components/EmptyCrewState";
-import { InspectorPanel } from "./components/inspector/InspectorPanel";
-import { NewBotDialog } from "./components/NewBotDialog";
-import { NewChannelDialog } from "./components/NewChannelDialog";
 import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
 import { TitleBar } from "./components/TitleBar";
@@ -34,14 +28,74 @@ import {
   type PaneKind,
   type SavedLayoutPreset,
 } from "./layout";
-import { RoutinesPage } from "./pages/RoutinesPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { SkillsPage } from "./pages/SkillsPage";
-import { crewStore, getBotSessions, useCrewStore } from "./store";
+import { crewStore, getBotSessions, shallowEqualObj, useCrewSelector } from "./store";
 import type { ActiveView, Bot, CreateBotPayload, Run, Thread } from "./types";
 
+const BotSettingsDrawer = lazy(() =>
+  import("./components/BotSettingsDrawer").then((m) => ({ default: m.BotSettingsDrawer })),
+);
+const ChannelSettingsDrawer = lazy(() =>
+  import("./components/ChannelSettingsDrawer").then((m) => ({ default: m.ChannelSettingsDrawer })),
+);
+const CommandPalette = lazy(() =>
+  import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+const InspectorPanel = lazy(() =>
+  import("./components/inspector/InspectorPanel").then((m) => ({ default: m.InspectorPanel })),
+);
+const NewBotDialog = lazy(() =>
+  import("./components/NewBotDialog").then((m) => ({ default: m.NewBotDialog })),
+);
+const NewChannelDialog = lazy(() =>
+  import("./components/NewChannelDialog").then((m) => ({ default: m.NewChannelDialog })),
+);
+const RoutinesPage = lazy(() =>
+  import("./pages/RoutinesPage").then((m) => ({ default: m.RoutinesPage })),
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+const SkillsPage = lazy(() =>
+  import("./pages/SkillsPage").then((m) => ({ default: m.SkillsPage })),
+);
+
+function ViewFallback() {
+  return (
+    <div className="flex-1 flex items-center justify-center bg-app text-muted text-[12px]">
+      Loading…
+    </div>
+  );
+}
+
 export function App() {
-  const state = useCrewStore();
+  // Subscribe ONLY to shell state — excludes messagesByThread & eventsByRunId so
+  // streaming tokens never re-render App, Sidebar, TitleBar, StatusBar, or other panes.
+  const state = useCrewSelector(
+    (s) => ({
+      token: s.token,
+      unauthorized: s.unauthorized,
+      bootLoading: s.bootLoading,
+      sseStatus: s.sseStatus,
+      version: s.version,
+      providers: s.providers,
+      bots: s.bots,
+      threads: s.threads,
+      routines: s.routines,
+      skills: s.skills,
+      runsById: s.runsById,
+      unreadThreadIds: s.unreadThreadIds,
+      toasts: s.toasts,
+      themePreference: s.themePreference,
+      sidebarOpen: s.sidebarOpen,
+      sidebarWidth: s.sidebarWidth,
+      inspectorOpen: s.inspectorOpen,
+      focusedPaneId: s.focusedPaneId,
+      maximizedPaneId: s.maximizedPaneId,
+      commandPaletteOpen: s.commandPaletteOpen,
+      pendingSplitRequest: s.pendingSplitRequest,
+    }),
+    shallowEqualObj,
+  );
   const [activeView, setActiveView] = useState<ActiveView>({ kind: "empty" });
 
   // Binary split tree workspace state
@@ -679,11 +733,6 @@ export function App() {
                 bots={state.bots}
                 threads={state.threads}
                 skills={state.skills}
-                messagesByThread={state.messagesByThread}
-                loadingThreads={state.loadingThreads}
-                runsById={state.runsById}
-                eventsByRunId={state.eventsByRunId}
-                fetchedRunDetails={state.fetchedRunDetails}
                 runningBotIds={runningBotIds}
                 failedBotIds={failedBotIds}
                 onChangeLayout={handleChangeLayout}
@@ -695,29 +744,35 @@ export function App() {
                 onOpenChannelSettings={(thread) => setSettingsChannelId(thread.id)}
               />
             ) : activeView.kind === "routines" ? (
-              <RoutinesPage
-                routines={state.routines}
-                bots={state.bots}
-                threads={state.threads}
-                skills={state.skills}
-                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-                onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
-              />
+              <Suspense fallback={<ViewFallback />}>
+                <RoutinesPage
+                  routines={state.routines}
+                  bots={state.bots}
+                  threads={state.threads}
+                  skills={state.skills}
+                  onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                  onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
+                />
+              </Suspense>
             ) : activeView.kind === "skills" ? (
-              <SkillsPage
-                skills={state.skills}
-                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-              />
+              <Suspense fallback={<ViewFallback />}>
+                <SkillsPage
+                  skills={state.skills}
+                  onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                />
+              </Suspense>
             ) : activeView.kind === "settings" ? (
-              <SettingsPage
-                providers={state.providers}
-                bots={state.bots}
-                threads={state.threads}
-                routines={state.routines}
-                skills={state.skills}
-                sseStatus={state.sseStatus}
-                onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-              />
+              <Suspense fallback={<ViewFallback />}>
+                <SettingsPage
+                  providers={state.providers}
+                  bots={state.bots}
+                  threads={state.threads}
+                  routines={state.routines}
+                  skills={state.skills}
+                  sseStatus={state.sseStatus}
+                  onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                />
+              </Suspense>
             ) : (
               <EmptyCrewState
                 providers={state.providers}
@@ -726,12 +781,16 @@ export function App() {
             )}
           </main>
 
-          <InspectorPanel
-            open={state.inspectorOpen}
-            threadId={focusedThreadId}
-            onClose={() => crewStore.setInspectorOpen(false)}
-            onOpenBotSettings={(bot) => setSettingsBotId(bot.id)}
-          />
+          {state.inspectorOpen && (
+            <Suspense fallback={null}>
+              <InspectorPanel
+                open={state.inspectorOpen}
+                threadId={focusedThreadId}
+                onClose={() => crewStore.setInspectorOpen(false)}
+                onOpenBotSettings={(bot) => setSettingsBotId(bot.id)}
+              />
+            </Suspense>
+          )}
         </div>
 
         {/* Bottom Status Bar (24px) */}
@@ -748,77 +807,96 @@ export function App() {
           onOpenSettings={() => setActiveView({ kind: "settings" })}
         />
 
-        {/* Command Palette (⌘K) */}
-        <CommandPalette
-          open={state.commandPaletteOpen}
-          onClose={() => crewStore.setCommandPaletteOpen(false)}
-          bots={state.bots}
-          threads={state.threads}
-          routines={state.routines}
-          customPresets={customPresets}
-          focusedBot={focusedBot}
-          focusedCwd={focusedCwd}
-          paneCount={paneCount}
-          isMaximized={Boolean(state.maximizedPaneId)}
-          sidebarOpen={state.sidebarOpen}
-          inspectorOpen={state.inspectorOpen}
-          themePreference={state.themePreference}
-          onSelectThread={openThreadInWorkspace}
-          onSelectNav={(kind) => setActiveView({ kind })}
-          onOpenViewSplit={(kind) =>
-            handleSplitFocused(kind === "terminal" ? "vertical" : "horizontal", kind)
-          }
-          onApplyPreset={handleApplyPreset}
-          onApplyCustomPreset={handleApplyCustomPreset}
-          onSplitRight={() => handleSplitFocused("horizontal")}
-          onSplitDown={() => handleSplitFocused("vertical")}
-          onToggleMaximize={handleToggleMaximize}
-          onClosePane={handleCloseFocusedPane}
-          onCreateBot={() => setNewBotOpen(true)}
-          onCreateSession={(bot) => void handleCreateSession(bot)}
-          onCreateChannel={() => setNewChannelOpen(true)}
-          onCreateRoutine={() => setActiveView({ kind: "routines" })}
-          onCreateSkill={() => setActiveView({ kind: "skills" })}
-          onRunRoutine={(id) => void crewStore.runRoutineNow(id)}
-          onSelectTheme={(pref) => crewStore.setTheme(pref)}
-          onToggleSidebar={() => crewStore.toggleSidebar()}
-          onToggleInspector={() => crewStore.toggleInspector()}
-        />
+        {/* Lazy-loaded Command Palette & Dialogs/Drawers */}
+        {state.commandPaletteOpen && (
+          <Suspense fallback={null}>
+            <CommandPalette
+              open={state.commandPaletteOpen}
+              onClose={() => crewStore.setCommandPaletteOpen(false)}
+              bots={state.bots}
+              threads={state.threads}
+              routines={state.routines}
+              customPresets={customPresets}
+              focusedBot={focusedBot}
+              focusedCwd={focusedCwd}
+              paneCount={paneCount}
+              isMaximized={Boolean(state.maximizedPaneId)}
+              sidebarOpen={state.sidebarOpen}
+              inspectorOpen={state.inspectorOpen}
+              themePreference={state.themePreference}
+              onSelectThread={openThreadInWorkspace}
+              onSelectNav={(kind) => setActiveView({ kind })}
+              onOpenViewSplit={(kind) =>
+                handleSplitFocused(kind === "terminal" ? "vertical" : "horizontal", kind)
+              }
+              onApplyPreset={handleApplyPreset}
+              onApplyCustomPreset={handleApplyCustomPreset}
+              onSplitRight={() => handleSplitFocused("horizontal")}
+              onSplitDown={() => handleSplitFocused("vertical")}
+              onToggleMaximize={handleToggleMaximize}
+              onClosePane={handleCloseFocusedPane}
+              onCreateBot={() => setNewBotOpen(true)}
+              onCreateSession={(bot) => void handleCreateSession(bot)}
+              onCreateChannel={() => setNewChannelOpen(true)}
+              onCreateRoutine={() => setActiveView({ kind: "routines" })}
+              onCreateSkill={() => setActiveView({ kind: "skills" })}
+              onRunRoutine={(id) => void crewStore.runRoutineNow(id)}
+              onSelectTheme={(pref) => crewStore.setTheme(pref)}
+              onToggleSidebar={() => crewStore.toggleSidebar()}
+              onToggleInspector={() => crewStore.toggleInspector()}
+            />
+          </Suspense>
+        )}
 
-        {/* Dialogs & Drawers */}
-        <NewBotDialog
-          open={newBotOpen}
-          onClose={() => setNewBotOpen(false)}
-          providers={state.providers}
-          skills={state.skills}
-          onCreate={handleCreateBot}
-        />
+        {newBotOpen && (
+          <Suspense fallback={null}>
+            <NewBotDialog
+              open={newBotOpen}
+              onClose={() => setNewBotOpen(false)}
+              providers={state.providers}
+              skills={state.skills}
+              onCreate={handleCreateBot}
+            />
+          </Suspense>
+        )}
 
-        <NewChannelDialog
-          open={newChannelOpen}
-          onClose={() => setNewChannelOpen(false)}
-          bots={state.bots}
-          onCreate={handleCreateChannel}
-        />
+        {newChannelOpen && (
+          <Suspense fallback={null}>
+            <NewChannelDialog
+              open={newChannelOpen}
+              onClose={() => setNewChannelOpen(false)}
+              bots={state.bots}
+              onCreate={handleCreateChannel}
+            />
+          </Suspense>
+        )}
 
-        <BotSettingsDrawer
-          bot={settingsBot}
-          onClose={() => setSettingsBotId(null)}
-          providers={state.providers}
-          skills={state.skills}
-          onDeleted={() => {
-            setSettingsBotId(null);
-          }}
-        />
+        {settingsBot && (
+          <Suspense fallback={null}>
+            <BotSettingsDrawer
+              bot={settingsBot}
+              onClose={() => setSettingsBotId(null)}
+              providers={state.providers}
+              skills={state.skills}
+              onDeleted={() => {
+                setSettingsBotId(null);
+              }}
+            />
+          </Suspense>
+        )}
 
-        <ChannelSettingsDrawer
-          thread={settingsChannel}
-          bots={state.bots}
-          onClose={() => setSettingsChannelId(null)}
-          onDeleted={() => {
-            setSettingsChannelId(null);
-          }}
-        />
+        {settingsChannel && (
+          <Suspense fallback={null}>
+            <ChannelSettingsDrawer
+              thread={settingsChannel}
+              bots={state.bots}
+              onClose={() => setSettingsChannelId(null)}
+              onDeleted={() => {
+                setSettingsChannelId(null);
+              }}
+            />
+          </Suspense>
+        )}
 
         <ToastStack toasts={state.toasts} onDismiss={(id) => crewStore.dismissToast(id)} />
       </div>

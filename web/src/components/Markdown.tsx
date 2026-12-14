@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { CodeBlock } from "./chat/CodeBlock";
 import { cn, useReducedMotion } from "./ui";
@@ -334,7 +334,11 @@ export interface MarkdownProps {
   className?: string;
 }
 
-export function Markdown({ text, streaming = false, className = "" }: MarkdownProps) {
+export const Markdown = memo(function Markdown({
+  text,
+  streaming = false,
+  className = "",
+}: MarkdownProps) {
   if (!text) {
     return streaming ? (
       <div className={cn("text-chat text-primary", className)}>
@@ -484,4 +488,4 @@ export function Markdown({ text, streaming = false, className = "" }: MarkdownPr
       )}
     </div>
   );
-}
+});

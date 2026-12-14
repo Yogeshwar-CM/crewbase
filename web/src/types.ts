@@ -1,4 +1,7 @@
 export type {
+  ApprovalDecision,
+  ApprovalRequest,
+  ApprovalStatus,
   Bot,
   BusEvent,
   CrewEvent,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Columns2,
@@ -31,12 +31,8 @@ import {
 } from "../layout";
 import { ThreadView } from "../pages/ThreadView";
 import { crewStore, formatSessionTitle } from "../store";
-import type { Bot, CrewEvent, Message, Run, Skill, Thread } from "../types";
-import { DiffPane } from "./DiffPane";
-import { FilesPane } from "./FilesPane";
+import type { Bot, Skill, Thread } from "../types";
 import { Orb, botHue, botHueStyle, type OrbState } from "./Orb";
-import { PrsPane } from "./PrsPane";
-import { TerminalPane } from "./TerminalPane";
 import {
   cn,
   DURATIONS,
@@ -48,6 +44,21 @@ import {
   type MenuEntry,
 } from "./ui";
 
+const DiffPane = lazy(() => import("./DiffPane").then((m) => ({ default: m.DiffPane })));
+const FilesPane = lazy(() => import("./FilesPane").then((m) => ({ default: m.FilesPane })));
+const PrsPane = lazy(() => import("./PrsPane").then((m) => ({ default: m.PrsPane })));
+const TerminalPane = lazy(() =>
+  import("./TerminalPane").then((m) => ({ default: m.TerminalPane })),
+);
+
+function PaneFallback({ label }: { label: string }) {
+  return (
+    <div className="h-full w-full flex items-center justify-center text-[12px] text-muted bg-app">
+      Loading {label}…
+    </div>
+  );
+}
+
 export interface WorkspaceGridProps {
   root: LayoutNode;
   activePaneId: string;
@@ -55,11 +66,6 @@ export interface WorkspaceGridProps {
   bots: Bot[];
   threads: Thread[];
   skills: Skill[];
-  messagesByThread: Record<string, Message[]>;
-  loadingThreads: Record<string, boolean>;
-  runsById: Record<string, Run>;
-  eventsByRunId: Record<string, CrewEvent[]>;
-  fetchedRunDetails: Record<string, boolean>;
   runningBotIds: Set<string>;
   failedBotIds: Set<string>;
   onChangeLayout: (next: LayoutNode) => void;
@@ -90,18 +96,13 @@ function dirBasename(cwd: string): string {
   return parts[parts.length - 1] ?? cwd;
 }
 
-export function WorkspaceGrid({
+export const WorkspaceGrid = memo(function WorkspaceGrid({
   root,
   activePaneId,
   maximizedPaneId,
   bots,
   threads,
   skills,
-  messagesByThread,
-  loadingThreads,
-  runsById,
-  eventsByRunId,
-  fetchedRunDetails,
   runningBotIds,
   failedBotIds,
   onChangeLayout,
@@ -512,11 +513,6 @@ export function WorkspaceGrid({
                 thread={thread}
                 bots={bots}
                 skills={skills}
-                messages={messagesByThread[thread.id] ?? []}
-                loading={Boolean(loadingThreads[thread.id])}
-                runsById={runsById}
-                eventsByRunId={eventsByRunId}
-                fetchedRunDetails={fetchedRunDetails}
                 embedded
                 onOpenMobileSidebar={onOpenMobileSidebar}
                 onOpenBotSettings={onOpenBotSettings}
@@ -528,28 +524,36 @@ export function WorkspaceGrid({
               </div>
             )
           ) : pane.kind === "diff" ? (
-            <DiffPane
-              cwd={paneCwd}
-              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
-              onSendPrompt={sendPromptToBot}
-            />
+            <Suspense fallback={<PaneFallback label="diff" />}>
+              <DiffPane
+                cwd={paneCwd}
+                onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+                onSendPrompt={sendPromptToBot}
+              />
+            </Suspense>
           ) : pane.kind === "files" ? (
-            <FilesPane
-              cwd={paneCwd}
-              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
-              onSendPrompt={sendPromptToBot}
-            />
+            <Suspense fallback={<PaneFallback label="files" />}>
+              <FilesPane
+                cwd={paneCwd}
+                onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+                onSendPrompt={sendPromptToBot}
+              />
+            </Suspense>
           ) : pane.kind === "prs" ? (
-            <PrsPane
-              cwd={paneCwd}
-              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
-              onSendPrompt={sendPromptToBot}
-            />
+            <Suspense fallback={<PaneFallback label="pull requests" />}>
+              <PrsPane
+                cwd={paneCwd}
+                onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+                onSendPrompt={sendPromptToBot}
+              />
+            </Suspense>
           ) : (
-            <TerminalPane
-              cwd={paneCwd}
-              onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
-            />
+            <Suspense fallback={<PaneFallback label="terminal" />}>
+              <TerminalPane
+                cwd={paneCwd}
+                onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+              />
+            </Suspense>
           )}
         </div>
       </motion.div>
@@ -580,7 +584,7 @@ export function WorkspaceGrid({
       </AnimatePresence>
     </div>
   );
-}
+});
 
 function SplitTreeNode({
   node,

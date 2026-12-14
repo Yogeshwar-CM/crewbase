@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { syncFaceRegistry } from "./faces/registry";
 import { api, ApiError, getToken, setOnUnauthorized, setToken, type SseStatus } from "./api";
 import {
@@ -11,6 +11,8 @@ import {
   type ThemePreference,
 } from "./theme";
 import type {
+  ApprovalDecision,
+  ApprovalRequest,
   Bot,
   BusEvent,
   CreateBotPayload,
@@ -125,6 +127,7 @@ export interface AppState {
   loadingThreads: Record<string, boolean>;
   runsById: Record<string, Run>;
   eventsByRunId: Record<string, CrewEvent[]>;
+  approvalsById: Record<string, ApprovalRequest>;
   fetchedRunDetails: Record<string, boolean>;
   fetchingRunDetails: Record<string, boolean>;
   unreadThreadIds: Record<string, boolean>;
@@ -153,6 +156,10 @@ class CrewStore {
   private listeners = new Set<Listener>();
   private toastTimers = new Map<string, number>();
   private refreshTimers = new Map<string, number>();
+  private pendingBusEvents: BusEvent[] = [];
+  private flushScheduled = false;
+  private flushRafId: number | null = null;
+  private flushTimeoutId: number | null = null;
   private requestSeq = 0;
 
   constructor() {
@@ -176,6 +183,7 @@ class CrewStore {
       loadingThreads: {},
       runsById: {},
       eventsByRunId: {},
+      approvalsById: {},
       fetchedRunDetails: {},
       fetchingRunDetails: {},
       unreadThreadIds: {},
@@ -216,8 +224,13 @@ class CrewStore {
   getSnapshot = (): AppState => this.state;
 
   private setState(patch: Partial<AppState> | ((prev: AppState) => AppState)): void {
-    this.state = typeof patch === "function" ? patch(this.state) : { ...this.state, ...patch };
-    syncFaceRegistry(this.state.bots);
+    const prevBots = this.state.bots;
+    const next = typeof patch === "function" ? patch(this.state) : { ...this.state, ...patch };
+    if (next === this.state) return;
+    this.state = next;
+    if (this.state.bots !== prevBots) {
+      syncFaceRegistry(this.state.bots);
+    }
     for (const listener of this.listeners) listener();
   }
 
@@ -381,20 +394,24 @@ class CrewStore {
     }
     this.setState({ token, unauthorized: false, bootLoading: true });
     try {
-      const [providers, bots, threads, routines, skills, health] = await Promise.all([
+      const [providers, bots, threads, routines, skills, approvals, health] = await Promise.all([
         api.getProviders(),
         api.listBots(),
         api.listThreads(),
         api.listRoutines(),
         api.listSkills(),
+        api.listApprovals().catch(() => [] as ApprovalRequest[]),
         api.getHealth().catch(() => ({ ok: true, version: this.state.version })),
       ]);
+      const approvalsById: Record<string, ApprovalRequest> = {};
+      for (const a of approvals) approvalsById[a.id] = a;
       this.setState({
         providers,
         bots,
         threads,
         routines,
         skills,
+        approvalsById,
         version: health.version || this.state.version,
         bootLoading: false,
         unauthorized: false,
@@ -464,110 +481,165 @@ class CrewStore {
     }
   }
 
-  // ---- SSE Event Handling --------------------------------------------------
+  // ---- SSE Event Handling (rAF-batched to avoid per-token tree churn) -------
 
   handleBusEvent = (event: BusEvent): void => {
-    switch (event.type) {
-      case "message.created":
-      case "message.updated": {
-        const msg = event.message;
-        this.setState((prev) => {
-          const list = prev.messagesByThread[msg.threadId] ?? [];
-          const idx = list.findIndex((m) => m.id === msg.id);
-          const nextList =
-            idx >= 0 ? list.map((m, i) => (i === idx ? msg : m)) : [...list, msg];
-          const markUnread = event.type === "message.created" && msg.role === "bot";
-          return {
-            ...prev,
-            messagesByThread: {
-              ...prev.messagesByThread,
-              [msg.threadId]: nextList,
-            },
-            ...(markUnread
-              ? { unreadThreadIds: { ...prev.unreadThreadIds, [msg.threadId]: true } }
-              : {}),
-          };
-        });
-        break;
-      }
+    this.pendingBusEvents.push(event);
+    if (this.flushScheduled) return;
+    this.flushScheduled = true;
 
-      case "run.updated": {
-        const run = event.run;
-        this.setState((prev) => ({
-          ...prev,
-          runsById: {
-            ...prev.runsById,
-            [run.id]: run,
-          },
-        }));
-        if (run.status === "succeeded" || run.status === "failed" || run.status === "cancelled") {
-          void this.fetchRunDetail(run.id, true);
-        }
-        break;
+    const runFlush = () => {
+      this.flushScheduled = false;
+      if (this.flushRafId !== null) {
+        window.cancelAnimationFrame(this.flushRafId);
+        this.flushRafId = null;
       }
+      if (this.flushTimeoutId !== null) {
+        window.clearTimeout(this.flushTimeoutId);
+        this.flushTimeoutId = null;
+      }
+      this.flushBusEvents();
+    };
 
-      case "run.event": {
-        const { runId, event: crewEvent } = event;
-        this.setState((prev) => {
-          const existing = prev.eventsByRunId[runId] ?? [];
-          return {
-            ...prev,
-            eventsByRunId: {
-              ...prev.eventsByRunId,
-              [runId]: [...existing, crewEvent],
-            },
-          };
-        });
-        break;
-      }
-
-      case "bot.updated": {
-        const bot = event.bot;
-        this.setState((prev) => {
-          const idx = prev.bots.findIndex((b) => b.id === bot.id);
-          const bots = idx >= 0 ? prev.bots.map((b, i) => (i === idx ? bot : b)) : [...prev.bots, bot];
-          return { ...prev, bots };
-        });
-        this.scheduleRefresh("bots");
-        break;
-      }
-
-      case "thread.updated": {
-        const thread = event.thread;
-        this.setState((prev) => {
-          const idx = prev.threads.findIndex((t) => t.id === thread.id);
-          const threads =
-            idx >= 0 ? prev.threads.map((t, i) => (i === idx ? thread : t)) : [...prev.threads, thread];
-          return { ...prev, threads };
-        });
-        this.scheduleRefresh("threads");
-        break;
-      }
-
-      case "routine.updated": {
-        const routine = event.routine;
-        this.setState((prev) => {
-          const idx = prev.routines.findIndex((r) => r.id === routine.id);
-          const withNext: RoutineView = {
-            ...routine,
-            nextRunAt:
-              "nextRunAt" in routine
-                ? (routine as RoutineView).nextRunAt
-                : idx >= 0
-                  ? prev.routines[idx].nextRunAt
-                  : null,
-          };
-          const routines =
-            idx >= 0
-              ? prev.routines.map((r, i) => (i === idx ? withNext : r))
-              : [...prev.routines, withNext];
-          return { ...prev, routines };
-        });
-        this.scheduleRefresh("routines");
-        break;
-      }
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      this.flushRafId = window.requestAnimationFrame(runFlush);
+      // Fallback timer ensures events still flush when the window is backgrounded.
+      this.flushTimeoutId = window.setTimeout(runFlush, 32);
+    } else {
+      runFlush();
     }
   };
+
+  private flushBusEvents(): void {
+    const batch = this.pendingBusEvents;
+    if (batch.length === 0) return;
+    this.pendingBusEvents = [];
+
+    const completedRunIds: string[] = [];
+    let refreshBots = false;
+    let refreshThreads = false;
+    let refreshRoutines = false;
+
+    this.setState((prev) => {
+      let messagesByThread = prev.messagesByThread;
+      let unreadThreadIds = prev.unreadThreadIds;
+      let runsById = prev.runsById;
+      let eventsByRunId = prev.eventsByRunId;
+      let approvalsById = prev.approvalsById;
+      let bots = prev.bots;
+      let threads = prev.threads;
+      let routines = prev.routines;
+
+      for (const event of batch) {
+        switch (event.type) {
+          case "message.created":
+          case "message.updated": {
+            const msg = event.message;
+            const list = messagesByThread[msg.threadId] ?? [];
+            const idx = list.findIndex((m) => m.id === msg.id);
+            const nextList =
+              idx >= 0 ? list.map((m, i) => (i === idx ? msg : m)) : [...list, msg];
+            if (messagesByThread === prev.messagesByThread) {
+              messagesByThread = { ...messagesByThread };
+            }
+            messagesByThread[msg.threadId] = nextList;
+            if (event.type === "message.created" && msg.role === "bot") {
+              if (unreadThreadIds === prev.unreadThreadIds) {
+                unreadThreadIds = { ...unreadThreadIds };
+              }
+              unreadThreadIds[msg.threadId] = true;
+            }
+            break;
+          }
+
+          case "run.updated": {
+            const run = event.run;
+            if (runsById === prev.runsById) runsById = { ...runsById };
+            runsById[run.id] = run;
+            if (run.status === "succeeded" || run.status === "failed" || run.status === "cancelled") {
+              completedRunIds.push(run.id);
+            }
+            break;
+          }
+
+          case "run.event": {
+            const { runId, event: crewEvent } = event;
+            if (eventsByRunId === prev.eventsByRunId) eventsByRunId = { ...eventsByRunId };
+            const existing = eventsByRunId[runId];
+            eventsByRunId[runId] = existing ? [...existing, crewEvent] : [crewEvent];
+            break;
+          }
+
+          case "approval.updated": {
+            const approval = event.approval;
+            if (approvalsById === prev.approvalsById) approvalsById = { ...approvalsById };
+            if (approval.status === "pending") {
+              approvalsById[approval.id] = approval;
+            } else {
+              delete approvalsById[approval.id];
+            }
+            break;
+          }
+
+          case "bot.updated": {
+            const bot = event.bot;
+            const idx = bots.findIndex((b) => b.id === bot.id);
+            bots = idx >= 0 ? bots.map((b, i) => (i === idx ? bot : b)) : [...bots, bot];
+            refreshBots = true;
+            break;
+          }
+
+          case "thread.updated": {
+            const thread = event.thread;
+            const idx = threads.findIndex((t) => t.id === thread.id);
+            threads =
+              idx >= 0 ? threads.map((t, i) => (i === idx ? thread : t)) : [...threads, thread];
+            refreshThreads = true;
+            break;
+          }
+
+          case "routine.updated": {
+            const routine = event.routine;
+            const idx = routines.findIndex((r) => r.id === routine.id);
+            const withNext: RoutineView = {
+              ...routine,
+              nextRunAt:
+                "nextRunAt" in routine
+                  ? (routine as RoutineView).nextRunAt
+                  : idx >= 0
+                    ? routines[idx].nextRunAt
+                    : null,
+            };
+            routines =
+              idx >= 0
+                ? routines.map((r, i) => (i === idx ? withNext : r))
+                : [...routines, withNext];
+            refreshRoutines = true;
+            break;
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        messagesByThread,
+        unreadThreadIds,
+        runsById,
+        eventsByRunId,
+        approvalsById,
+        bots,
+        threads,
+        routines,
+      };
+    });
+
+    for (const runId of completedRunIds) {
+      void this.fetchRunDetail(runId, true);
+    }
+    if (refreshBots) this.scheduleRefresh("bots");
+    if (refreshThreads) this.scheduleRefresh("threads");
+    if (refreshRoutines) this.scheduleRefresh("routines");
+  }
 
   // ---- Thread & Run Loading ------------------------------------------------
 
@@ -837,6 +909,50 @@ class CrewStore {
     }
   }
 
+  async steerRun(runId: string, threadId: string, text: string): Promise<boolean> {
+    try {
+      const res = await api.steerRun(runId, text);
+      if (res.steered && res.message) {
+        const msg = res.message;
+        this.setState((prev) => {
+          const list = prev.messagesByThread[threadId] ?? [];
+          if (list.some((m) => m.id === msg.id)) return prev;
+          return {
+            ...prev,
+            messagesByThread: {
+              ...prev.messagesByThread,
+              [threadId]: [...list, msg],
+            },
+          };
+        });
+        return true;
+      }
+      return false;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        return false;
+      }
+      this.handleError(err, "Failed to steer run");
+      return false;
+    }
+  }
+
+  async resolveApproval(approvalId: string, decision: ApprovalDecision): Promise<boolean> {
+    try {
+      await api.resolveApproval(approvalId, decision);
+      this.setState((prev) => {
+        if (!prev.approvalsById[approvalId]) return prev;
+        const next = { ...prev.approvalsById };
+        delete next[approvalId];
+        return { ...prev, approvalsById: next };
+      });
+      return true;
+    } catch (err) {
+      this.handleError(err, "Failed to submit approval decision");
+      return false;
+    }
+  }
+
   async createRoutine(payload: CreateRoutinePayload): Promise<RoutineView | null> {
     try {
       const routine = await api.createRoutine(payload);
@@ -917,4 +1033,35 @@ export const crewStore = new CrewStore();
 
 export function useCrewStore(): AppState {
   return useSyncExternalStore(crewStore.subscribe, crewStore.getSnapshot, crewStore.getSnapshot);
+}
+
+/**
+ * Shallow-equality selector subscription so components only re-render when the
+ * specific slice they depend on changes (avoiding whole-tree re-renders per token).
+ */
+export function useCrewSelector<T>(
+  selector: (state: AppState) => T,
+  isEqual: (a: T, b: T) => boolean = Object.is,
+): T {
+  const cachedRef = useRef<{ has: boolean; value: T }>({ has: false, value: undefined as T });
+  const getSelection = () => {
+    const next = selector(crewStore.getSnapshot());
+    if (cachedRef.current.has && isEqual(cachedRef.current.value, next)) {
+      return cachedRef.current.value;
+    }
+    cachedRef.current = { has: true, value: next };
+    return next;
+  };
+  return useSyncExternalStore(crewStore.subscribe, getSelection, getSelection);
+}
+
+export function shallowEqualObj<T extends Record<string, unknown>>(a: T, b: T): boolean {
+  if (Object.is(a, b)) return true;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) {
+    if (!Object.is(a[k], b[k])) return false;
+  }
+  return true;
 }
