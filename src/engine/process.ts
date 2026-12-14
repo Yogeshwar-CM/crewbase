@@ -18,10 +18,7 @@ export function killProcessTree(child: ChildProcess, signal: NodeJS.Signals): vo
   }
 }
 
-/**
- * Terminates a child process group with SIGTERM and escalates to SIGKILL if it
- * hasn't exited within `graceMs`.
- */
+/** Terminates a child process group with SIGTERM, then SIGKILLs whatever is left after `graceMs`. */
 export function terminateProcessTree(child: ChildProcess, graceMs = 1500): void {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
   try {
@@ -30,11 +27,8 @@ export function terminateProcessTree(child: ChildProcess, graceMs = 1500): void 
     // ignore
   }
   killProcessTree(child, "SIGTERM");
-  const timer = setTimeout(() => {
-    if (child.exitCode === null && child.signalCode === null) {
-      killProcessTree(child, "SIGKILL");
-    }
-  }, graceMs);
+  // Always sweep the group: the CLI may exit on SIGTERM while a tool it started ignores it.
+  const timer = setTimeout(() => killProcessTree(child, "SIGKILL"), graceMs);
   timer.unref();
 }
 

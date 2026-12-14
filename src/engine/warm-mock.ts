@@ -38,6 +38,11 @@ async function handleTurn(prompt) {
     process.stderr.write("mock warm process crashed\n");
     process.exit(42);
   }
+  if (prompt.includes("MOCK_CRASH_AFTER_TOOL")) {
+    out({ type: "tool", id: "crash1", name: "shell", input: { command: "git commit" } });
+    setTimeout(() => process.exit(42), 50);
+    return;
+  }
   if (prompt.includes("MOCK_FAIL")) {
     out({ type: "error", message: "mock agent failed on purpose" });
     out({ type: "result", text: "", is_error: true, input_tokens: prompt.length, output_tokens: 0 });
@@ -410,6 +415,8 @@ export class MockWarmSession implements WarmSession {
 
   close(_reason?: string): void {
     const turn = this.activeTurn;
+    // Closing under a live turn must end that turn, or its run would wait forever.
+    if (turn && !turn.settled && !turn.timedOut) turn.cancelled = true;
     if (this._alive) {
       terminateProcessTree(this.child, 1500);
     }

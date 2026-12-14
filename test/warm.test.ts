@@ -339,6 +339,13 @@ rl.on("line", (line) => {
       out({ jsonrpc: "2.0", method: "item/agentMessage/delta", params: { itemId: "m1", delta: "working..." } });
       return;
     }
+    if (text.includes("TWO_MESSAGES")) {
+      out({ jsonrpc: "2.0", method: "item/agentMessage/delta", params: { itemId: "t1", delta: "Asking first." } });
+      out({ jsonrpc: "2.0", method: "item/agentMessage/delta", params: { itemId: "t2", delta: "All " } });
+      out({ jsonrpc: "2.0", method: "item/agentMessage/delta", params: { itemId: "t2", delta: "done." } });
+      out({ jsonrpc: "2.0", method: "turn/completed", params: { turn: { id: turnId, status: "completed" } } });
+      return;
+    }
     if (text.includes("ASK_PERM")) {
       pendingApprovalTurn = turnId;
       out({ jsonrpc: "2.0", id: 99, method: "item/commandExecution/requestApproval", params: { command: "echo hi" } });
@@ -412,5 +419,8 @@ rl.on("line", (line) => {
     const r4 = await pool.run("b:t", codex, { ...spec, prompt: "ASK_PERM", sessionId: r1.sessionId }).done;
     expect(r4.ok).toBe(true);
     expect(r4.text).toBe("decision:decline");
+
+    const two = await pool.run("b:t", codex, { ...spec, prompt: "TWO_MESSAGES" }).done;
+    expect(two.text).toBe("Asking first.\n\nAll done.");
   });
 });

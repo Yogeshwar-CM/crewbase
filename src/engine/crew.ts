@@ -190,7 +190,7 @@ export class Crew {
       patch.permission !== undefined ||
       patch.workspace !== undefined
     ) {
-      this.warm.closeByBot(botId);
+      this.warm.closeByBot(botId, { idleOnly: true });
     }
     this.bus.emit({ type: "bot.updated", bot });
     return bot;
@@ -461,6 +461,10 @@ export class Crew {
     const bot = this.store.getBot(t.bot.id) ?? t.bot;
     const thread = this.store.getThread(t.thread.id);
     if (!thread) throw new Error("The thread was deleted before this run started.");
+    if (thread.worktreePath && !existsSync(thread.worktreePath)) {
+      // Never fall back to the main workspace: the user asked for this session to stay out of it.
+      throw new Error("This session's isolated copy no longer exists. Start a new session to continue.");
+    }
     const provider = getProvider(bot.provider);
     const sessionId = this.store.getSession(bot.id, thread.id, bot.provider) ?? null;
     const home = botHome(this.paths, bot.handle);
@@ -502,16 +506,13 @@ export class Crew {
       if (m) this.bus.emit({ type: "message.updated", message: m });
     };
 
-    const effectiveCwd =
-      thread.worktreePath && existsSync(thread.worktreePath) ? thread.worktreePath : bot.workspace;
-
     const handle = this.warm.run(
       `${bot.id}:${thread.id}`,
       provider,
       {
         prompt: buildUserPrompt(ctx),
         systemPrompt: buildSystemPrompt(ctx),
-        cwd: effectiveCwd,
+        cwd: thread.worktreePath ?? bot.workspace,
         model: bot.model,
         permission: bot.permission,
         sessionId,

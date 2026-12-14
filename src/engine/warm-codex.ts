@@ -211,7 +211,7 @@ export class CodexWarmSession implements WarmSession {
 
   private async bootstrap(): Promise<void> {
     await this.rpc("initialize", {
-      clientInfo: { name: "crewbase", version: "0.3.0" },
+      clientInfo: { name: "crewbase", version: "0.4.0" },
       capabilities: { experimentalApi: false },
     });
     this.notify("initialized", {});
@@ -350,9 +350,12 @@ export class CodexWarmSession implements WarmSession {
         break;
 
       case "item/agentMessage/delta": {
-        const delta = typeof params.delta === "string" ? params.delta : "";
+        let delta = typeof params.delta === "string" ? params.delta : "";
         if (delta) {
-          if (params.itemId) turn.streamedItemIds.add(String(params.itemId));
+          const itemId = params.itemId ? String(params.itemId) : null;
+          // A turn can hold several messages (before and after a tool); keep them as separate paragraphs.
+          if (itemId && !turn.streamedItemIds.has(itemId) && turn.text) delta = `\n\n${delta}`;
+          if (itemId) turn.streamedItemIds.add(itemId);
           turn.text += delta;
           this.emitTurnEvent(turn, { type: "text", text: delta, delta: true });
         }
@@ -631,6 +634,8 @@ export class CodexWarmSession implements WarmSession {
 
   close(_reason?: string): void {
     const turn = this.activeTurn;
+    // Closing under a live turn must end that turn, or its run would wait forever.
+    if (turn && !turn.settled && !turn.timedOut) turn.cancelled = true;
     if (this._alive) {
       terminateProcessTree(this.child, 1500);
     }

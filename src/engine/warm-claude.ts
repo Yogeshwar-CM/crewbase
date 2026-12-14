@@ -507,6 +507,8 @@ export class ClaudeWarmSession implements WarmSession {
 
   close(_reason?: string): void {
     const turn = this.activeTurn;
+    // Closing under a live turn must end that turn, or its run would wait forever.
+    if (turn && !turn.settled && !turn.timedOut) turn.cancelled = true;
     if (this._alive) {
       terminateProcessTree(this.child, 1500);
     }

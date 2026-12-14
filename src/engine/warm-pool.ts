@@ -167,7 +167,15 @@ export class WarmSessionPool {
 
     this.clearIdleTimer(key);
     const activeSession = session;
-    const warmHandle = activeSession.runTurn(spec, options);
+    // Once the agent has produced output or used a tool, repeating the prompt could repeat its side effects.
+    let started = false;
+    const warmHandle = activeSession.runTurn(spec, {
+      ...options,
+      onEvent: (event) => {
+        if (event.type === "text" || event.type === "tool" || event.type === "tool_result") started = true;
+        options.onEvent?.(event);
+      },
+    });
     let fallbackHandle: RunHandle | null = null;
     let cancelled = false;
 
@@ -193,6 +201,17 @@ export class WarmSessionPool {
             text: "",
             sessionId: spec.sessionId,
             error: null,
+            usage: {},
+          };
+        }
+
+        if (err instanceof WarmTransportError && started) {
+          return {
+            ok: false,
+            cancelled: false,
+            text: "",
+            sessionId: spec.sessionId,
+            error: `The agent stopped unexpectedly, so this message was not repeated automatically. ${err.message}`,
             usage: {},
           };
         }
@@ -231,10 +250,12 @@ export class WarmSessionPool {
     this.evictKey(key, "closed");
   }
 
-  closeByBot(botId: string): void {
+  /** With `idleOnly`, a running turn finishes first; its changed config key recycles the process on the next turn. */
+  closeByBot(botId: string, opts: { idleOnly?: boolean } = {}): void {
     const prefix = `${botId}:`;
-    for (const key of [...this.sessions.keys()]) {
-      if (key.startsWith(prefix)) this.evictKey(key, "bot-changed");
+    for (const [key, session] of [...this.sessions]) {
+      if (!key.startsWith(prefix) || (opts.idleOnly && session.busy)) continue;
+      this.evictKey(key, "bot-changed");
     }
   }
 
