@@ -1,89 +1,48 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowDown, Lock, Square, Trash2 } from "lucide-react";
 import { api, openSse } from "../api";
+import { useCrewStore } from "../store";
 import type { TerminalChunk } from "../types";
-import { StopIcon } from "./Icons";
+import { renderAnsiWithLinks } from "./tools/ansi";
+import { ToolToolbar, formatShortPath } from "./tools/ToolToolbar";
+import { Badge, Button, DURATIONS, EASE_OUT, IconButton, Tooltip, cn, useReducedMotion } from "./ui";
 
 interface TerminalPaneProps {
   cwd: string;
   onCwdChange?: (cwd: string) => void;
 }
 
-const ANSI_FG: Record<number, string> = {
-  30: "text-zinc-500",
-  31: "text-rose-400",
-  32: "text-emerald-400",
-  33: "text-amber-300",
-  34: "text-sky-400",
-  35: "text-purple-400",
-  36: "text-cyan-400",
-  37: "text-zinc-200",
-  90: "text-zinc-500",
-  91: "text-rose-300",
-  92: "text-emerald-300",
-  93: "text-amber-200",
-  94: "text-sky-300",
-  95: "text-purple-300",
-  96: "text-cyan-300",
-  97: "text-white",
-};
-
-function renderAnsi(text: string): React.ReactNode {
-  // Strip non-SGR control sequences (like OSC titles / cursor moves)
-  const clean = text.replace(/\x1b\][^\x07]*\x07/g, "").replace(/\x1b\[[0-9;?]*[A-LN-Za-ln-z]/g, "");
-  const parts = clean.split(/(\x1b\[[0-9;]*m)/g);
-  let fg = "";
-  let bold = false;
-  const out: React.ReactNode[] = [];
-
-  parts.forEach((part, idx) => {
-    const m = part.match(/^\x1b\[([0-9;]*)m$/);
-    if (m) {
-      const codes = (m[1] || "0").split(";").map((c) => Number.parseInt(c || "0", 10));
-      for (const code of codes) {
-        if (code === 0) {
-          fg = "";
-          bold = false;
-        } else if (code === 1) {
-          bold = true;
-        } else if (code === 22) {
-          bold = false;
-        } else if (code === 39) {
-          fg = "";
-        } else if (ANSI_FG[code]) {
-          fg = ANSI_FG[code];
-        }
-      }
-      return;
-    }
-    if (!part) return;
-    out.push(
-      <span key={idx} className={`${fg} ${bold ? "font-semibold" : ""}`}>
-        {part}
-      </span>,
-    );
-  });
-
-  return out;
+interface CmdLineChunk extends TerminalChunk {
+  cwdSnapshot?: string;
 }
 
-function shortPath(p: string): string {
-  const parts = p.split("/").filter(Boolean);
-  if (parts.length <= 2) return p;
-  return `…/${parts.slice(-2).join("/")}`;
-}
+export function TerminalPane({ cwd, onCwdChange }: TerminalPaneProps) {
+  const { resolvedTheme } = useCrewStore();
+  const reduced = useReducedMotion();
+  const isLight = resolvedTheme === "paper";
 
-export function TerminalPane({ cwd }: TerminalPaneProps) {
   const [termId, setTermId] = useState<string | null>(null);
   const [currentCwd, setCurrentCwd] = useState(cwd);
   const [running, setRunning] = useState(false);
   const [exitCode, setExitCode] = useState<number | null>(null);
-  const [chunks, setChunks] = useState<TerminalChunk[]>([]);
+  const [chunks, setChunks] = useState<CmdLineChunk[]>([]);
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [historyIdx, setHistoryIdx] = useState(-1);
+  const [scrollLocked, setScrollLocked] = useState(false);
 
+  // Caret tracking for authentic blinking block cursor
+  const [focused, setFocused] = useState(false);
+  const [caretPos, setCaretPos] = useState(0);
+  const [hasSelection, setHasSelection] = useState(false);
+  const [scrollLeft, setScrollLeft] = useState(0);
+
+  const draftRef = useRef("");
   const outputRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cwdRef = useRef(currentCwd);
+  cwdRef.current = currentCwd;
 
   // Create backend terminal session tied to cwd
   useEffect(() => {
@@ -92,6 +51,7 @@ export function TerminalPane({ cwd }: TerminalPaneProps) {
     setChunks([]);
     setRunning(false);
     setExitCode(null);
+    setScrollLocked(false);
 
     api
       .createTerminal(cwd || undefined)
@@ -119,53 +79,97 @@ export function TerminalPane({ cwd }: TerminalPaneProps) {
   // Subscribe to live output stream
   useEffect(() => {
     if (!termId) return;
-    const conn = openSse(api.terminalStreamUrl(termId), { onEvent: (event, raw) => {
-      if (event !== "term") return;
-      try {
-        const data = JSON.parse(raw) as
-          | TerminalChunk
-          | { kind: "state"; cwd: string; running: boolean; exitCode: number | null };
-        if (data.kind === "state") {
-          setCurrentCwd(data.cwd);
-          setRunning(data.running);
-          setExitCode(data.exitCode);
-        } else {
-          setChunks((prev) => {
-            if (prev.some((c) => c.seq === data.seq)) return prev;
-            const next = [...prev, data];
-            return next.length > 800 ? next.slice(-800) : next;
-          });
+    const conn = openSse(api.terminalStreamUrl(termId), {
+      onEvent: (event, raw) => {
+        if (event !== "term") return;
+        try {
+          const data = JSON.parse(raw) as
+            | TerminalChunk
+            | { kind: "state"; cwd: string; running: boolean; exitCode: number | null };
+          if (data.kind === "state") {
+            setCurrentCwd(data.cwd);
+            setRunning(data.running);
+            setExitCode(data.exitCode);
+          } else {
+            setChunks((prev) => {
+              if (prev.some((c) => c.seq === data.seq)) return prev;
+              const enriched: CmdLineChunk =
+                data.kind === "cmd" ? { ...data, cwdSnapshot: cwdRef.current } : data;
+              const next = [...prev, enriched];
+              return next.length > 800 ? next.slice(-800) : next;
+            });
+          }
+        } catch {
+          // ignore malformed event
         }
-      } catch {
-        // ignore
-      }
-    } });
+      },
+    });
     return () => conn.close();
   }, [termId]);
 
+  const scrollToBottom = useCallback(() => {
+    const el = outputRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    setScrollLocked(false);
+  }, []);
+
   useEffect(() => {
+    if (scrollLocked) return;
     const el = outputRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [chunks.length, running]);
+  }, [chunks.length, running, scrollLocked]);
+
+  const handleOutputScroll = () => {
+    const el = outputRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const atBottom = distance <= 24;
+    if (atBottom && scrollLocked) setScrollLocked(false);
+    else if (!atBottom && !scrollLocked) setScrollLocked(true);
+  };
+
+  const syncCaret = (el: HTMLInputElement | null) => {
+    if (!el) return;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    setCaretPos(start);
+    setHasSelection(start !== end);
+    setScrollLeft(el.scrollLeft);
+  };
+
+  const handleClear = useCallback(() => {
+    if (termId) void api.clearTerminal(termId).catch(() => {});
+    setChunks([]);
+    setScrollLocked(false);
+  }, [termId]);
 
   const runCommand = async (raw: string) => {
     if (!termId) return;
     const cmd = raw.trim();
     if (!cmd) return;
+    setScrollLocked(false);
+
     if (running) {
       await api.sendTerminalInput(termId, `${raw}\n`).catch(() => {});
       setInput("");
+      setCaretPos(0);
       return;
     }
+
     if (cmd === "clear") {
-      await api.clearTerminal(termId).catch(() => {});
-      setChunks([]);
+      handleClear();
       setInput("");
+      setCaretPos(0);
       return;
     }
-    setHistory((prev) => [cmd, ...prev.filter((h) => h !== cmd)].slice(0, 60));
+
+    setHistory((prev) => [cmd, ...prev.filter((h) => h !== cmd)].slice(0, 80));
     setHistoryIdx(-1);
+    draftRef.current = "";
     setInput("");
+    setCaretPos(0);
+
     try {
       const snap = await api.execTerminal(termId, cmd);
       setCurrentCwd(snap.cwd);
@@ -180,147 +184,330 @@ export function TerminalPane({ cwd }: TerminalPaneProps) {
     if (e.key === "Enter") {
       e.preventDefault();
       void runCommand(input);
-    } else if (e.key === "c" && e.ctrlKey && running && termId) {
+    } else if (e.key === "c" && e.ctrlKey && !e.metaKey) {
+      if (running && termId) {
+        e.preventDefault();
+        void api.interruptTerminal(termId);
+      } else if (!hasSelection) {
+        e.preventDefault();
+        setInput("");
+        setCaretPos(0);
+        setHistoryIdx(-1);
+      }
+    } else if (e.key === "l" && e.ctrlKey && !e.metaKey && termId) {
       e.preventDefault();
-      void api.interruptTerminal(termId);
-    } else if (e.key === "l" && e.ctrlKey && termId) {
-      e.preventDefault();
-      void api.clearTerminal(termId);
-      setChunks([]);
+      handleClear();
     } else if (e.key === "ArrowUp" && history.length > 0) {
       e.preventDefault();
+      if (historyIdx === -1) draftRef.current = input;
       const next = Math.min(historyIdx + 1, history.length - 1);
+      const nextVal = history[next];
       setHistoryIdx(next);
-      setInput(history[next]);
+      setInput(nextVal);
+      requestAnimationFrame(() => {
+        if (inputRef.current) {
+          inputRef.current.setSelectionRange(nextVal.length, nextVal.length);
+          syncCaret(inputRef.current);
+        }
+      });
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
       if (historyIdx <= 0) {
         setHistoryIdx(-1);
-        setInput("");
+        const restored = draftRef.current;
+        setInput(restored);
+        requestAnimationFrame(() => {
+          if (inputRef.current) {
+            inputRef.current.setSelectionRange(restored.length, restored.length);
+            syncCaret(inputRef.current);
+          }
+        });
       } else {
         const next = historyIdx - 1;
+        const nextVal = history[next];
         setHistoryIdx(next);
-        setInput(history[next]);
+        setInput(nextVal);
+        requestAnimationFrame(() => {
+          if (inputRef.current) {
+            inputRef.current.setSelectionRange(nextVal.length, nextVal.length);
+            syncCaret(inputRef.current);
+          }
+        });
       }
     }
   };
 
-  return (
-    <div
-      className="h-full flex flex-col min-h-0 bg-code-bg font-mono text-[12px]"
-      onClick={() => inputRef.current?.focus()}
-    >
-      {/* Terminal utility bar */}
-      <div className="px-3 py-1 border-b border-border-subtle bg-sidebar/60 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              running ? "bg-amber-400 animate-pulse" : exitCode && exitCode !== 0 ? "bg-rose-400" : "bg-emerald-400"
-            }`}
-          />
-          <span className="text-[11px] text-fg-secondary truncate" title={currentCwd}>
-            {shortPath(currentCwd || cwd || "~")}
-          </span>
-        </div>
+  const beforeCaret = input.slice(0, caretPos);
+  const charAtCaret = caretPos < input.length ? input[caretPos] : " ";
 
-        <div className="flex items-center gap-1 shrink-0">
-          {!running && (
-            <>
-              {["git status -s", "git log -n 5 --oneline", "npm test"].map((quick) => (
-                <button
-                  key={quick}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void runCommand(quick);
-                  }}
-                  className="hidden sm:inline-flex px-1.5 py-0.5 rounded bg-elevated hover:bg-hover border border-border-subtle text-[10px] text-fg-muted hover:text-fg transition-colors"
-                >
-                  {quick.split(" ").slice(0, 2).join(" ")}
-                </button>
-              ))}
-            </>
-          )}
-          {running && termId && (
+  const toolbarLeft = (
+    <div className="flex items-center gap-2 min-w-0">
+      <span
+        className={cn(
+          "w-1.5 h-1.5 rounded-full shrink-0",
+          running
+            ? "bg-warning animate-pulse motion-reduce:animate-none"
+            : exitCode !== null && exitCode !== 0
+              ? "bg-danger"
+              : "bg-success",
+        )}
+        title={running ? "Command running" : exitCode !== null ? `Last exit code: ${exitCode}` : "Idle"}
+      />
+      <span className="text-[11px] font-mono text-muted truncate" title={currentCwd}>
+        {formatShortPath(currentCwd || cwd || "~")}
+      </span>
+      {exitCode !== null && exitCode !== 0 && !running && (
+        <Badge size="xs" variant="danger">
+          exit {exitCode}
+        </Badge>
+      )}
+    </div>
+  );
+
+  const toolbarRight = (
+    <>
+      {!running && (
+        <div className="hidden md:flex items-center gap-1">
+          {["git status -s", "git log -n 5 --oneline", "npm test"].map((quick) => (
             <button
+              key={quick}
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                void api.interruptTerminal(termId);
+                void runCommand(quick);
               }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-danger-soft border border-danger-border text-danger-text text-[10.5px] font-medium"
+              className="px-1.5 py-0.5 rounded-[5px] bg-elevated hover:bg-hover border border-subtle font-mono text-[10.5px] text-secondary hover:text-primary transition-colors duration-[90ms] cursor-pointer"
             >
-              <StopIcon className="w-2.5 h-2.5" />
-              <span>Stop</span>
+              {quick.split(" ").slice(0, 2).join(" ")}
             </button>
-          )}
+          ))}
+        </div>
+      )}
+
+      {scrollLocked && (
+        <Tooltip content="Scroll paused — click to jump to bottom" side="bottom">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (termId) void api.clearTerminal(termId);
-              setChunks([]);
+              scrollToBottom();
             }}
-            className="px-1.5 py-0.5 rounded text-[10.5px] text-fg-muted hover:text-fg hover:bg-hover transition-colors"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-warning-soft border border-warning-border text-warning-text text-[10.5px] font-medium cursor-pointer"
           >
-            Clear
+            <Lock size={10.5} strokeWidth={1.75} />
+            <span>Locked</span>
           </button>
-        </div>
-      </div>
+        </Tooltip>
+      )}
+
+      {running && termId && (
+        <Button
+          size="sm"
+          variant="danger"
+          leftIcon={<Square size={10.5} strokeWidth={2} className="fill-current" />}
+          onClick={(e) => {
+            e.stopPropagation();
+            void api.interruptTerminal(termId);
+          }}
+          className="h-6 px-2 text-[11px]"
+        >
+          Stop
+        </Button>
+      )}
+
+      <IconButton
+        label="Clear terminal"
+        tooltip="Clear terminal"
+        shortcut={["ctrl", "L"]}
+        size="xs"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleClear();
+        }}
+        icon={<Trash2 size={13} strokeWidth={1.75} />}
+      />
+    </>
+  );
+
+  return (
+    <div
+      className="h-full flex flex-col min-h-0 bg-code-bg"
+      onClick={() => inputRef.current?.focus()}
+    >
+      <ToolToolbar
+        cwd={cwd}
+        displayPath={currentCwd}
+        onCwdChange={onCwdChange}
+        left={toolbarLeft}
+        right={toolbarRight}
+      />
 
       {/* Output stream */}
-      <div ref={outputRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-0.5 leading-relaxed">
-        {chunks.length === 0 ? (
-          <div className="text-[11.5px] text-fg-muted/70 py-1">
-            Interactive shell ready in <span className="text-fg-secondary">{currentCwd}</span>. Type any command and press Enter.
-          </div>
-        ) : (
-          chunks.map((c) => {
-            if (c.kind === "cmd") {
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        <div
+          ref={outputRef}
+          onScroll={handleOutputScroll}
+          className="flex-1 min-h-0 overflow-y-auto px-3.5 py-2.5 font-mono text-[12.5px] leading-[1.58] space-y-0.5"
+        >
+          {chunks.length === 0 ? (
+            <div className="text-[12px] text-muted py-1 space-y-1">
+              <div>
+                Shell ready in <span className="text-secondary">{currentCwd || cwd || "~"}</span>
+              </div>
+              <div className="text-[11px] text-muted/80">
+                Enter runs commands · ↑/↓ history · Ctrl+C interrupts · Ctrl+L clears
+              </div>
+            </div>
+          ) : (
+            chunks.map((c) => {
+              if (c.kind === "cmd") {
+                return (
+                  <div
+                    key={c.seq}
+                    className="pt-2 first:pt-0 flex items-baseline gap-2 text-primary font-medium"
+                  >
+                    <span className="text-muted text-[11.5px] shrink-0 select-none">
+                      {formatShortPath(c.cwdSnapshot || currentCwd || cwd || "~")}
+                    </span>
+                    <span className="text-success-text shrink-0 select-none">❯</span>
+                    <span className="select-text break-all">{c.text}</span>
+                  </div>
+                );
+              }
+              if (c.kind === "system") {
+                return (
+                  <div
+                    key={c.seq}
+                    className="text-[11.5px] text-warning-text whitespace-pre-wrap select-text"
+                  >
+                    {c.text}
+                  </div>
+                );
+              }
               return (
-                <div key={c.seq} className="pt-1.5 first:pt-0 flex items-center gap-1.5 text-fg font-medium">
-                  <span className="text-emerald-400 select-none">❯</span>
-                  <span className="select-text">{c.text}</span>
-                </div>
+                <span
+                  key={c.seq}
+                  className={cn(
+                    "whitespace-pre-wrap break-words select-text",
+                    c.kind === "stderr" ? "text-danger-text" : "text-primary",
+                  )}
+                >
+                  {renderAnsiWithLinks(c.text, isLight)}
+                </span>
               );
-            }
-            if (c.kind === "system") {
-              return (
-                <div key={c.seq} className="text-[11px] text-amber-300/80 whitespace-pre-wrap select-text">
-                  {c.text}
-                </div>
-              );
-            }
-            return (
-              <span
-                key={c.seq}
-                className={`whitespace-pre-wrap break-words select-text ${
-                  c.kind === "stderr" ? "text-rose-300/90" : "text-fg-secondary"
-                }`}
-              >
-                {renderAnsi(c.text)}
+            })
+          )}
+        </div>
+
+        {/* Floating scroll-lock pill */}
+        <AnimatePresence>
+          {scrollLocked && (
+            <motion.button
+              type="button"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+              transition={{ duration: reduced ? DURATIONS.reducedFade : DURATIONS.menu, ease: EASE_OUT }}
+              onClick={(e) => {
+                e.stopPropagation();
+                scrollToBottom();
+                inputRef.current?.focus();
+              }}
+              style={{ boxShadow: "var(--shadow-menu)" }}
+              className="absolute bottom-3 right-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-default text-[11.5px] font-sans font-medium text-primary hover:bg-hover cursor-pointer"
+            >
+              <Lock size={11.5} strokeWidth={1.75} className="text-warning-text" />
+              <span>Scroll paused</span>
+              <span className="text-muted">·</span>
+              <span className="inline-flex items-center gap-0.5 text-brand-fg">
+                <span>Bottom</span>
+                <ArrowDown size={11.5} strokeWidth={1.75} />
               </span>
-            );
-          })
-        )}
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Prompt input */}
-      <div className="px-3 py-2 border-t border-border-subtle bg-sidebar/40 flex items-center gap-2 shrink-0">
-        <span className={`select-none font-semibold ${running ? "text-amber-400" : "text-emerald-400"}`}>
+      {/* Prompt line with cwd + blinking block cursor */}
+      <div className="px-3.5 py-2 border-t border-subtle bg-sidebar/40 flex items-center gap-2 font-mono text-[12.5px] shrink-0">
+        <span
+          className="text-[11.5px] text-muted truncate max-w-[180px] shrink-0 select-none"
+          title={currentCwd}
+        >
+          {formatShortPath(currentCwd || cwd || "~")}
+        </span>
+        <span
+          className={cn(
+            "select-none font-semibold shrink-0",
+            running ? "text-warning-text" : "text-success-text",
+          )}
+        >
           {running ? "…" : "❯"}
         </span>
-        <input
-          ref={inputRef}
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={running ? "Send stdin (or Ctrl+C to stop)…" : "Run a shell command…"}
-          className="flex-1 bg-transparent text-[12px] text-fg placeholder:text-fg-muted focus:outline-none"
-          spellCheck={false}
-          autoComplete="off"
-        />
+
+        <div className="relative flex-1 min-w-0 flex items-center">
+          {/* Mirror layer rendering the block cursor at exact caret offset */}
+          {!hasSelection && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre font-mono text-[12.5px] leading-[1.45]"
+            >
+              <span
+                className="inline-flex items-center"
+                style={{ transform: `translateX(-${scrollLeft}px)` }}
+              >
+                <span className="text-transparent select-none">{beforeCaret}</span>
+                {focused ? (
+                  <motion.span
+                    animate={reduced ? { opacity: 1 } : { opacity: [1, 1, 0, 0] }}
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : { duration: 1.05, repeat: Infinity, times: [0, 0.49, 0.5, 1] }
+                    }
+                    className={cn(
+                      "inline-block w-[7.5px] h-[15px] rounded-[1px]",
+                      caretPos < input.length
+                        ? "bg-primary/28 ring-1 ring-inset ring-primary/85"
+                        : "bg-primary/90",
+                    )}
+                  >
+                    <span className="sr-only">{charAtCaret}</span>
+                  </motion.span>
+                ) : (
+                  <span className="inline-block w-[7.5px] h-[15px] rounded-[1px] border border-muted/70" />
+                )}
+              </span>
+            </div>
+          )}
+
+          <input
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              syncCaret(e.currentTarget);
+            }}
+            onKeyDown={handleKeyDown}
+            onKeyUp={(e) => syncCaret(e.currentTarget)}
+            onClick={(e) => syncCaret(e.currentTarget)}
+            onSelect={(e: SyntheticEvent<HTMLInputElement>) => syncCaret(e.currentTarget)}
+            onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
+            onFocus={(e) => {
+              setFocused(true);
+              syncCaret(e.currentTarget);
+            }}
+            onBlur={() => setFocused(false)}
+            placeholder={running ? "Send stdin (Ctrl+C to stop)…" : "Run a shell command…"}
+            className={cn(
+              "w-full bg-transparent font-mono text-[12.5px] leading-[1.45] text-primary placeholder:text-muted outline-none focus-visible:outline-none",
+              !hasSelection && focused ? "caret-transparent" : "",
+            )}
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </div>
       </div>
     </div>
   );

@@ -346,6 +346,38 @@ export function App() {
     [focusedLeaf, state.threads, leaves, focusedCwd, layout, handleChangeLayout, activeView.kind],
   );
 
+  // Fulfill split-pane requests emitted by child views (e.g., Message "Open diff")
+  useEffect(() => {
+    const req = state.pendingSplitRequest;
+    if (!req) return;
+    crewStore.consumeSplitRequest();
+    if (!focusedLeaf) return;
+    const newPane: PaneConfig = {
+      kind: req.kind,
+      threadId:
+        req.threadId ?? focusedLeaf.pane.threadId ?? state.threads[0]?.id ?? null,
+      cwd: req.cwd || focusedCwd,
+    };
+    const res = splitPane(layout, focusedLeaf.id, req.direction, newPane);
+    crewStore.setMaximizedPaneId(null);
+    handleChangeLayout(res.root);
+    crewStore.setFocusedPaneId(res.newPaneId);
+    if (activeView.kind !== "thread") {
+      setActiveView({
+        kind: "thread",
+        threadId: newPane.threadId ?? state.threads[0]?.id ?? "",
+      });
+    }
+  }, [
+    state.pendingSplitRequest,
+    state.threads,
+    focusedLeaf,
+    focusedCwd,
+    layout,
+    handleChangeLayout,
+    activeView.kind,
+  ]);
+
   const handleCloseFocusedPane = useCallback(() => {
     if (paneCount <= 1 || !focusedLeaf) return;
     const next = closePane(layout, focusedLeaf.id);

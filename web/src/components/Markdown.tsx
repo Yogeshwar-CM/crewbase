@@ -1,5 +1,7 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { CheckIcon, CopyIcon } from "./Icons";
+import { Fragment, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { CodeBlock } from "./chat/CodeBlock";
+import { cn, useReducedMotion } from "./ui";
 
 function isSafeHref(raw: string): boolean {
   const trimmed = raw.trim().toLowerCase();
@@ -10,15 +12,40 @@ function isSafeHref(raw: string): boolean {
   );
 }
 
+function StreamingCaret() {
+  const reduced = useReducedMotion();
+  return (
+    <motion.span
+      aria-hidden="true"
+      data-streaming-caret="true"
+      animate={reduced ? { opacity: 0.85 } : { opacity: [1, 1, 0, 0] }}
+      transition={
+        reduced
+          ? undefined
+          : {
+              duration: 0.95,
+              repeat: Infinity,
+              ease: "linear",
+              times: [0, 0.49, 0.5, 1],
+            }
+      }
+      style={{
+        backgroundColor: "oklch(var(--bot-tint-l) var(--bot-tint-c) var(--bot-hue, 265))",
+      }}
+      className="inline-block w-[2px] h-[1.05em] ml-[2px] align-[-0.14em] rounded-[1px]"
+    />
+  );
+}
+
 /**
- * Renders inline markdown tokens (code, bold, italic, links, @mentions)
- * strictly as React elements — never uses dangerouslySetInnerHTML.
+ * Renders inline markdown tokens (`code`, links, **bold**, *italic*, ~~strike~~,
+ * bare https?:// URLs, and @mentions) strictly as React elements.
+ * Never uses dangerouslySetInnerHTML.
  */
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  // Matches: `code`, [label](url), **bold**, __bold__, *italic*, _italic_, or bare https?:// links
   const tokenRe =
-    /(`[^`\n]+`)|(\[([^\]]+)\]\(([^)\s]+)\))|(\*\*([^*\n]+)\*\*)|(__([^_\n]+)__)|(\*([^*\n]+)\*)|((?:^|(?<=\s))_([^_\n]+)_(?=$|[\s.,!?:;]))|(https?:\/\/[^\s<>()]+)|((?:^|(?<=\s))@[a-z0-9][a-z0-9-]{0,31}\b)/g;
+    /(`[^`\n]+`)|(\[([^\]]+)\]\(([^)\s]+)\))|(\*\*([^*\n]+)\*\*)|(__([^_\n]+)__)|(~~([^~\n]+)~~)|(\*([^*\n]+)\*)|((?:^|(?<=\s))_([^_\n]+)_(?=$|[\s.,!?:;]))|(https?:\/\/[^\s<>()]+)|((?:^|(?<=\s))@[a-z0-9][a-z0-9-]{0,31}\b)/g;
 
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -36,7 +63,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(
         <code
           key={key}
-          className="px-1.5 py-0.5 rounded bg-code-bg border border-border-subtle font-mono text-[0.86em] text-fg"
+          className="px-1.5 py-[1px] rounded-[5px] bg-code-bg border border-subtle font-mono text-[12.5px] text-primary"
         >
           {code}
         </code>,
@@ -51,7 +78,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent-text underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+            className="text-brand-fg underline decoration-brand/40 underline-offset-2 hover:decoration-brand transition-colors duration-[90ms]"
           >
             {renderInline(label, `${key}-l`)}
           </a>,
@@ -61,30 +88,36 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       }
     } else if (match[5]) {
       nodes.push(
-        <strong key={key} className="font-semibold text-fg">
+        <strong key={key} className="font-semibold text-primary">
           {renderInline(match[6], `${key}-b`)}
         </strong>,
       );
     } else if (match[7]) {
       nodes.push(
-        <strong key={key} className="font-semibold text-fg">
+        <strong key={key} className="font-semibold text-primary">
           {renderInline(match[8], `${key}-b2`)}
         </strong>,
       );
     } else if (match[9]) {
       nodes.push(
-        <em key={key} className="italic">
-          {renderInline(match[10], `${key}-i`)}
-        </em>,
+        <del key={key} className="text-muted line-through">
+          {renderInline(match[10], `${key}-s`)}
+        </del>,
       );
     } else if (match[11]) {
       nodes.push(
         <em key={key} className="italic">
-          {renderInline(match[12], `${key}-i2`)}
+          {renderInline(match[12], `${key}-i`)}
         </em>,
       );
     } else if (match[13]) {
-      let url = match[13];
+      nodes.push(
+        <em key={key} className="italic">
+          {renderInline(match[14], `${key}-i2`)}
+        </em>,
+      );
+    } else if (match[15]) {
+      let url = match[15];
       let trailing = "";
       while (/[.,!?:;)]$/.test(url)) {
         trailing = url.slice(-1) + trailing;
@@ -96,20 +129,20 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent-text underline decoration-accent/40 underline-offset-2 hover:decoration-accent break-all"
+            className="text-brand-fg underline decoration-brand/40 underline-offset-2 hover:decoration-brand break-all transition-colors duration-[90ms]"
           >
             {url}
           </a>
           {trailing}
         </Fragment>,
       );
-    } else if (match[14]) {
+    } else if (match[16]) {
       nodes.push(
         <span
           key={key}
-          className="inline-block px-1 py-0 rounded bg-accent-soft text-accent-text font-medium"
+          className="inline-flex items-center px-1.5 py-[0.5px] rounded-[4px] bg-elevated border border-subtle font-mono text-[12.5px] font-medium text-primary"
         >
-          {match[14]}
+          {match[16]}
         </span>,
       );
     }
@@ -124,63 +157,44 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
-function CodeBlock({ lang, code }: { lang: string; code: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard unavailable
-    }
-  };
-
-  return (
-    <div className="my-2 rounded-lg overflow-hidden border border-border-subtle bg-code-bg">
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border-subtle text-[11px] text-fg-muted">
-        <span className="font-mono">{lang || "text"}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-hover text-fg-muted hover:text-fg transition-colors"
-          aria-label="Copy code"
-        >
-          {copied ? <CheckIcon className="w-3 h-3 text-success" /> : <CopyIcon className="w-3 h-3" />}
-          <span>{copied ? "Copied" : "Copy"}</span>
-        </button>
-      </div>
-      <pre className="p-3 overflow-x-auto text-[12.5px] leading-relaxed font-mono text-fg m-0">
-        <code>{code}</code>
-      </pre>
-    </div>
-  );
+function splitTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
 }
 
-interface MarkdownProps {
-  text: string;
-  className?: string;
+function isTableSeparator(line: string): boolean {
+  return /^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(line);
 }
 
-export function Markdown({ text, className = "" }: MarkdownProps) {
-  if (!text) return null;
+type ParsedBlock =
+  | { kind: "code"; key: string; lang: string; code: string }
+  | { kind: "hr"; key: string }
+  | { kind: "heading"; key: string; level: number; text: string }
+  | { kind: "blockquote"; key: string; lines: string[] }
+  | { kind: "ul"; key: string; items: string[] }
+  | { kind: "ol"; key: string; items: string[] }
+  | { kind: "table"; key: string; headers: string[]; rows: string[][] }
+  | { kind: "paragraph"; key: string; lines: string[] };
 
+function parseMarkdownBlocks(text: string): ParsedBlock[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const blocks: ReactNode[] = [];
+  const blocks: ParsedBlock[] = [];
   let i = 0;
   let blockKey = 0;
 
   while (i < lines.length) {
     const line = lines[i];
 
-    // Skip blank lines
     if (!line.trim()) {
       i++;
       continue;
     }
 
-    // Fenced code block
+    // Fenced code block (gracefully handles unclosed blocks while streaming)
     const fence = line.match(/^```(\S*)\s*$/);
     if (fence) {
       const lang = fence[1] ?? "";
@@ -191,34 +205,54 @@ export function Markdown({ text, className = "" }: MarkdownProps) {
         i++;
       }
       if (i < lines.length && lines[i].startsWith("```")) i++;
-      blocks.push(<CodeBlock key={`cb-${blockKey++}`} lang={lang} code={codeLines.join("\n")} />);
+      blocks.push({
+        kind: "code",
+        key: `cb-${blockKey++}`,
+        lang,
+        code: codeLines.join("\n"),
+      });
       continue;
     }
 
     // Horizontal rule
     if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line.trim())) {
-      blocks.push(<hr key={`hr-${blockKey++}`} className="my-2.5 border-border-subtle" />);
+      blocks.push({ kind: "hr", key: `hr-${blockKey++}` });
       i++;
       continue;
     }
 
-    // Heading (#, ##, ###)
+    // Heading (# to ####)
     const heading = line.match(/^(#{1,4})\s+(.+)$/);
     if (heading) {
-      const level = heading[1].length;
-      const content = renderInline(heading[2], `h-${blockKey}`);
-      const sizeClass =
-        level === 1
-          ? "text-base font-semibold mt-3 mb-1.5"
-          : level === 2
-            ? "text-[14.5px] font-semibold mt-2.5 mb-1"
-            : "text-[13.5px] font-semibold mt-2 mb-1";
-      blocks.push(
-        <div key={`h-${blockKey++}`} className={`${sizeClass} text-fg`}>
-          {content}
-        </div>,
-      );
+      blocks.push({
+        kind: "heading",
+        key: `h-${blockKey++}`,
+        level: heading[1].length,
+        text: heading[2],
+      });
       i++;
+      continue;
+    }
+
+    // GFM Table
+    if (
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      isTableSeparator(lines[i + 1])
+    ) {
+      const headers = splitTableRow(line);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+        rows.push(splitTableRow(lines[i]));
+        i++;
+      }
+      blocks.push({
+        kind: "table",
+        key: `tbl-${blockKey++}`,
+        headers,
+        rows,
+      });
       continue;
     }
 
@@ -229,19 +263,11 @@ export function Markdown({ text, className = "" }: MarkdownProps) {
         quoteLines.push(lines[i].replace(/^>\s?/, ""));
         i++;
       }
-      const k = blockKey++;
-      blocks.push(
-        <blockquote
-          key={`q-${k}`}
-          className="my-2 pl-3 border-l-2 border-border-strong text-fg-secondary space-y-1"
-        >
-          {quoteLines.map((ql, idx) => (
-            <p key={idx} className="m-0">
-              {renderInline(ql, `q-${k}-${idx}`)}
-            </p>
-          ))}
-        </blockquote>,
-      );
+      blocks.push({
+        kind: "blockquote",
+        key: `q-${blockKey++}`,
+        lines: quoteLines,
+      });
       continue;
     }
 
@@ -252,16 +278,11 @@ export function Markdown({ text, className = "" }: MarkdownProps) {
         items.push(lines[i].replace(/^\s*[-*•]\s+/, ""));
         i++;
       }
-      const k = blockKey++;
-      blocks.push(
-        <ul key={`ul-${k}`} className="my-1.5 pl-5 list-disc space-y-0.5">
-          {items.map((item, idx) => (
-            <li key={idx} className="leading-relaxed">
-              {renderInline(item, `ul-${k}-${idx}`)}
-            </li>
-          ))}
-        </ul>,
-      );
+      blocks.push({
+        kind: "ul",
+        key: `ul-${blockKey++}`,
+        items,
+      });
       continue;
     }
 
@@ -272,20 +293,15 @@ export function Markdown({ text, className = "" }: MarkdownProps) {
         items.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
         i++;
       }
-      const k = blockKey++;
-      blocks.push(
-        <ol key={`ol-${k}`} className="my-1.5 pl-5 list-decimal space-y-0.5">
-          {items.map((item, idx) => (
-            <li key={idx} className="leading-relaxed">
-              {renderInline(item, `ol-${k}-${idx}`)}
-            </li>
-          ))}
-        </ol>,
-      );
+      blocks.push({
+        kind: "ol",
+        key: `ol-${blockKey++}`,
+        items,
+      });
       continue;
     }
 
-    // Regular paragraph (consume consecutive plain lines)
+    // Regular paragraph
     const paraLines: string[] = [];
     while (
       i < lines.length &&
@@ -295,23 +311,177 @@ export function Markdown({ text, className = "" }: MarkdownProps) {
       !/^\s*[-*•]\s+/.test(lines[i]) &&
       !/^\s*\d+\.\s+/.test(lines[i]) &&
       !lines[i].startsWith("> ") &&
-      lines[i] !== ">"
+      lines[i] !== ">" &&
+      !/^(-{3,}|\*{3,}|_{3,})\s*$/.test(lines[i].trim()) &&
+      !(lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
     ) {
       paraLines.push(lines[i]);
       i++;
     }
-    const k = blockKey++;
-    blocks.push(
-      <p key={`p-${k}`} className="my-1.5 first:mt-0 last:mb-0 leading-relaxed whitespace-pre-wrap break-words">
-        {paraLines.map((pl, idx) => (
-          <Fragment key={idx}>
-            {idx > 0 && <br />}
-            {renderInline(pl, `p-${k}-${idx}`)}
-          </Fragment>
-        ))}
-      </p>,
-    );
+    blocks.push({
+      kind: "paragraph",
+      key: `p-${blockKey++}`,
+      lines: paraLines,
+    });
   }
 
-  return <div className={`text-[14px] text-fg ${className}`}>{blocks}</div>;
+  return blocks;
+}
+
+export interface MarkdownProps {
+  text: string;
+  streaming?: boolean;
+  className?: string;
+}
+
+export function Markdown({ text, streaming = false, className = "" }: MarkdownProps) {
+  if (!text) {
+    return streaming ? (
+      <div className={cn("text-chat text-primary", className)}>
+        <StreamingCaret />
+      </div>
+    ) : null;
+  }
+
+  const blocks = parseMarkdownBlocks(text);
+  const lastIdx = blocks.length - 1;
+  let caretPlaced = false;
+
+  const rendered = blocks.map((block, bIdx) => {
+    const isLast = bIdx === lastIdx;
+    const attachCaret = streaming && isLast;
+
+    switch (block.kind) {
+      case "code":
+        return <CodeBlock key={block.key} lang={block.lang} code={block.code} />;
+
+      case "hr":
+        return <hr key={block.key} className="my-3 border-subtle" />;
+
+      case "heading": {
+        if (attachCaret) caretPlaced = true;
+        const sizeClass =
+          block.level === 1
+            ? "text-[16px] leading-[1.35] font-semibold mt-4 mb-1.5 first:mt-0"
+            : block.level === 2
+              ? "text-[15px] leading-[1.4] font-semibold mt-3.5 mb-1.5 first:mt-0"
+              : "text-[14px] leading-[1.45] font-semibold mt-3 mb-1 first:mt-0";
+        return (
+          <div key={block.key} className={cn(sizeClass, "text-primary tracking-[-0.01em]")}>
+            {renderInline(block.text, block.key)}
+            {attachCaret && <StreamingCaret />}
+          </div>
+        );
+      }
+
+      case "blockquote": {
+        if (attachCaret) caretPlaced = true;
+        return (
+          <blockquote
+            key={block.key}
+            className="my-2.5 pl-3 border-l-2 border-strong text-secondary space-y-1"
+          >
+            {block.lines.map((ql, idx) => (
+              <p key={idx} className="m-0">
+                {renderInline(ql, `${block.key}-${idx}`)}
+                {attachCaret && idx === block.lines.length - 1 && <StreamingCaret />}
+              </p>
+            ))}
+          </blockquote>
+        );
+      }
+
+      case "ul": {
+        if (attachCaret) caretPlaced = true;
+        return (
+          <ul key={block.key} className="my-2 pl-5 list-disc space-y-1 marker:text-muted">
+            {block.items.map((item, idx) => (
+              <li key={idx} className="leading-[1.6]">
+                {renderInline(item, `${block.key}-${idx}`)}
+                {attachCaret && idx === block.items.length - 1 && <StreamingCaret />}
+              </li>
+            ))}
+          </ul>
+        );
+      }
+
+      case "ol": {
+        if (attachCaret) caretPlaced = true;
+        return (
+          <ol key={block.key} className="my-2 pl-5 list-decimal space-y-1 marker:text-muted">
+            {block.items.map((item, idx) => (
+              <li key={idx} className="leading-[1.6]">
+                {renderInline(item, `${block.key}-${idx}`)}
+                {attachCaret && idx === block.items.length - 1 && <StreamingCaret />}
+              </li>
+            ))}
+          </ol>
+        );
+      }
+
+      case "table": {
+        return (
+          <div
+            key={block.key}
+            className="my-2.5 overflow-x-auto rounded-[8px] border border-subtle bg-surface/40"
+          >
+            <table className="w-full border-collapse text-[13px] tabular-nums">
+              <thead>
+                <tr className="border-b border-subtle bg-elevated/60">
+                  {block.headers.map((h, idx) => (
+                    <th
+                      key={idx}
+                      className="px-3 py-1.5 text-left text-[12px] font-medium text-secondary whitespace-nowrap"
+                    >
+                      {renderInline(h, `${block.key}-th-${idx}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row, rIdx) => (
+                  <tr key={rIdx} className="border-b last:border-b-0 border-subtle">
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx} className="px-3 py-1.5 text-primary align-top">
+                        {renderInline(cell, `${block.key}-td-${rIdx}-${cIdx}`)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+
+      case "paragraph": {
+        if (attachCaret) caretPlaced = true;
+        return (
+          <p
+            key={block.key}
+            className="my-2 first:mt-0 last:mb-0 leading-[1.6] whitespace-pre-wrap break-words"
+          >
+            {block.lines.map((pl, idx) => (
+              <Fragment key={idx}>
+                {idx > 0 && <br />}
+                {renderInline(pl, `${block.key}-${idx}`)}
+              </Fragment>
+            ))}
+            {attachCaret && <StreamingCaret />}
+          </p>
+        );
+      }
+    }
+  });
+
+  return (
+    <div className={cn("text-chat text-primary", className)}>
+      {rendered}
+      {streaming && !caretPlaced && (
+        <div className="mt-1">
+          <StreamingCaret />
+        </div>
+      )}
+    </div>
+  );
 }

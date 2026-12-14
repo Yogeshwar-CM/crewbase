@@ -99,6 +99,16 @@ export function formatSessionTitle(thread: Thread, bot?: Pick<Bot, "handle"> | n
   return thread.name || "General";
 }
 
+export type BotSettingsTab = "general" | "memory" | "runs" | "danger";
+
+export interface SplitPaneRequest {
+  seq: number;
+  direction: "horizontal" | "vertical";
+  kind: "thread" | "diff" | "files" | "prs" | "terminal";
+  cwd?: string;
+  threadId?: string | null;
+}
+
 export interface AppState {
   token: string | null;
   unauthorized: boolean;
@@ -129,6 +139,11 @@ export interface AppState {
   focusedPaneId: string;
   maximizedPaneId: string | null;
   commandPaletteOpen: boolean;
+
+  // Additive coordination state for Chat / Inspector / Settings
+  botSettingsTabRequest: { tab: BotSettingsTab; seq: number } | null;
+  pendingSplitRequest: SplitPaneRequest | null;
+  memoryUpdatedSeq: Record<string, number>;
 }
 
 type Listener = () => void;
@@ -138,6 +153,7 @@ class CrewStore {
   private listeners = new Set<Listener>();
   private toastTimers = new Map<string, number>();
   private refreshTimers = new Map<string, number>();
+  private requestSeq = 0;
 
   constructor() {
     const initialPref = loadThemePreference();
@@ -173,6 +189,9 @@ class CrewStore {
       focusedPaneId: "",
       maximizedPaneId: null,
       commandPaletteOpen: false,
+      botSettingsTabRequest: null,
+      pendingSplitRequest: null,
+      memoryUpdatedSeq: {},
     };
 
     setOnUnauthorized(() => {
@@ -255,6 +274,38 @@ class CrewStore {
 
   toggleCommandPalette(): void {
     this.setCommandPaletteOpen(!this.state.commandPaletteOpen);
+  }
+
+  requestBotSettingsTab(tab: BotSettingsTab): void {
+    this.setState({
+      botSettingsTabRequest: { tab, seq: ++this.requestSeq },
+    });
+  }
+
+  clearBotSettingsTabRequest(): void {
+    if (!this.state.botSettingsTabRequest) return;
+    this.setState({ botSettingsTabRequest: null });
+  }
+
+  requestSplitPane(req: Omit<SplitPaneRequest, "seq">): void {
+    this.setState({
+      pendingSplitRequest: { ...req, seq: ++this.requestSeq },
+    });
+  }
+
+  consumeSplitRequest(): void {
+    if (!this.state.pendingSplitRequest) return;
+    this.setState({ pendingSplitRequest: null });
+  }
+
+  notifyMemorySaved(botId: string): void {
+    this.setState((prev) => ({
+      ...prev,
+      memoryUpdatedSeq: {
+        ...prev.memoryUpdatedSeq,
+        [botId]: (prev.memoryUpdatedSeq[botId] ?? 0) + 1,
+      },
+    }));
   }
 
   markThreadRead(threadId: string): void {
