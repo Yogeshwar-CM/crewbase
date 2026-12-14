@@ -184,7 +184,10 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
     const thread = crew.requireThread(c.req.param("id"));
     return c.json(crew.store.listMessages(thread.id, Number(c.req.query("limit") ?? 200)));
   });
-  app.get("/api/threads/:id/runs", (c) => c.json(crew.store.listRuns({ threadId: crew.requireThread(c.req.param("id")).id })));
+  app.get("/api/threads/:id/runs", (c) => {
+    const runs = crew.store.listRuns({ threadId: crew.requireThread(c.req.param("id")).id });
+    return c.json(runs.map((r) => (r.status === "running" ? { ...r, canSteer: crew.canSteerRun(r.id) } : r)));
+  });
   app.post("/api/threads/:id/messages", async (c) => {
     const { text } = await body(c);
     if (typeof text !== "string") throw new UserError("text must be a string");
@@ -201,9 +204,36 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   app.get("/api/runs/:id", (c) => {
     const run = crew.store.getRun(c.req.param("id"));
     if (!run) throw new NotFound("No such run");
-    return c.json({ ...run, events: crew.store.listRunEvents(run.id) });
+    return c.json({
+      ...run,
+      ...(run.status === "running" ? { canSteer: crew.canSteerRun(run.id) } : {}),
+      events: crew.store.listRunEvents(run.id),
+    });
   });
   app.post("/api/runs/:id/cancel", (c) => c.json({ ok: crew.cancelRun(c.req.param("id")) }));
+  app.post("/api/runs/:id/steer", async (c) => {
+    const { text } = await body(c);
+    if (typeof text !== "string") throw new UserError("text must be a string");
+    const result = await crew.steerRun(c.req.param("id"), text);
+    if (!result.steered) {
+      return c.json({ ok: false, steered: false, error: "Run is not steerable right now" }, 409);
+    }
+    return c.json({ ok: true, steered: true, message: result.message });
+  });
+
+  // approvals (pending tool/command approval prompts)
+  app.get("/api/approvals", (c) => {
+    const threadId = c.req.query("threadId") || undefined;
+    return c.json(crew.listApprovals(threadId));
+  });
+  app.post("/api/approvals/:id", async (c) => {
+    const { decision } = await body(c);
+    if (decision !== "allow" && decision !== "deny") {
+      throw new UserError('decision must be "allow" or "deny"');
+    }
+    const approval = crew.resolveApproval(c.req.param("id"), decision);
+    return c.json(approval);
+  });
 
   // routines
   app.get("/api/routines", (c) => c.json(scheduler.list()));

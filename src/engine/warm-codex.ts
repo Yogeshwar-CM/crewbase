@@ -75,6 +75,7 @@ interface ActiveTurn {
   options: WarmTurnOptions;
   permission: PermissionLevel;
   turnId: string | null;
+  turnStartedResolve?: () => void;
   text: string;
   lastAgentText: string;
   streamedItemIds: Set<string>;
@@ -342,7 +343,10 @@ export class CodexWarmSession implements WarmSession {
     const params = (msg.params ?? {}) as Record<string, any>;
     switch (msg.method) {
       case "turn/started":
-        if (params.turn?.id) turn.turnId = String(params.turn.id);
+        if (params.turn?.id) {
+          turn.turnId = String(params.turn.id);
+          turn.turnStartedResolve?.();
+        }
         break;
 
       case "item/agentMessage/delta": {
@@ -530,10 +534,16 @@ export class CodexWarmSession implements WarmSession {
       rejectTurn = reject;
     });
 
+    let resolveTurnStarted!: () => void;
+    const turnStarted = new Promise<void>((resolve) => {
+      resolveTurnStarted = resolve;
+    });
+
     const turn: ActiveTurn = {
       options,
       permission: spec.permission,
       turnId: null,
+      turnStartedResolve: resolveTurnStarted,
       text: "",
       lastAgentText: "",
       streamedItemIds: new Set(),
@@ -573,8 +583,12 @@ export class CodexWarmSession implements WarmSession {
         approvalPolicy: policy.approvalPolicy,
         sandboxPolicy: policy.sandboxPolicy,
       });
-      if (res?.turn?.id && !turn.turnId) turn.turnId = String(res.turn.id);
+      if (res?.turn?.id && !turn.turnId) {
+        turn.turnId = String(res.turn.id);
+        resolveTurnStarted();
+      }
     })().catch((err) => {
+      resolveTurnStarted();
       if (turn.settled) return;
       this.activeTurn = null;
       turn.settled = true;
@@ -586,6 +600,9 @@ export class CodexWarmSession implements WarmSession {
       warm: true,
       canSteer: true,
       steer: async (text: string): Promise<boolean> => {
+        if (!turn.turnId && this._alive && !turn.settled) {
+          await Promise.race([turnStarted, new Promise<void>((r) => setTimeout(r, 3000))]);
+        }
         if (!this._alive || turn.settled || !this.codexThreadId || !turn.turnId) return false;
         try {
           await this.rpc("turn/steer", {

@@ -43,6 +43,49 @@ describe("security", () => {
     const res = await api("/bots", { headers: { origin: server.url } });
     expect(res.status).toBe(200);
   });
+
+  it("protects steer and approval endpoints with token and origin checks", async () => {
+    expect((await api("/approvals", {}, null)).status).toBe(401);
+    expect((await api("/approvals", {}, "wrong")).status).toBe(401);
+    expect((await api("/approvals", { headers: { origin: "https://evil.example" } })).status).toBe(403);
+    expect((await api("/approvals/fake", { method: "POST", body: JSON.stringify({ decision: "allow" }) }, null)).status).toBe(401);
+    expect((await api("/runs/fake/steer", { method: "POST", body: JSON.stringify({ text: "hi" }) }, null)).status).toBe(401);
+    expect((await api("/runs/fake/steer", { method: "POST", body: JSON.stringify({ text: "hi" }), headers: { origin: "https://evil.example" } })).status).toBe(403);
+  });
+});
+
+describe("control endpoints", () => {
+  it("steers an active run and resolves approvals over HTTP", async () => {
+    const bot = await (await api("/bots", {
+      method: "POST",
+      body: JSON.stringify({ handle: "ctrl", job: "j", provider: "mock", permission: "workspace" }),
+    })).json();
+    const threads = await (await api("/threads")).json();
+    const dm = threads.find((t: any) => t.kind === "dm" && t.botIds[0] === bot.id);
+
+    // Steer over HTTP
+    await api(`/threads/${dm.id}/messages`, { method: "POST", body: JSON.stringify({ text: "MOCK_SLOW" }) });
+    const running = await until(() =>
+      server.crew.store.listRuns({ threadId: dm.id }).find((r) => r.status === "running" && server.crew.canSteerRun(r.id)),
+    );
+    const steerRes = await api(`/runs/${running.id}/steer`, { method: "POST", body: JSON.stringify({ text: "http-steered" }) });
+    expect(steerRes.status).toBe(200);
+    await until(() => server.crew.store.getRun(running.id)?.status === "succeeded");
+
+    // Approval over HTTP
+    await api(`/threads/${dm.id}/messages`, { method: "POST", body: JSON.stringify({ text: "MOCK_APPROVAL" }) });
+    const pending = await until(async () => {
+      const list = await (await api(`/approvals?threadId=${dm.id}`)).json();
+      return list[0];
+    });
+    const res = await api(`/approvals/${pending.id}`, {
+      method: "POST",
+      body: JSON.stringify({ decision: "allow" }),
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).status).toBe("allowed");
+    await until(() => server.crew.store.listRuns({ threadId: dm.id }).filter((r) => r.status === "succeeded").length === 2);
+  });
 });
 
 describe("api", () => {

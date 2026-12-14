@@ -1,9 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Bus } from "../core/bus.js";
 import { Store, type NewBot } from "../core/db.js";
 import { botHome, type Paths } from "../core/paths.js";
-import type { Bot, Message, PermissionLevel, ProviderId, Run, Thread } from "../core/types.js";
+import type {
+  ApprovalDecision,
+  ApprovalRequest,
+  Bot,
+  Message,
+  PermissionLevel,
+  ProviderId,
+  Run,
+  Thread,
+} from "../core/types.js";
 import { getProvider } from "../providers/index.js";
 import { ensureMemory, memoryFile, readMemory } from "./memory.js";
 import { buildSystemPrompt, buildUserPrompt, extractMentions } from "./prompt.js";
@@ -24,6 +34,10 @@ export interface CrewOptions {
   maxHops?: number;
   /** Configuration for long-lived warm CLI processes. */
   warm?: WarmPoolOptions;
+  /** Whether interactive approval prompts are routed to listeners (false for headless CLI `ask`). */
+  approvalsEnabled?: boolean;
+  /** How long to wait for a human approval response before denying automatically. Default: 2 min. */
+  approvalTimeoutMs?: number;
 }
 
 export interface BotInput {
@@ -56,6 +70,12 @@ interface Trigger {
   triggerMessageId?: string;
 }
 
+interface PendingApproval {
+  request: ApprovalRequest;
+  resolve: (decision: ApprovalDecision) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 export class Crew {
   readonly store: Store;
   readonly bus = new Bus();
@@ -63,7 +83,15 @@ export class Crew {
   readonly warm: WarmSessionPool;
   private queue: KeyedQueue;
   private active = new Map<string, WarmRunHandle>();
-  private opts: { maxConcurrent: number; runTimeoutMs: number; maxHops: number };
+  private activeSeq = new Map<string, () => number>();
+  private pendingApprovals = new Map<string, PendingApproval>();
+  private opts: {
+    maxConcurrent: number;
+    runTimeoutMs: number;
+    maxHops: number;
+    approvalsEnabled: boolean;
+    approvalTimeoutMs: number;
+  };
 
   constructor(
     readonly paths: Paths,
@@ -73,6 +101,8 @@ export class Crew {
       maxConcurrent: options.maxConcurrent ?? 4,
       runTimeoutMs: options.runTimeoutMs ?? 30 * 60_000,
       maxHops: options.maxHops ?? 4,
+      approvalsEnabled: options.approvalsEnabled ?? true,
+      approvalTimeoutMs: options.approvalTimeoutMs ?? 120_000,
     };
     this.store = new Store(paths.db);
     this.skills = new SkillLibrary(paths.skills);
@@ -82,6 +112,7 @@ export class Crew {
   }
 
   close(): void {
+    for (const id of [...this.pendingApprovals.keys()]) this.settleApproval(id, "denied");
     for (const handle of this.active.values()) handle.cancel();
     this.warm.closeAll();
     this.store.close();
@@ -262,6 +293,7 @@ export class Crew {
   }
 
   cancelRun(runId: string): boolean {
+    this.denyRunApprovals(runId);
     const handle = this.active.get(runId);
     if (handle) {
       handle.cancel();
@@ -274,6 +306,110 @@ export class Crew {
       return true;
     }
     return false;
+  }
+
+  canSteerRun(runId: string): boolean {
+    const handle = this.active.get(runId);
+    return Boolean(handle && handle.canSteer && handle.steer);
+  }
+
+  /**
+   * Sends a steering message into a currently running turn where the CLI supports it
+   * (e.g. Codex `turn/steer`, warm mock). Records the user message and emits a `steered` event.
+   */
+  async steerRun(runId: string, text: string): Promise<{ steered: boolean; message?: Message }> {
+    const trimmed = text.trim();
+    if (!trimmed) throw new UserError("Message is empty.");
+    const run = this.store.getRun(runId);
+    if (!run) throw new NotFound("No such run");
+    const handle = this.active.get(runId);
+    if (!handle || !handle.canSteer || !handle.steer) {
+      return { steered: false };
+    }
+    const ok = await handle.steer(trimmed);
+    if (!ok) return { steered: false };
+
+    const message = this.store.addMessage({ threadId: run.threadId, role: "user", text: trimmed });
+    this.bus.emit({ type: "message.created", message });
+    const nextSeq = this.activeSeq.get(runId);
+    const ev = { type: "steered" as const, text: trimmed };
+    if (nextSeq) {
+      try {
+        this.store.appendRunEvent(runId, nextSeq(), ev);
+      } catch {
+        // ignore if run closed concurrently
+      }
+    }
+    this.bus.emit({ type: "run.event", runId, event: ev });
+    return { steered: true, message };
+  }
+
+  listApprovals(threadId?: string): ApprovalRequest[] {
+    const list: ApprovalRequest[] = [];
+    for (const p of this.pendingApprovals.values()) {
+      if (!threadId || p.request.threadId === threadId) list.push(p.request);
+    }
+    return list;
+  }
+
+  resolveApproval(approvalId: string, decision: ApprovalDecision): ApprovalRequest {
+    if (decision !== "allow" && decision !== "deny") {
+      throw new UserError('decision must be "allow" or "deny"');
+    }
+    const resolved = this.settleApproval(approvalId, decision === "allow" ? "allowed" : "denied");
+    if (!resolved) throw new NotFound("No pending approval with that id");
+    return resolved;
+  }
+
+  private requestApproval(
+    runId: string,
+    threadId: string,
+    botId: string,
+    req: { tool: string; summary: string; input: unknown },
+  ): Promise<ApprovalDecision> {
+    if (!this.opts.approvalsEnabled) return Promise.resolve("deny");
+    const approvalId = randomUUID();
+    const request: ApprovalRequest = {
+      id: approvalId,
+      runId,
+      threadId,
+      botId,
+      tool: req.tool,
+      summary: req.summary,
+      input: req.input,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      resolvedAt: null,
+    };
+    return new Promise<ApprovalDecision>((resolve) => {
+      const timer = setTimeout(() => {
+        this.settleApproval(approvalId, "expired");
+      }, this.opts.approvalTimeoutMs);
+      timer.unref();
+      this.pendingApprovals.set(approvalId, { request, resolve, timer });
+      this.bus.emit({ type: "approval.updated", approval: request });
+    });
+  }
+
+  private settleApproval(approvalId: string, status: "allowed" | "denied" | "expired"): ApprovalRequest | null {
+    const entry = this.pendingApprovals.get(approvalId);
+    if (!entry) return null;
+    this.pendingApprovals.delete(approvalId);
+    clearTimeout(entry.timer);
+    const updated: ApprovalRequest = {
+      ...entry.request,
+      status,
+      resolvedAt: new Date().toISOString(),
+    };
+    this.bus.emit({ type: "approval.updated", approval: updated });
+    entry.resolve(status === "allowed" ? "allow" : "deny");
+    return updated;
+  }
+
+  private denyRunApprovals(runId: string): void {
+    for (const [id, entry] of [...this.pendingApprovals.entries()]) {
+      if (entry.request.runId === runId) this.settleApproval(id, "denied");
+    }
   }
 
   private trigger(t: Trigger): Promise<Run> {
@@ -362,6 +498,10 @@ export class Crew {
         onFallback: () => {
           liveText = "";
         },
+        onApproval:
+          this.opts.approvalsEnabled && bot.permission === "workspace"
+            ? (req) => this.requestApproval(queued.id, thread.id, bot.id, req)
+            : undefined,
         onEvent: (event) => {
           if (event.type === "done") return;
           this.store.appendRunEvent(queued.id, seq++, event);
@@ -376,8 +516,14 @@ export class Crew {
       },
     );
     this.active.set(queued.id, handle);
+    this.activeSeq.set(queued.id, () => seq++);
+    if (handle.canSteer) {
+      this.bus.emit({ type: "run.updated", run: { ...run, canSteer: true } });
+    }
     const result = await handle.done;
     this.active.delete(queued.id);
+    this.activeSeq.delete(queued.id);
+    this.denyRunApprovals(queued.id);
 
     if (result.ok && !result.text && sessionId) {
       // A stale resume id can make some CLIs exit cleanly with nothing; retry fresh next time.

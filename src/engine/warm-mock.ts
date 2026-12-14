@@ -369,29 +369,34 @@ export class MockWarmSession implements WarmSession {
     }
 
     this.activeTurn = turn;
-    void this.readyPromise
+    const turnSent = this.readyPromise
       .then(() => {
-        if (turn.settled || !this._alive) return;
+        if (turn.settled || !this._alive) return false;
         if (!this.writeJson({ type: "turn", prompt: spec.prompt })) {
           this.activeTurn = null;
           turn.settled = true;
           if (turn.timer) clearTimeout(turn.timer);
           turn.reject(new WarmTransportError("Failed to send turn to mock warm session"));
+          return false;
         }
+        return true;
       })
       .catch((err) => {
-        if (turn.settled) return;
-        this.activeTurn = null;
-        turn.settled = true;
-        if (turn.timer) clearTimeout(turn.timer);
-        turn.reject(err instanceof Error ? err : new WarmTransportError(String(err)));
+        if (!turn.settled) {
+          this.activeTurn = null;
+          turn.settled = true;
+          if (turn.timer) clearTimeout(turn.timer);
+          turn.reject(err instanceof Error ? err : new WarmTransportError(String(err)));
+        }
+        return false;
       });
 
     return {
       warm: true,
       canSteer: true,
       steer: async (text: string): Promise<boolean> => {
-        if (!this._alive || turn.settled) return false;
+        const ok = await turnSent;
+        if (!ok || !this._alive || turn.settled) return false;
         return this.writeJson({ type: "steer", text });
       },
       cancel: () => {

@@ -141,7 +141,7 @@ async function main(): Promise<void> {
     case "ask": {
       const [handle, ...words] = positionals;
       if (!handle || !words.length) fail("usage: crewbase ask <handle> <message...>");
-      const crew = new Crew(resolvePaths());
+      const crew = new Crew(resolvePaths(), { approvalsEnabled: false });
       try {
         const bot = crew.requireBot(handle.replace(/^@/, ""));
         const dm = crew.store.findDm(bot.id);

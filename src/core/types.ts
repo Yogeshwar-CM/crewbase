@@ -40,6 +40,22 @@ export interface Message {
 
 export type RunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 
+export type ApprovalDecision = "allow" | "deny";
+export type ApprovalStatus = "pending" | "allowed" | "denied" | "expired";
+
+export interface ApprovalRequest {
+  id: string;
+  runId: string;
+  threadId: string;
+  botId: string;
+  tool: string;
+  summary: string;
+  input: unknown;
+  status: ApprovalStatus;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
 export interface Run {
   id: string;
   botId: string;
@@ -54,6 +70,8 @@ export interface Run {
   costUsd: number | null;
   startedAt: string;
   endedAt: string | null;
+  /** Runtime hint: true while this run can accept mid-turn steering. */
+  canSteer?: boolean;
 }
 
 export interface Routine {
@@ -80,6 +98,7 @@ export type CrewEvent =
   | { type: "tool"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; output: string; isError: boolean }
   | { type: "usage"; inputTokens?: number; outputTokens?: number; costUsd?: number }
+  | { type: "steered"; text: string }
   | { type: "error"; message: string }
   | { type: "done"; text?: string };
 
@@ -88,6 +107,7 @@ export type BusEvent =
   | { type: "message.updated"; message: Message }
   | { type: "run.updated"; run: Run }
   | { type: "run.event"; runId: string; event: CrewEvent }
+  | { type: "approval.updated"; approval: ApprovalRequest }
   | { type: "routine.updated"; routine: Routine }
   | { type: "bot.updated"; bot: Bot }
   | { type: "thread.updated"; thread: Thread };
