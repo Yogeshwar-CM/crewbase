@@ -20,6 +20,8 @@ npx crewbase
 
 [Download Desktop App (macOS · Linux · Windows)](https://github.com/Yogeshwar-CM/crewbase/releases)
 
+<img src="docs/demo/crewbase-demo-clip.gif" alt="crewbase demo: Atlas plans a landing page and hands the build to Forge in a #launch channel" width="920" />
+
 <img src="docs/screenshot.png" alt="crewbase app: a #release channel where Atlas, Forge and Lens hand a retry fix to each other" width="920" />
 
 </div>
