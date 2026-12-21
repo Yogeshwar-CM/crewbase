@@ -12,6 +12,8 @@ import { Scheduler } from "../engine/scheduler.js";
 import { SKILL_NAME } from "../engine/skills.js";
 import { botHome } from "../core/paths.js";
 import { detectProviders } from "../providers/index.js";
+import { createTelegramApi, TelegramBridge } from "../bridges/telegram.js";
+import { loadTelegramConfig, updateTelegramFile } from "../bridges/telegram-config.js";
 import { TerminalManager } from "./terminal.js";
 import {
   getGitDiffSummary,
@@ -457,10 +459,15 @@ export interface StartedServer {
   token: string;
   crew: Crew;
   scheduler: Scheduler;
+  /** The Telegram bridge, when `crewbase telegram setup` has been run. */
+  telegram: TelegramBridge | null;
   close(): Promise<void>;
 }
 
-export async function startServer(paths: Paths, opts: AppOptions & { port?: number } = {}): Promise<StartedServer> {
+export async function startServer(
+  paths: Paths,
+  opts: AppOptions & { port?: number; telegram?: boolean } = {},
+): Promise<StartedServer> {
   const token = loadToken(paths);
   const { app, crew, scheduler, terminals } = createApp(paths, token, opts);
   const port = opts.port ?? 4747;
@@ -470,6 +477,17 @@ export async function startServer(paths: Paths, opts: AppOptions & { port?: numb
   });
   // Only once the port is ours: CLI commands and a second `crewbase start` open the same DB while a server may be running.
   crew.store.failOrphanedRuns();
+  let telegram: TelegramBridge | null = null;
+  const telegramConfig = opts.telegram === false ? null : loadTelegramConfig(paths);
+  if (telegramConfig) {
+    telegram = new TelegramBridge(crew, {
+      api: createTelegramApi(telegramConfig.token),
+      allowedUserIds: telegramConfig.allowedUserIds,
+      links: telegramConfig.links,
+      onLinksChanged: (links) => updateTelegramFile(paths, { links }),
+    });
+    telegram.start();
+  }
   const address = server.address();
   const actualPort = typeof address === "object" && address ? address.port : port;
   return {
@@ -478,13 +496,16 @@ export async function startServer(paths: Paths, opts: AppOptions & { port?: numb
     token,
     crew,
     scheduler,
-    close: () =>
-      new Promise<void>((resolve) => {
+    telegram,
+    close: async () => {
+      await telegram?.stop();
+      await new Promise<void>((resolve) => {
         terminals.closeAll();
         scheduler.stop();
         crew.close();
         server.close(() => resolve());
         (server as any).closeAllConnections?.();
-      }),
+      });
+    },
   };
 }

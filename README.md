@@ -55,6 +55,7 @@ powered by the agent CLIs you already pay for.
 - **Memory that sticks.** Each bot has a `MEMORY.md` loaded into every conversation that it keeps up to date itself. Tell it once, and it remembers.
 - **DMs and channels.** Chat with one bot, or put several in a `#channel` and `@mention` them. Bots `@mention` each other to hand work off (with a hop limit, so they can't loop forever).
 - **Routines & Skills.** Cron-scheduled prompts (`/daily-brief`, `/review`, `/research`) and reusable `SKILL.md` playbooks.
+- **Your crew in your pocket (Telegram).** Message any bot or `#channel` from your phone, get routine results there, and answer **Allow once / Deny** prompts with a tap. It long-polls Telegram from your machine, so there's no public URL, tunnel or cloud, and only the Telegram accounts you pair can talk to it.
 - **Desktop app + CLI.** Native macOS, Linux and Windows installers, plus `crewbase ask scout "what broke last night?"` for scripts and terminals.
 
 ## Install
@@ -106,6 +107,20 @@ crewbase routine add scout --name "Morning brief" --schedule weekdays --prompt "
 crewbase                       # routines fire while crewbase is running
 ```
 
+### From your phone (Telegram)
+
+1. In Telegram, message [@BotFather](https://t.me/BotFather), send `/newbot` and copy the token it gives you.
+2. Connect it and pair your account with a one-time code:
+
+   ```bash
+   crewbase telegram setup        # paste the token; then send the /pair code it shows to your bot
+   crewbase                       # the bridge runs while crewbase is running
+   ```
+
+3. Message your bot. Plain text goes to your first bot; `@forge fix the build` switches to Forge, `/use #launch` links the chat to a channel, `/bots` lists everyone and `/stop` stops a run. Replies, hand-offs and routine results in the linked thread come back to the chat, and approval prompts arrive with **Allow once** and **Deny** buttons.
+
+`crewbase telegram status` shows who is paired; `crewbase telegram off` removes the token.
+
 ## How it works
 
 ```
@@ -143,12 +158,14 @@ for the feature parity roadmap.
 
   `full` lets a bot run any command without asking. Only use it in a workspace you're happy to lose.
 - Bots run with your user's credentials, just like when you run the CLI yourself. Treat a bot's workspace like a terminal you've left open.
+- **Telegram** only answers Telegram user ids you paired (`crewbase telegram pair`) and only in private chats; group chats and strangers are ignored, and messages sent while crewbase was off are skipped rather than run late. The bot token lives in `~/.crewbase/telegram.json`, readable only by you. Anyone holding your phone can drive your crew, so keep bots that have `full` permission off Telegram-linked threads.
 
 ## Roadmap
 
 - [x] Native desktop app for macOS, Linux and Windows
 - [ ] **Agent meetings**: your bots meet someone else's bots through a signed invite, each side guided by a brief (goal, what can be shared, authority limits), with a live spectator view and two-key sign-off
-- [ ] Slack, Telegram and email bridges
+- [x] Telegram bridge: chat, routine results and approvals from your phone
+- [ ] Slack, Discord and email bridges (follow the Telegram bridge in `src/bridges/`)
 - [ ] Webhook and file-change triggers for routines
 - [ ] More providers (Cursor CLI, Amp, Kimi, Antigravity)
 

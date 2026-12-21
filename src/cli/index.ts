@@ -10,6 +10,7 @@ import { detectProviders } from "../providers/index.js";
 import { loadToken, startServer, VERSION } from "../server/app.js";
 import { parseArgs, str } from "./args.js";
 import { seedDemo } from "./demo.js";
+import { telegramCommand } from "./telegram.js";
 
 const HELP = `crewbase ${VERSION} — your AI crew, on the subscriptions you already pay for
 
@@ -25,6 +26,7 @@ Usage
   crewbase routines                             list routines
   crewbase routine add <handle> --name N --schedule "0 9 * * 1-5" --prompt "..."
   crewbase url                                  print the dashboard URL (with token)
+  crewbase telegram setup|pair|allow|status|off talk to your crew from Telegram
 
 Data lives in ~/.crewbase (set CREWBASE_HOME to change it).`;
 
@@ -60,6 +62,7 @@ async function start(flags: Record<string, string | boolean>, demo = false): Pro
   console.log(
     `  Agents     ${providers.map((p) => `${p.installed ? "✓" : "✗"} ${p.label}`).join("   ")}\n`,
   );
+  if (server.telegram) console.log(`  Telegram   on (message your bot to reach the crew)\n`);
   if (flags.open !== false) openBrowser(link);
   const shutdown = async () => {
     console.log("\n  Stopping crewbase…");
@@ -202,6 +205,8 @@ async function main(): Promise<void> {
         }
       });
     }
+    case "telegram":
+      return telegramCommand(resolvePaths(), positionals);
     case "help":
     case "--help":
     case "-h":
