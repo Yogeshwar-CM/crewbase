@@ -13,6 +13,18 @@ export interface RoutineInput {
 
 export type RoutineView = Routine & { nextRunAt: string | null };
 
+export interface ScheduleEntry {
+  routineId: string;
+  botId: string;
+  name: string;
+  at: string;
+  /** "upcoming" for a planned run, otherwise the status of a run that happened. */
+  status: "upcoming" | "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  runId: string | null;
+}
+
+const MAX_ENTRIES_PER_ROUTINE = 500;
+
 const ALIASES: Record<string, string> = {
   hourly: "0 * * * *",
   daily: "0 9 * * *",
@@ -66,6 +78,47 @@ export class Scheduler {
   view(routine: Routine): RoutineView {
     const next = this.jobs.get(routine.id)?.nextRun();
     return { ...routine, nextRunAt: next ? next.toISOString() : null };
+  }
+
+  /**
+   * Past routine runs and planned runs between two instants, for the calendar.
+   * Planned runs start from now, so a missed slot never shows as upcoming.
+   */
+  schedule(from: Date, to: Date, now = new Date()): ScheduleEntry[] {
+    if (!(from < to)) throw new UserError("`from` must be before `to`.");
+    if (to.getTime() - from.getTime() > 92 * 86_400_000) throw new UserError("Ask for at most 92 days at a time.");
+    const routines = this.crew.store.listRoutines();
+    const byId = new Map(routines.map((r) => [r.id, r]));
+    const entries: ScheduleEntry[] = [];
+
+    const past = this.crew.store.db
+      .prepare(
+        "select id, routine_id, status, started_at from runs where routine_id is not null and started_at >= ? and started_at < ? order by started_at",
+      )
+      .all(from.toISOString(), to.toISOString()) as Array<{ id: string; routine_id: string; status: ScheduleEntry["status"]; started_at: string }>;
+    for (const run of past) {
+      const routine = byId.get(run.routine_id);
+      if (!routine) continue;
+      entries.push({ routineId: routine.id, botId: routine.botId, name: routine.name, at: run.started_at, status: run.status, runId: run.id });
+    }
+
+    const start = from > now ? from : now;
+    if (start < to) {
+      for (const routine of routines) {
+        if (!routine.enabled) continue;
+        const job = new Cron(routine.schedule, { paused: true });
+        try {
+          let cursor: Date | null = job.nextRun(start);
+          for (let i = 0; cursor && cursor < to && i < MAX_ENTRIES_PER_ROUTINE; i++) {
+            entries.push({ routineId: routine.id, botId: routine.botId, name: routine.name, at: cursor.toISOString(), status: "upcoming", runId: null });
+            cursor = job.nextRun(cursor);
+          }
+        } finally {
+          job.stop();
+        }
+      }
+    }
+    return entries.sort((a, b) => a.at.localeCompare(b.at));
   }
 
   list(): RoutineView[] {

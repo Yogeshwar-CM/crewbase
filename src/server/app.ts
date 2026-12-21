@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve, type ServerType } from "@hono/node-server";
@@ -7,7 +7,9 @@ import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import type { Paths } from "../core/paths.js";
 import { Crew, NotFound, UserError, type CrewOptions } from "../engine/crew.js";
+import { listLibrary, mimeOf, resolveLibraryFile, type LibraryKind } from "../engine/library.js";
 import { readMemory, writeMemory } from "../engine/memory.js";
+import { usageSummary } from "../engine/usage.js";
 import { Scheduler } from "../engine/scheduler.js";
 import { SKILL_NAME } from "../engine/skills.js";
 import { botHome } from "../core/paths.js";
@@ -345,6 +347,54 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
       off();
     }),
   );
+
+  // --- Mission control: usage, library, schedule ---
+  app.get("/api/usage", (c) =>
+    c.json(
+      usageSummary(crew.store, {
+        days: Number(c.req.query("days") ?? 30) || 30,
+        offsetMinutes: Number(c.req.query("offset") ?? 0) || 0,
+      }),
+    ),
+  );
+
+  const LIBRARY_KINDS = new Set(["image", "document", "code", "spreadsheet", "media", "other"]);
+  app.get("/api/library", (c) => {
+    const kind = c.req.query("kind");
+    if (kind && !LIBRARY_KINDS.has(kind)) throw new UserError("Unknown file kind.");
+    return c.json(
+      listLibrary(crew.store, {
+        botId: c.req.query("bot") || undefined,
+        kind: (kind as LibraryKind) || undefined,
+        q: c.req.query("q") || undefined,
+        limit: Number(c.req.query("limit") ?? 500) || 500,
+      }),
+    );
+  });
+
+  app.get("/api/library/raw", (c) => {
+    const bot = crew.requireBot(c.req.query("bot") ?? "");
+    const file = resolveLibraryFile(bot, c.req.query("path") ?? "");
+    if (!file) throw new NotFound("That file isn't in the bot's workspace.");
+    const stat = statSync(file);
+    if (stat.size > 50 * 1024 * 1024) throw new UserError("That file is over 50 MB; open it from the Files pane instead.");
+    return new Response(readFileSync(file) as unknown as BodyInit, {
+      headers: {
+        "content-type": mimeOf(file),
+        "content-length": String(stat.size),
+        "x-content-type-options": "nosniff",
+        "content-security-policy": "default-src 'none'; sandbox",
+        "cache-control": "no-store",
+      },
+    });
+  });
+
+  app.get("/api/schedule", (c) => {
+    const from = new Date(c.req.query("from") ?? "");
+    const to = new Date(c.req.query("to") ?? "");
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) throw new UserError("Give `from` and `to` as ISO dates.");
+    return c.json(scheduler.schedule(from, to));
+  });
 
   // --- Workspace inspection (files, git diff, GitHub PRs) ---
   app.get("/api/workspace/files", (c) => {

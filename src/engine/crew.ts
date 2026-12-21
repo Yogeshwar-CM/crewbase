@@ -601,6 +601,7 @@ export class Crew {
     const reply = this.store.addMessage({ threadId: thread.id, role: "bot", botId: bot.id, text: "", runId: queued.id });
     this.bus.emit({ type: "message.created", message: reply });
     let run = this.store.updateRun(queued.id, { status: "running", messageId: reply.id, sessionId })!;
+    this.store.setRunEngine(queued.id, engine.provider, engine.model ?? null);
     this.bus.emit({ type: "run.updated", run });
 
     let seq = 0;
