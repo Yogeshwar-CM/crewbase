@@ -133,6 +133,7 @@ export class TelegramBridge {
   private loop: Promise<void> | null = null;
   private unsubscribe: (() => void) | null = null;
   private warned = new Set<number>();
+  private conflictLogged = false;
   private reported = new Set<string>();
   private approvalMessages = new Map<string, { chatId: number; messageId: number; text: string }[]>();
   /** Approvals whose prompt is still being sent, and how they ended if they ended meanwhile. */
@@ -146,8 +147,11 @@ export class TelegramBridge {
     private crew: Crew,
     private opts: TelegramBridgeOptions,
   ) {
-    this.links = new Map(Object.entries(opts.links ?? {}));
     this.allowed = new Set(opts.allowedUserIds);
+    // A private chat's id is the user's id: drop links of anyone no longer on the allowlist.
+    const links = Object.entries(opts.links ?? {});
+    this.links = new Map(links.filter(([chat]) => this.allowed.has(Number(chat))));
+    if (this.links.size !== links.length) this.saveLinks();
     this.pollTimeoutSec = opts.pollTimeoutSec ?? 25;
     this.retryDelayMs = opts.retryDelayMs ?? 3000;
     this.maxMessageAgeSec = opts.maxMessageAgeSec ?? 600;
@@ -163,9 +167,7 @@ export class TelegramBridge {
     this.running = true;
     this.startedAt = Math.floor(Date.now() / 1000);
     this.abort = new AbortController();
-    this.unsubscribe = this.crew.bus.on((event) => {
-      this.onBusEvent(event).catch((e) => this.log(`Telegram send failed: ${errorText(e)}`));
-    });
+    this.attach();
     this.loop = this.pollLoop();
   }
 
@@ -199,6 +201,7 @@ export class TelegramBridge {
           { offset: this.offset, timeout: this.pollTimeoutSec, allowed_updates: ["message", "callback_query"] },
           this.abort?.signal,
         );
+        this.conflictLogged = false;
         for (const update of updates ?? []) {
           this.offset = Math.max(this.offset, update.update_id + 1);
           await this.handleUpdate(update).catch((e) => this.log(`Couldn't handle a Telegram update: ${errorText(e)}`));
@@ -211,7 +214,10 @@ export class TelegramBridge {
           break;
         }
         if (e instanceof TelegramError && e.code === 409) {
-          this.log("Another program is reading this Telegram bot's messages. Stop it, or use a separate bot for crewbase.");
+          if (!this.conflictLogged) {
+            this.conflictLogged = true;
+            this.log("Another program is reading this Telegram bot's messages. Stop it, or use a separate bot for crewbase.");
+          }
         } else {
           this.log(`Telegram poll failed: ${errorText(e)}. Retrying.`);
         }
@@ -229,13 +235,14 @@ export class TelegramBridge {
 
   private async handleMessage(msg: TgMessage): Promise<void> {
     if (!msg.from || msg.chat.type !== "private") return;
-    if (this.startedAt && msg.date < this.startedAt - this.maxMessageAgeSec) {
+    if (msg.date < Math.floor(Date.now() / 1000) - this.maxMessageAgeSec) {
       this.log(`Skipped a Telegram message from ${new Date(msg.date * 1000).toISOString()} (sent while crewbase was off).`);
       return;
     }
     const chatId = msg.chat.id;
     if (!this.allowed.has(msg.from.id)) {
       if (!this.warned.has(msg.from.id)) {
+        if (this.warned.size >= 1000) this.warned.clear();
         this.warned.add(msg.from.id);
         this.log(`Ignored a message from Telegram user ${msg.from.id}, who isn't on the allowlist.`);
         await this.send(
@@ -351,13 +358,19 @@ export class TelegramBridge {
   }
 
   private async handleCallback(cb: TgCallbackQuery): Promise<void> {
-    if (!this.allowed.has(cb.from.id)) {
+    if (!this.allowed.has(cb.from.id) || cb.message?.chat.type !== "private") {
       await this.opts.api("answerCallbackQuery", { callback_query_id: cb.id, text: "You're not allowed to answer this." }).catch(() => undefined);
       return;
     }
     const match = APPROVAL_DATA.exec(cb.data ?? "");
     if (!match) {
       await this.opts.api("answerCallbackQuery", { callback_query_id: cb.id }).catch(() => undefined);
+      return;
+    }
+    // Only the chat the prompt was sent to can answer it, whatever the button data claims.
+    const sentTo = this.approvalMessages.get(match[1]) ?? [];
+    if (!sentTo.some((m) => m.chatId === cb.message?.chat.id)) {
+      await this.opts.api("answerCallbackQuery", { callback_query_id: cb.id, text: "That request was already handled." }).catch(() => undefined);
       return;
     }
     let answer: string;
@@ -455,7 +468,7 @@ export class TelegramBridge {
 
   private chatsFor(threadId: string): number[] {
     const chats: number[] = [];
-    for (const [chat, thread] of this.links) if (thread === threadId) chats.push(Number(chat));
+    for (const [chat, thread] of this.links) if (thread === threadId && this.allowed.has(Number(chat))) chats.push(Number(chat));
     return chats;
   }
 

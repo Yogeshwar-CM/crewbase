@@ -478,7 +478,13 @@ export async function startServer(
   // Only once the port is ours: CLI commands and a second `crewbase start` open the same DB while a server may be running.
   crew.store.failOrphanedRuns();
   let telegram: TelegramBridge | null = null;
-  const telegramConfig = opts.telegram === false ? null : loadTelegramConfig(paths);
+  let telegramConfig: ReturnType<typeof loadTelegramConfig> = null;
+  try {
+    telegramConfig = opts.telegram === false ? null : loadTelegramConfig(paths);
+  } catch (e) {
+    // A broken telegram.json shouldn't keep the dashboard from starting.
+    console.error(`  [telegram] ${(e as Error).message} The Telegram bridge is off.`);
+  }
   if (telegramConfig) {
     telegram = new TelegramBridge(crew, {
       api: createTelegramApi(telegramConfig.token),

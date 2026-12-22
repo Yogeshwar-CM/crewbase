@@ -35,10 +35,7 @@ export function loadTelegramConfig(paths: Paths): TelegramConfig | null {
   }
   const token = envToken || saved.token?.trim();
   if (!token) return null;
-  const envIds = (process.env.CREWBASE_TELEGRAM_ALLOW ?? "")
-    .split(",")
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isSafeInteger(n) && n > 0);
+  const envIds = envAllowedUserIds();
   const savedIds = Array.isArray(saved.allowedUserIds)
     ? saved.allowedUserIds.filter((n): n is number => Number.isSafeInteger(n) && n > 0)
     : [];
@@ -47,6 +44,30 @@ export function loadTelegramConfig(paths: Paths): TelegramConfig | null {
     allowedUserIds: [...new Set([...savedIds, ...envIds])],
     links: saved.links && typeof saved.links === "object" ? { ...saved.links } : {},
   };
+}
+
+/** Only what is saved in the file, without anything from the environment. */
+export function readTelegramFile(paths: Paths): Partial<TelegramConfig> {
+  const file = telegramConfigPath(paths);
+  if (!existsSync(file)) return {};
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as Partial<TelegramConfig>;
+  } catch {
+    throw new Error(`${file} is not valid JSON. Fix it or run \`crewbase telegram off\` and set it up again.`);
+  }
+}
+
+/** User ids allowed by the file alone (not CREWBASE_TELEGRAM_ALLOW). */
+export function savedAllowedUserIds(paths: Paths): number[] {
+  const ids = readTelegramFile(paths).allowedUserIds;
+  return Array.isArray(ids) ? ids.filter((n): n is number => Number.isSafeInteger(n) && n > 0) : [];
+}
+
+export function envAllowedUserIds(): number[] {
+  return (process.env.CREWBASE_TELEGRAM_ALLOW ?? "")
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isSafeInteger(n) && n > 0);
 }
 
 export function saveTelegramConfig(paths: Paths, config: TelegramConfig): void {

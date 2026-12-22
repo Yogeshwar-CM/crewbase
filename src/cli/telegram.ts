@@ -3,11 +3,15 @@ import { createInterface } from "node:readline/promises";
 import type { Paths } from "../core/paths.js";
 import { createTelegramApi, TelegramError, type TelegramApi, type TgUpdate, type TgUser } from "../bridges/telegram.js";
 import {
+  envAllowedUserIds,
   isTelegramToken,
   loadTelegramConfig,
+  readTelegramFile,
   removeTelegramConfig,
   saveTelegramConfig,
+  savedAllowedUserIds,
   telegramConfigPath,
+  updateTelegramFile,
   type TelegramConfig,
 } from "../bridges/telegram-config.js";
 
@@ -37,6 +41,15 @@ function describeUser(user: TgUser): string {
   return name ? `${name} (${user.id})` : String(user.id);
 }
 
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/** An 8-character one-time code without look-alike characters (0/O, 1/I/L). */
+export function pairingCode(): string {
+  let code = "";
+  for (let i = 0; i < 8; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return code;
+}
+
 /** Waits for `/pair <code>` in a private chat and returns who sent it. */
 export async function waitForPairing(api: TelegramApi, code: string, timeoutMs: number): Promise<TgUser | null> {
   const deadline = Date.now() + timeoutMs;
@@ -48,7 +61,7 @@ export async function waitForPairing(api: TelegramApi, code: string, timeoutMs: 
       offset = Math.max(offset, u.update_id + 1);
       const m = u.message;
       if (!m?.from || m.chat.type !== "private") continue;
-      if (m.text?.trim() === `/pair ${code}`) {
+      if (m.text?.trim().toUpperCase() === `/PAIR ${code.toUpperCase()}`) {
         // Acknowledge what we read so the server doesn't process it again.
         await api("getUpdates", { offset, timeout: 0 }).catch(() => undefined);
         await api("sendMessage", { chat_id: m.chat.id, text: "Paired. Your crew will answer here while crewbase is running." }).catch(
@@ -77,7 +90,7 @@ function parseUserId(value: string | undefined): number {
 async function pair(paths: Paths, config: TelegramConfig): Promise<void> {
   const api = createTelegramApi(config.token);
   const me = await api<TgUser>("getMe");
-  const code = String(randomInt(100000, 1000000));
+  const code = pairingCode();
   console.log(`\nIn Telegram, open https://t.me/${me.username} and send:\n\n    /pair ${code}\n`);
   console.log("Waiting up to 3 minutes… (stop `crewbase` first if it's running, it reads the same messages)");
   let user: TgUser | null;
@@ -93,9 +106,8 @@ async function pair(paths: Paths, config: TelegramConfig): Promise<void> {
     console.log("No pairing message arrived. Run `crewbase telegram pair` to try again.");
     return;
   }
-  const latest = requireConfig(paths);
-  const allowedUserIds = [...new Set([...latest.allowedUserIds, user.id])];
-  saveTelegramConfig(paths, { ...latest, allowedUserIds });
+  // Only the file changes: nothing from the environment (token or ids) is written to disk.
+  updateTelegramFile(paths, { allowedUserIds: [...new Set([...savedAllowedUserIds(paths), user.id])] });
   console.log(`Paired with ${describeUser(user)}. Start crewbase and message your bot.`);
 }
 
@@ -112,27 +124,32 @@ export async function telegramCommand(paths: Paths, positionals: string[]): Prom
         if (e instanceof TelegramError && e.code === 401) throw new Error("Telegram didn't accept that token. Copy it again from @BotFather.");
         throw e;
       }
-      const existing = loadTelegramConfig(paths);
-      const config: TelegramConfig = { token, allowedUserIds: existing?.allowedUserIds ?? [], links: existing?.links ?? {} };
+      const saved = readTelegramFile(paths);
+      const config: TelegramConfig = {
+        token,
+        allowedUserIds: savedAllowedUserIds(paths),
+        links: saved.links && typeof saved.links === "object" ? saved.links : {},
+      };
       saveTelegramConfig(paths, config);
       console.log(`Connected @${me.username}. Saved to ${telegramConfigPath(paths)} (readable only by you).`);
-      if (!config.allowedUserIds.length) await pair(paths, config);
+      if (!config.allowedUserIds.length && !envAllowedUserIds().length) await pair(paths, config);
       return;
     }
     case "pair":
       return pair(paths, requireConfig(paths));
     case "allow": {
-      const config = requireConfig(paths);
+      requireConfig(paths);
       const id = parseUserId(arg);
-      saveTelegramConfig(paths, { ...config, allowedUserIds: [...new Set([...config.allowedUserIds, id])] });
+      updateTelegramFile(paths, { allowedUserIds: [...new Set([...savedAllowedUserIds(paths), id])] });
       console.log(`Telegram user ${id} can now talk to your crew. Restart crewbase if it's running.`);
       return;
     }
     case "revoke": {
-      const config = requireConfig(paths);
+      requireConfig(paths);
       const id = parseUserId(arg);
-      saveTelegramConfig(paths, { ...config, allowedUserIds: config.allowedUserIds.filter((u) => u !== id) });
+      updateTelegramFile(paths, { allowedUserIds: savedAllowedUserIds(paths).filter((u) => u !== id) });
       console.log(`Removed ${id}. Restart crewbase if it's running.`);
+      if (envAllowedUserIds().includes(id)) console.log(`${id} is still allowed by CREWBASE_TELEGRAM_ALLOW in your environment.`);
       return;
     }
     case "status": {
