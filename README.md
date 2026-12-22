@@ -52,6 +52,7 @@ powered by the agent CLIs you already pay for.
 - **Multi-session side-by-side.** Run multiple bot DMs and `#channels` simultaneously in the same window (`⌘`-click or click the split button on any bot/channel in the sidebar).
 - **Git Diff, Files, PRs & Terminal built in.** Inspect working/staged diffs with line numbers, browse workspace files, view GitHub PRs with CI checks and diffs (via `gh`), send any file/diff/PR straight to a bot with one click, and run commands in live integrated terminals.
 - **Bots with a job.** Give each bot a name, a generated character, a job description, provider, model and permission level. Every bot gets its own workspace folder.
+- **Backup model.** Give a bot a second CLI or model, like Codex behind Claude Code. When the main one reports a usage or rate limit or is overloaded, the turn is answered on the backup and the thread says so. A turn that already ran tools is never replayed, so nothing happens twice.
 - **Memory that sticks.** Each bot has a `MEMORY.md` loaded into every conversation that it keeps up to date itself. Tell it once, and it remembers.
 - **DMs and channels.** Chat with one bot, or put several in a `#channel` and `@mention` them. Bots `@mention` each other to hand work off (with a hop limit, so they can't loop forever).
 - **Routines & Skills.** Cron-scheduled prompts (`/daily-brief`, `/review`, `/research`) and reusable `SKILL.md` playbooks.
@@ -101,7 +102,7 @@ npx crewbase demo
 ### From the terminal
 
 ```bash
-crewbase bot add scout --provider claude --job "Watches my repos and summarizes what changed"
+crewbase bot add scout --provider claude --job "Watches my repos and summarizes what changed" --backup codex
 crewbase ask scout "what changed in ~/code/api this week?"
 crewbase routine add scout --name "Morning brief" --schedule weekdays --prompt "/daily-brief"
 crewbase                       # routines fire while crewbase is running

@@ -21,7 +21,7 @@ Usage
   crewbase bots                                 list bots
   crewbase bot add <handle> --provider claude|codex|gemini|opencode --job "..."
                    [--name N] [--emoji E] [--model M] [--permission read-only|workspace|full]
-                   [--workspace DIR]
+                   [--workspace DIR] [--backup codex|claude:sonnet]
   crewbase ask <handle> <message...>            message a bot and print its reply
   crewbase routines                             list routines
   crewbase routine add <handle> --name N --schedule "0 9 * * 1-5" --prompt "..."
@@ -33,6 +33,13 @@ Data lives in ~/.crewbase (set CREWBASE_HOME to change it).`;
 function openBrowser(url: string): void {
   const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
   execFile(cmd, [url], () => undefined);
+}
+
+/** `--backup codex` or `--backup claude:sonnet` -> a backup engine. */
+function parseBackup(value: string | undefined): { provider: ProviderId; model: string | null } | undefined {
+  if (!value) return undefined;
+  const [provider, ...model] = value.split(":");
+  return { provider: provider.trim() as ProviderId, model: model.join(":").trim() || null };
 }
 
 function fail(message: string): never {
@@ -131,6 +138,7 @@ async function main(): Promise<void> {
             emoji: str(flags, "emoji"),
             model: str(flags, "model"),
             permission: str(flags, "permission") as PermissionLevel | undefined,
+            backup: parseBackup(str(flags, "backup")),
             workspace: str(flags, "workspace"),
           });
           console.log(`Created ${bot.emoji} @${bot.handle} on ${bot.provider}. Workspace: ${bot.workspace}`);

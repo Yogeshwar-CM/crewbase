@@ -43,6 +43,16 @@ async function handleTurn(prompt) {
     setTimeout(() => process.exit(42), 50);
     return;
   }
+  if (prompt.includes("MOCK_LIMIT") && process.env.CREWBASE_MOCK_MODEL !== "spare") {
+    if (prompt.includes("MOCK_LIMIT_AFTER_TOOL")) {
+      out({ type: "tool", id: "w1", name: "Write", input: { file_path: "notes.md" } });
+      await sleep(10);
+    }
+    out({ type: "error", message: "You've hit your usage limit. It resets at 5pm." });
+    out({ type: "result", text: "", is_error: true, input_tokens: prompt.length, output_tokens: 0 });
+    running = false;
+    return;
+  }
   if (prompt.includes("MOCK_FAIL")) {
     out({ type: "error", message: "mock agent failed on purpose" });
     out({ type: "result", text: "", is_error: true, input_tokens: prompt.length, output_tokens: 0 });
@@ -161,6 +171,7 @@ export class MockWarmSession implements WarmSession {
     mkdirSync(spec.cwd, { recursive: true });
     this.sessionId = spec.sessionId;
     const env: Record<string, string> = spec.sessionId ? { CREWBASE_MOCK_SESSION: spec.sessionId } : {};
+    if (spec.model) env.CREWBASE_MOCK_MODEL = spec.model;
 
     this.child = spawnDetached(process.execPath, ["-e", WARM_MOCK_SCRIPT], {
       cwd: spec.cwd,

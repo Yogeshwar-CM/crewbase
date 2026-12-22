@@ -2,6 +2,12 @@ export type ProviderId = "claude" | "codex" | "gemini" | "opencode" | "mock";
 
 export type PermissionLevel = "read-only" | "workspace" | "full";
 
+/** The CLI and model a run uses. */
+export interface BotEngine {
+  provider: ProviderId;
+  model: string | null;
+}
+
 export interface Bot {
   id: string;
   handle: string;
@@ -13,6 +19,8 @@ export interface Bot {
   permission: PermissionLevel;
   workspace: string;
   skills: string[];
+  /** Used for a turn when the main provider reports a usage or rate limit, or is overloaded. */
+  backup: BotEngine | null;
   createdAt: string;
 }
 

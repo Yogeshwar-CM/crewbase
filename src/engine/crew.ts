@@ -8,6 +8,7 @@ import type {
   ApprovalDecision,
   ApprovalRequest,
   Bot,
+  BotEngine,
   Message,
   PermissionLevel,
   ProviderId,
@@ -15,6 +16,7 @@ import type {
   Thread,
 } from "../core/types.js";
 import { getProvider } from "../providers/index.js";
+import { engineLabel, isLimitError } from "./limits.js";
 import { ensureMemory, memoryFile, readMemory } from "./memory.js";
 import { buildSystemPrompt, buildUserPrompt, extractMentions } from "./prompt.js";
 import { KeyedQueue } from "./queue.js";
@@ -51,6 +53,8 @@ export interface BotInput {
   permission?: PermissionLevel;
   workspace?: string | null;
   skills?: string[];
+  /** A second CLI/model to answer with when the main one hits a usage or rate limit. */
+  backup?: { provider: ProviderId; model?: string | null } | null;
 }
 
 export class UserError extends Error {
@@ -69,6 +73,8 @@ interface Trigger {
   hops: number;
   routineId?: string;
   triggerMessageId?: string;
+  /** Set when this turn runs on the bot's backup engine. */
+  engine?: BotEngine;
 }
 
 interface PendingApproval {
@@ -137,6 +143,23 @@ export class Crew {
     if (input.permission !== undefined && !PERMISSIONS.includes(input.permission)) {
       throw new UserError(`Permission must be one of ${PERMISSIONS.join(", ")}.`);
     }
+    if (input.backup) {
+      if (!PROVIDER_IDS.includes(input.backup.provider)) {
+        throw new UserError(`The backup provider must be one of ${PROVIDER_IDS.join(", ")}.`);
+      }
+    }
+  }
+
+  private normalizeBackup(
+    backup: BotInput["backup"],
+    main: { provider: ProviderId; model: string | null },
+  ): BotEngine | null {
+    if (!backup) return null;
+    const engine: BotEngine = { provider: backup.provider, model: backup.model?.trim() || null };
+    if (engine.provider === main.provider && engine.model === main.model) {
+      throw new UserError("The backup has to differ from the bot's main provider or model.");
+    }
+    return engine;
   }
 
   createBot(input: BotInput): Bot {
@@ -158,6 +181,7 @@ export class Crew {
       permission: input.permission ?? "workspace",
       workspace,
       skills: input.skills ?? this.skills.list().map((s) => s.name),
+      backup: this.normalizeBackup(input.backup, { provider: input.provider, model: input.model?.trim() || null }),
     });
     const dm = this.store.createThread("dm", bot.handle, [bot.id]);
     this.bus.emit({ type: "bot.updated", bot });
@@ -179,6 +203,11 @@ export class Crew {
     if (patch.model !== undefined) next.model = patch.model?.trim() || null;
     if (patch.permission !== undefined) next.permission = patch.permission;
     if (patch.skills !== undefined) next.skills = patch.skills;
+    if (patch.backup !== undefined || patch.provider !== undefined || patch.model !== undefined) {
+      const main = { provider: next.provider ?? current.provider, model: next.model !== undefined ? next.model : current.model };
+      const backup = patch.backup !== undefined ? patch.backup : current.backup;
+      next.backup = this.normalizeBackup(backup, main);
+    }
     if (patch.workspace !== undefined && patch.workspace?.trim()) {
       mkdirSync(patch.workspace.trim(), { recursive: true });
       next.workspace = patch.workspace.trim();
@@ -466,8 +495,9 @@ export class Crew {
       // Never fall back to the main workspace: the user asked for this session to stay out of it.
       throw new Error("This session's isolated copy no longer exists. Start a new session to continue.");
     }
-    const provider = getProvider(bot.provider);
-    const sessionId = this.store.getSession(bot.id, thread.id, bot.provider) ?? null;
+    const engine: BotEngine = t.engine ?? { provider: bot.provider, model: bot.model };
+    const provider = getProvider(engine.provider);
+    const sessionId = this.store.getSession(bot.id, thread.id, engine.provider) ?? null;
     const home = botHome(this.paths, bot.handle);
     const crew = this.store.listBots();
     const members = thread.kind === "channel" ? crew.filter((b) => thread.botIds.includes(b.id)) : crew;
@@ -507,14 +537,16 @@ export class Crew {
       if (m) this.bus.emit({ type: "message.updated", message: m });
     };
 
+    let didWork = false;
     const handle = this.warm.run(
-      `${bot.id}:${thread.id}`,
+      // The backup gets its own warm process, so the main one survives for the next turn.
+      `${bot.id}:${thread.id}${t.engine ? ":backup" : ""}`,
       provider,
       {
         prompt: buildUserPrompt(ctx),
         systemPrompt: buildSystemPrompt(ctx),
         cwd: thread.worktreePath ?? bot.workspace,
-        model: bot.model,
+        model: engine.model,
         permission: bot.permission,
         sessionId,
         extraDirs: [home],
@@ -532,7 +564,8 @@ export class Crew {
           if (event.type === "done") return;
           this.store.appendRunEvent(queued.id, seq++, event);
           this.bus.emit({ type: "run.event", runId: queued.id, event });
-          if (event.type === "session") this.store.setSession(bot.id, thread.id, bot.provider, event.sessionId);
+          if (event.type === "session") this.store.setSession(bot.id, thread.id, engine.provider, event.sessionId);
+          if (event.type === "tool") didWork = true;
           if (event.type === "text") {
             const isDelta = event.delta ?? DELTA_PROVIDERS.has(provider.id);
             liveText = isDelta ? liveText + event.text : liveText ? `${liveText}\n\n${event.text}` : event.text;
@@ -572,6 +605,21 @@ export class Crew {
     })!;
     this.bus.emit({ type: "run.updated", run });
 
+    if (!result.ok && !result.cancelled && !t.engine && bot.backup && isLimitError(result.error)) {
+      if (didWork) {
+        // It may have edited files or run commands already; replaying the prompt could do that twice.
+        this.note(
+          thread.id,
+          `${engineLabel(engine)} hit a limit after @${bot.handle} had started working, so I didn't rerun it on the backup. Ask again to continue on ${engineLabel(bot.backup)}.`,
+        );
+        return run;
+      }
+      this.note(thread.id, `↪ ${engineLabel(engine)} hit a limit, so @${bot.handle} is answering on its backup, ${engineLabel(bot.backup)}.`);
+      const retry = this.store.createRun({ botId: bot.id, threadId: thread.id, routineId: t.routineId ?? null });
+      this.bus.emit({ type: "run.updated", run: retry });
+      return this.execute(retry, { ...t, engine: bot.backup }).catch((e) => this.failRun(retry, e));
+    }
+
     if (result.ok && thread.kind === "channel" && result.text && t.hops < this.opts.maxHops) {
       const busy = new Set(
         this.store
@@ -585,6 +633,11 @@ export class Crew {
       }
     }
     return run;
+  }
+
+  private note(threadId: string, text: string): void {
+    const message = this.store.addMessage({ threadId, role: "system", text });
+    this.bus.emit({ type: "message.created", message });
   }
 
   /** Waits for every run in a list (CLI helper). */
