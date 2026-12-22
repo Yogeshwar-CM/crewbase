@@ -25,6 +25,8 @@ import { ProviderBadge } from "./ProviderBadge";
 
 interface BotSettingsDrawerProps {
   bot: Bot | null;
+  /** Defaults to whether a bot is given; a parent can pass false to play the closing animation. */
+  open?: boolean;
   onClose: () => void;
   providers: ProviderInfo[];
   skills: Skill[];
@@ -41,6 +43,7 @@ const PERMISSION_OPTIONS: { id: PermissionLevel; label: string; desc: string }[]
 
 export function BotSettingsDrawer({
   bot,
+  open,
   onClose,
   providers,
   skills,
@@ -184,7 +187,7 @@ export function BotSettingsDrawer({
 
   return (
     <Drawer
-      open={Boolean(bot)}
+      open={open ?? Boolean(bot)}
       onClose={onClose}
       title={
         <div className="flex items-center gap-2">

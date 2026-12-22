@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { CloseIcon } from "./Icons";
+import { usePresence } from "./ui";
 
 interface ModalProps {
   open: boolean;
@@ -30,11 +31,14 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  const mounted = usePresence(open, 160);
+  if (!mounted) return null;
+  const state = open ? "open" : "closed";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]"
+      data-state={state}
+      className="overlay-motion fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -43,7 +47,8 @@ export function Modal({
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-xl bg-surface border border-border-default overflow-hidden`}
+        data-state={state}
+        className={`dialog-motion w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-xl bg-surface border border-border-default overflow-hidden`}
         style={{ boxShadow: "var(--shadow-modal)" }}
       >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border-subtle shrink-0">
@@ -87,11 +92,14 @@ export function Drawer({ open, onClose, title, subtitle, children }: DrawerProps
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  const mounted = usePresence(open, 200);
+  if (!mounted) return null;
+  const state = open ? "open" : "closed";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[1px]"
+      data-state={state}
+      className="overlay-motion fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
       aria-label={typeof title === "string" ? title : "Settings"}
@@ -100,7 +108,8 @@ export function Drawer({ open, onClose, title, subtitle, children }: DrawerProps
       }}
     >
       <div
-        className="w-full max-w-lg h-full flex flex-col bg-surface border-l border-border-default overflow-hidden"
+        data-state={state}
+        className="drawer-motion w-full max-w-lg h-full flex flex-col bg-surface border-l border-border-default overflow-hidden"
         style={{ boxShadow: "var(--shadow-modal)" }}
       >
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border-subtle shrink-0">

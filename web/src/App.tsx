@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { useCrewEvents } from "./api";
 import { FirstRun } from "./components/FirstRun";
@@ -6,7 +6,7 @@ import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
 import { TitleBar } from "./components/TitleBar";
 import { ToastStack } from "./components/ToastStack";
-import { isMacPlatform } from "./components/ui";
+import { isMacPlatform, usePresence } from "./components/ui";
 import { UnauthorizedScreen } from "./components/UnauthorizedScreen";
 import { WorkspaceGrid } from "./components/WorkspaceGrid";
 import {
@@ -117,6 +117,16 @@ export function App() {
   const [settingsChannelId, setSettingsChannelId] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  // Keep closing overlays mounted for a moment so their exit animations play.
+  const palettePresent = usePresence(state.commandPaletteOpen, 260);
+  const inspectorPresent = usePresence(state.inspectorOpen, 260);
+  const newBotPresent = usePresence(newBotOpen, 180);
+  const newChannelPresent = usePresence(newChannelOpen, 180);
+  const botDrawerPresent = usePresence(Boolean(settingsBotId), 220);
+  const channelDrawerPresent = usePresence(Boolean(settingsChannelId), 220);
+  // Remember what the drawers last showed, so they can slide out with content.
+  const lastSettingsBot = useRef<Bot | null>(null);
+  const lastSettingsChannel = useRef<Thread | null>(null);
   const leaves = useMemo(() => listLeaves(layout), [layout]);
   const paneCount = leaves.length;
 
@@ -687,6 +697,11 @@ export function App() {
   const settingsChannel = settingsChannelId
     ? state.threads.find((t) => t.id === settingsChannelId && t.kind === "channel") ?? null
     : null;
+  if (settingsBot) lastSettingsBot.current = settingsBot;
+  if (settingsChannel) lastSettingsChannel.current = settingsChannel;
+  const drawerBot = settingsBot ?? (botDrawerPresent ? lastSettingsBot.current : null);
+  const drawerChannel =
+    settingsChannel ?? (channelDrawerPresent ? lastSettingsChannel.current : null);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -801,7 +816,7 @@ export function App() {
             )}
           </main>
 
-          {state.inspectorOpen && (
+          {inspectorPresent && (
             <Suspense fallback={null}>
               <InspectorPanel
                 open={state.inspectorOpen}
@@ -830,7 +845,7 @@ export function App() {
         />
 
         {/* Lazy-loaded Command Palette & Dialogs/Drawers */}
-        {state.commandPaletteOpen && (
+        {palettePresent && (
           <Suspense fallback={null}>
             <CommandPalette
               open={state.commandPaletteOpen}
@@ -870,7 +885,7 @@ export function App() {
           </Suspense>
         )}
 
-        {newBotOpen && (
+        {newBotPresent && (
           <Suspense fallback={null}>
             <NewBotDialog
               open={newBotOpen}
@@ -882,7 +897,7 @@ export function App() {
           </Suspense>
         )}
 
-        {newChannelOpen && (
+        {newChannelPresent && (
           <Suspense fallback={null}>
             <NewChannelDialog
               open={newChannelOpen}
@@ -893,10 +908,11 @@ export function App() {
           </Suspense>
         )}
 
-        {settingsBot && (
+        {drawerBot && (
           <Suspense fallback={null}>
             <BotSettingsDrawer
-              bot={settingsBot}
+              bot={drawerBot}
+              open={Boolean(settingsBot)}
               onClose={() => setSettingsBotId(null)}
               providers={state.providers}
               skills={state.skills}
@@ -907,10 +923,11 @@ export function App() {
           </Suspense>
         )}
 
-        {settingsChannel && (
+        {drawerChannel && (
           <Suspense fallback={null}>
             <ChannelSettingsDrawer
-              thread={settingsChannel}
+              thread={drawerChannel}
+              open={Boolean(settingsChannel)}
               bots={state.bots}
               onClose={() => setSettingsChannelId(null)}
               onDeleted={() => {

@@ -23,7 +23,7 @@ export function InspectorPanel({
 
   return (
     <motion.div
-      initial={false}
+      initial={{ width: 0 }}
       animate={{ width: open ? INSPECTOR_WIDTH : 0 }}
       transition={{
         duration: reduced ? DURATIONS.reducedFade : DURATIONS.panel,
