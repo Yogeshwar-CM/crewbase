@@ -471,6 +471,7 @@ export class Crew {
       input: req.input,
       status: "pending",
       createdAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + this.opts.approvalTimeoutMs).toISOString(),
       resolvedAt: null,
     };
     return new Promise<ApprovalDecision>((resolve) => {

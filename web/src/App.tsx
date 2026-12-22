@@ -98,6 +98,7 @@ export function App() {
       pendingSplitRequest: s.pendingSplitRequest,
       update: s.update,
       whatsNew: s.whatsNew,
+      approvalsById: s.approvalsById,
     }),
     shallowEqualObj,
   );
@@ -128,6 +129,7 @@ export function App() {
   const lastSettingsBot = useRef<Bot | null>(null);
   const lastSettingsChannel = useRef<Thread | null>(null);
   const leaves = useMemo(() => listLeaves(layout), [layout]);
+  const pendingApprovals = useMemo(() => Object.values(state.approvalsById), [state.approvalsById]);
   const paneCount = leaves.length;
 
   // Ensure focusedPaneId in store points to a valid leaf
@@ -836,6 +838,7 @@ export function App() {
           threads={state.threads}
           routines={state.routines}
           providers={state.providers}
+          approvals={pendingApprovals}
           version={state.version}
           update={state.update}
           onOpenUpdate={() => crewStore.openUpdateNotes()}
