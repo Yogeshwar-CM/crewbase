@@ -1,5 +1,5 @@
 import electron from "electron";
-const { app, BrowserWindow, Menu, shell } = electron;
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = electron;
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -109,6 +109,19 @@ async function createWindow() {
   await mainWindow.loadURL(`${srv.url}/#token=${srv.token}`);
 }
 
+/** Requests the renderer may make. Only the app's own window can call these. */
+function registerIpc() {
+  ipcMain.handle("crewbase:pick-folder", async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win !== mainWindow) return null;
+    const result = await dialog.showOpenDialog(win, {
+      title: "Choose a project folder",
+      properties: ["openDirectory", "createDirectory"],
+    });
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  });
+}
+
 function buildMenu() {
   const isMac = process.platform === "darwin";
   const template = [
@@ -182,6 +195,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     hydratePath();
     buildMenu();
+    registerIpc();
     await createWindow();
 
     app.on("activate", async () => {
