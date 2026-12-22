@@ -26,8 +26,31 @@ import type {
   Thread,
   Toast,
   UpdateBotPayload,
+  UpdateInfo,
   UpdateRoutinePayload,
+  WhatsNew,
 } from "./types";
+import { compareVersions } from "./utils";
+
+const UPDATE_CHECKS_KEY = "crewbase.updateChecks";
+const LAST_SEEN_VERSION_KEY = "crewbase.lastSeenVersion";
+const UPDATE_POLL_MS = 6 * 60 * 60 * 1000;
+
+function readLocal(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* private mode or storage full: not worth bothering the user */
+  }
+}
 
 const SIDEBAR_OPEN_KEY = "crewbase.ui.sidebarOpen";
 const SIDEBAR_WIDTH_KEY = "crewbase.ui.sidebarWidth";
@@ -150,6 +173,12 @@ export interface AppState {
   memoryUpdatedSeq: Record<string, number>;
   /** Scroll a thread to one message (search results). */
   messageFocus: { threadId: string; messageId: string; seq: number; at: number } | null;
+
+
+  // Updates
+  update: UpdateInfo | null;
+  updateChecksEnabled: boolean;
+  whatsNew: WhatsNew | null;
 }
 
 type Listener = () => void;
@@ -176,6 +205,9 @@ class CrewStore {
       bootLoading: Boolean(getToken()),
       sseStatus: "disconnected",
       version: "0.2.0",
+      update: null,
+      updateChecksEnabled: readLocal(UPDATE_CHECKS_KEY) !== "off",
+      whatsNew: null,
       providers: [],
       bots: [],
       threads: [],
@@ -428,6 +460,7 @@ class CrewStore {
         bootLoading: false,
         unauthorized: false,
       });
+      void this.afterBootUpdates();
     } catch (err) {
       this.setState({ bootLoading: false });
       this.handleError(err, "Failed to connect to crewbase");
@@ -449,6 +482,56 @@ class CrewStore {
   }
 
   private providersCheckedAt = 0;
+
+  // ---- Updates ---------------------------------------------------------------
+
+  private updatePollTimer: number | null = null;
+
+  private async afterBootUpdates(): Promise<void> {
+    const version = this.state.version;
+    const lastSeen = readLocal(LAST_SEEN_VERSION_KEY);
+    writeLocal(LAST_SEEN_VERSION_KEY, version);
+    // Show what changed, once, right after moving to a new version.
+    if (lastSeen && compareVersions(version, lastSeen) > 0) {
+      try {
+        const rel = await api.getReleaseNotes(version);
+        this.setState({ whatsNew: { mode: "updated", version: rel.version, url: rel.url, notes: rel.notes } });
+      } catch {
+        /* no notes for this version (a dev build, or offline): skip quietly */
+      }
+    }
+    await this.checkForUpdate();
+    if (this.updatePollTimer === null) {
+      this.updatePollTimer = window.setInterval(() => void this.checkForUpdate(), UPDATE_POLL_MS);
+    }
+  }
+
+  async checkForUpdate(force = false): Promise<UpdateInfo | null> {
+    if (!this.state.updateChecksEnabled && !force) return null;
+    try {
+      const update = await api.getUpdate(force);
+      this.setState({ update });
+      return update;
+    } catch {
+      return null;
+    }
+  }
+
+  setUpdateChecksEnabled(enabled: boolean): void {
+    writeLocal(UPDATE_CHECKS_KEY, enabled ? "on" : "off");
+    this.setState({ updateChecksEnabled: enabled, update: enabled ? this.state.update : null });
+    if (enabled) void this.checkForUpdate();
+  }
+
+  openUpdateNotes(): void {
+    const u = this.state.update;
+    if (!u?.newer || !u.latest) return;
+    this.setState({ whatsNew: { mode: "update", version: u.latest, url: u.url, notes: u.notes ?? "" } });
+  }
+
+  closeWhatsNew(): void {
+    this.setState({ whatsNew: null });
+  }
 
   async refreshProviders(): Promise<void> {
     this.providersCheckedAt = Date.now();

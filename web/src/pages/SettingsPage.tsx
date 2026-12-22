@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { SseStatus } from "../api";
 import { MenuIcon, ResetIcon } from "../components/Icons";
 import { ProviderBadge } from "../components/ProviderBadge";
-import { crewStore } from "../store";
+import { crewStore, useCrewSelector, shallowEqualObj } from "../store";
 import type { Bot, ProviderInfo, RoutineView, Skill, Thread } from "../types";
 
 interface SettingsPageProps {
@@ -25,6 +25,24 @@ export function SettingsPage({
   onOpenMobileSidebar,
 }: SettingsPageProps) {
   const [refreshing, setRefreshing] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const upd = useCrewSelector(
+    (s) => ({ version: s.version, update: s.update, enabled: s.updateChecksEnabled }),
+    shallowEqualObj,
+  );
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const info = await crewStore.checkForUpdate(true);
+      if (info?.newer) crewStore.openUpdateNotes();
+      else if (info?.disabled) crewStore.pushToast("Update checks are turned off on this computer (CREWBASE_NO_UPDATE_CHECK)", "info");
+      else if (info && !info.error) crewStore.pushToast(`You're on the latest version (${info.current})`, "info");
+      else crewStore.pushToast("Couldn't reach GitHub to check for updates", "error");
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const handleRefreshProviders = async () => {
     setRefreshing(true);
@@ -149,6 +167,37 @@ export function SettingsPage({
                 </div>
               ))}
             </div>
+          </section>
+
+          {/* Updates */}
+          <section className="rounded-xl bg-surface border border-border-subtle p-4 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5 min-w-0">
+                <div className="text-xs font-semibold text-fg">Updates</div>
+                <div className="text-xs text-fg-muted">
+                  {upd.update?.newer && upd.update.latest
+                    ? `Version ${upd.update.latest} is out. You have ${upd.version}.`
+                    : `You have version ${upd.version}.`}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCheckUpdate()}
+                disabled={checkingUpdate}
+                className="shrink-0 px-3 py-1.5 rounded-lg border border-border-default hover:bg-hover text-xs text-fg-secondary hover:text-fg transition-colors disabled:opacity-60"
+              >
+                {checkingUpdate ? "Checking…" : upd.update?.newer ? "See what's new" : "Check now"}
+              </button>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-fg-secondary cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={upd.enabled}
+                onChange={(e) => crewStore.setUpdateChecksEnabled(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              Check GitHub for new versions every few hours. Only the app version is sent, never your bots or chats.
+            </label>
           </section>
 
           {/* Connection & Auth */}

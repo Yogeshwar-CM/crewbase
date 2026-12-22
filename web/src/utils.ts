@@ -217,3 +217,21 @@ export function isSafeHref(raw: string): boolean {
     trimmed.startsWith("mailto:")
   );
 }
+
+const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+
+/** Semver-ish compare: <0 if a<b, 0 if equal or unparseable, >0 if a>b. */
+export function compareVersions(a: string, b: string): number {
+  const ma = VERSION_RE.exec(a.trim());
+  const mb = VERSION_RE.exec(b.trim());
+  if (!ma || !mb) return 0;
+  for (let i = 1; i <= 3; i++) {
+    const d = Number(ma[i]) - Number(mb[i]);
+    if (d !== 0) return d;
+  }
+  if (ma[4] === mb[4]) return 0;
+  if (!ma[4]) return 1;
+  if (!mb[4]) return -1;
+  return ma[4] < mb[4] ? -1 : 1;
+}
+

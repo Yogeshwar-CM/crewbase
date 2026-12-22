@@ -8,6 +8,7 @@ import { Crew } from "../engine/crew.js";
 import { Scheduler } from "../engine/scheduler.js";
 import { detectProviders } from "../providers/index.js";
 import { loadToken, startServer, VERSION } from "../server/app.js";
+import { compareVersions, latestNpmVersion, updateChecksDisabled } from "../core/updates.js";
 import { parseArgs, str } from "./args.js";
 import { seedDemo } from "./demo.js";
 import { telegramCommand } from "./telegram.js";
@@ -53,6 +54,15 @@ function cliPath(p: string | undefined): string | undefined {
   return p.trim().startsWith("~") ? p.trim() : resolve(p.trim());
 }
 
+/** Prints one line if npm has a newer crewbase. Never blocks startup or fails it. */
+async function announceUpdate(): Promise<void> {
+  if (updateChecksDisabled() || !process.stdout.isTTY) return;
+  const latest = await latestNpmVersion(VERSION, { timeoutMs: 3000 });
+  if (latest && compareVersions(latest, VERSION) > 0) {
+    console.log(`  Update     crewbase ${latest} is out (you have ${VERSION}). Run: npm i -g crewbase@latest\n`);
+  }
+}
+
 async function start(flags: Record<string, string | boolean>, demo = false): Promise<void> {
   const home = demo ? (process.env.CREWBASE_HOME ?? join(homedir(), ".crewbase-demo")) : undefined;
   const paths = resolvePaths(home);
@@ -77,6 +87,7 @@ async function start(flags: Record<string, string | boolean>, demo = false): Pro
   );
   if (server.telegram) console.log(`  Telegram   on (message your bot to reach the crew)\n`);
   if (flags.open !== false) openBrowser(link);
+  void announceUpdate();
   const shutdown = async () => {
     console.log("\n  Stopping crewbase…");
     await server.close();

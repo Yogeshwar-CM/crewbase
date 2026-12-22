@@ -25,7 +25,9 @@ import {
   searchWorkspaceFileNames,
 } from "./workspace.js";
 
-export const VERSION = "0.4.0";
+export { VERSION } from "../core/version.js";
+import { VERSION } from "../core/version.js";
+import { isVersion, releaseNotesFor, UpdateChecker } from "../core/updates.js";
 
 const MIN_TOKEN = 16;
 
@@ -106,6 +108,7 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
 
   app.get("/api/health", (c) => c.json({ ok: true, version: VERSION }));
 
+
   app.use("/api/*", async (c, next) => {
     // Token only in a header: never in URLs, where it would leak into logs and history.
     const given = c.req.header("x-crewbase-token") ?? "";
@@ -126,6 +129,16 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new UserError("Body must be a JSON object");
     return data;
   };
+
+  const updates = new UpdateChecker(VERSION);
+  app.get("/api/update", async (c) => c.json(await updates.get(c.req.query("force") === "1")));
+  app.get("/api/update/notes", async (c) => {
+    const version = c.req.query("version") ?? "";
+    if (!isVersion(version)) throw new UserError("version must look like 1.2.3");
+    const notes = await releaseNotesFor(version, VERSION);
+    if (!notes) throw new NotFound(`No release notes for ${version}`);
+    return c.json(notes);
+  });
 
   app.get("/api/providers", async (c) => c.json(await detectProviders()));
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Clock, Minus, Square } from "lucide-react";
 import type { SseStatus } from "../api";
 import { crewStore, formatSessionTitle } from "../store";
-import type { Bot, ProviderInfo, RoutineView, Run, Thread } from "../types";
+import type { Bot, ProviderInfo, RoutineView, Run, Thread, UpdateInfo } from "../types";
 import { formatRelativeTime } from "../utils";
 import { Orb, botHue } from "./Orb";
 import { ProviderLogo } from "./ProviderBadge";
@@ -16,6 +16,8 @@ export interface StatusBarProps {
   routines: RoutineView[];
   providers: ProviderInfo[];
   version: string;
+  update?: UpdateInfo | null;
+  onOpenUpdate?: () => void;
   onSelectThread: (threadId: string) => void;
   onOpenRoutines: () => void;
   onOpenSettings: () => void;
@@ -38,6 +40,8 @@ export function StatusBar({
   routines,
   providers,
   version,
+  update,
+  onOpenUpdate,
   onSelectThread,
   onOpenRoutines,
   onOpenSettings,
@@ -248,7 +252,19 @@ export function StatusBar({
 
         <span className="w-px h-3 bg-subtle hidden md:block" aria-hidden="true" />
 
-        <span className="font-mono text-[10.5px] text-muted/85">v{version}</span>
+        {update?.newer && update.latest && onOpenUpdate ? (
+          <button
+            type="button"
+            onClick={onOpenUpdate}
+            title={`Crewbase ${update.latest} is out. You have ${version}.`}
+            className="pill-in inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent-soft text-accent-text text-[10.5px] font-medium hover:brightness-110 transition-[filter]"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+            Update to v{update.latest}
+          </button>
+        ) : (
+          <span className="font-mono text-[10.5px] text-muted/85">v{version}</span>
+        )}
       </div>
     </footer>
   );
