@@ -41,9 +41,13 @@ export function spawnDetached(
     stdio: StdioOptions;
   },
 ): ChildProcess {
+  const env: NodeJS.ProcessEnv = { ...process.env, ...opts.env, CREWBASE: "1" };
+  // Inside the desktop app process.execPath is Electron, not Node. Scripts we run with it (the demo
+  // agent) need Electron to behave as plain Node, or it would open a second app instead.
+  if (cmd === process.execPath && process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
   return spawn(cmd, args, {
     cwd: opts.cwd,
-    env: { ...process.env, ...opts.env, CREWBASE: "1" },
+    env,
     stdio: opts.stdio,
     detached: process.platform !== "win32",
   });

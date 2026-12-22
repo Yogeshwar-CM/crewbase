@@ -20,6 +20,7 @@ import {
   StopIcon,
 } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
+import { isMacPlatform } from "../components/ui";
 import { BotAvatar, botHue, botHueStyle } from "../components/BotAvatar";
 import { ProviderBadge } from "../components/ProviderBadge";
 import { CollapsedToolCalls, LiveToolCalls } from "../components/ToolCalls";
@@ -37,6 +38,9 @@ import type {
   Thread,
 } from "../types";
 import { formatClockTime, formatCost, formatTokens } from "../utils";
+
+/** The steer shortcut as this platform writes it (⌘ on macOS, Ctrl elsewhere). */
+const STEER_KEYS = isMacPlatform() ? "⌘Enter" : "Ctrl+Enter";
 
 interface ThreadViewProps {
   thread: Thread;
@@ -840,7 +844,7 @@ export const ThreadView = memo(function ThreadView({
   const isWorking = activeRunsList.length > 0;
   const placeholder = isWorking
     ? steerableRun
-      ? "Type to queue a follow-up, or ⌘Enter to steer this turn…"
+      ? `Type to queue a follow-up, or ${STEER_KEYS} to steer this turn…`
       : "Type to queue a follow-up message…"
     : thread.kind === "dm" && dmBot
       ? `Message ${dmBot.name}…`
@@ -1209,7 +1213,7 @@ export const ThreadView = memo(function ThreadView({
                       type="button"
                       onClick={() => void handleSteer()}
                       disabled={sending}
-                      title="Send into the currently running turn (⌘Enter)"
+                      title={`Send into the currently running turn (${STEER_KEYS})`}
                       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-35 text-accent-fg text-[12px] font-medium transition-colors cursor-pointer"
                     >
                       <CornerDownRight size={13} strokeWidth={2} />
@@ -1259,7 +1263,7 @@ export const ThreadView = memo(function ThreadView({
             <span>
               {isWorking
                 ? steerableRun
-                  ? "Enter to queue · ⌘Enter to steer · Esc to stop"
+                  ? `Enter to queue · ${STEER_KEYS} to steer · Esc to stop`
                   : "Enter to queue follow-up · Esc to stop"
                 : "@mention bots · /skills · Enter to send · Shift+Enter for newline"}
             </span>
