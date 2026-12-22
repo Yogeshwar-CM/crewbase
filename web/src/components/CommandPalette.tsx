@@ -11,6 +11,7 @@ import {
   Hash,
   LayoutGrid,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Monitor,
   PanelLeft,
@@ -26,14 +27,16 @@ import {
 import type { BuiltinPresetId, PaneKind, SavedLayoutPreset } from "../layout";
 import { formatSessionTitle, getBotSessions } from "../store";
 import { THEMES, type ThemePreference } from "../theme";
-import type { Bot, RoutineView, Thread } from "../types";
+import { api } from "../api";
+import type { Bot, MessageSearchHit, RoutineView, Thread } from "../types";
 import { Orb, botHue } from "./Orb";
 import { cn, DURATIONS, EASE_OUT, Kbd, SPRING_LAYOUT, useReducedMotion } from "./ui";
 
-export type PaletteGroup = "Go to" | "Open view" | "Layout" | "Create" | "Run" | "Toggle";
+export type PaletteGroup = "Go to" | "Messages" | "Open view" | "Layout" | "Create" | "Run" | "Toggle";
 
 const GROUP_ORDER: PaletteGroup[] = [
   "Go to",
+  "Messages",
   "Open view",
   "Layout",
   "Create",
@@ -160,6 +163,31 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [messageHits, setMessageHits] = useState<MessageSearchHit[]>([]);
+
+  // Search message text on the server once the query is long enough, a moment after typing stops.
+  useEffect(() => {
+    const q = query.trim();
+    if (!open || q.length < 2) {
+      setMessageHits([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .searchMessages(q)
+        .then((hits) => {
+          if (!cancelled) setMessageHits(hits);
+        })
+        .catch(() => {
+          if (!cancelled) setMessageHits([]);
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, open]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -554,10 +582,27 @@ export function CommandPalette({
       }
     }
 
-    return Array.from(map.entries())
+    const sections = Array.from(map.entries())
       .sort((a, b) => b[1].topScore - a[1].topScore)
       .map(([group, data]) => ({ group, items: data.items }));
-  }, [allItems, query]);
+    if (messageHits.length) {
+      const botNames = new Map(bots.map((b) => [b.id, b.name]));
+      sections.push({
+        group: "Messages",
+        items: messageHits.map((hit) => ({
+          id: `message:${hit.messageId}`,
+          group: "Messages" as const,
+          title: hit.snippet,
+          subtitle: `${hit.threadKind === "channel" ? `#${hit.threadName}` : hit.threadName} · ${
+            hit.role === "user" ? "you" : (hit.botId && botNames.get(hit.botId)) || "bot"
+          } · ${new Date(hit.createdAt).toLocaleDateString()}`,
+          icon: <MessageSquare size={14} strokeWidth={1.75} />,
+          onSelect: () => onSelectThread(hit.threadId, false),
+        })),
+      });
+    }
+    return sections;
+  }, [allItems, query, messageHits, bots, onSelectThread]);
 
   const flatItems = useMemo(() => grouped.flatMap((s) => s.items), [grouped]);
 

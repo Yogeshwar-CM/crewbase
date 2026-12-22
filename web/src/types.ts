@@ -36,6 +36,17 @@ export type RoutineView = Routine & { nextRunAt: string | null };
 
 export type RunDetail = Run & { events: CrewEvent[] };
 
+export interface MessageSearchHit {
+  messageId: string;
+  threadId: string;
+  threadName: string;
+  threadKind: "dm" | "channel";
+  role: "user" | "bot";
+  botId: string | null;
+  snippet: string;
+  createdAt: string;
+}
+
 export interface MemoryResponse {
   path: string;
   text: string;

@@ -22,6 +22,7 @@ import type {
   Thread,
   UpdateBotPayload,
   UpdateRoutinePayload,
+  MessageSearchHit,
 } from "./types";
 
 const TOKEN_STORAGE_KEY = "crewbase.token";
@@ -150,6 +151,7 @@ export const api = {
     return (await res.json()) as { ok: boolean; version: string };
   },
   getProviders: () => request<ProviderInfo[]>("/api/providers"),
+  searchMessages: (q: string) => request<MessageSearchHit[]>(`/api/search?q=${encodeURIComponent(q)}&limit=20`),
 
   // Bots
   listBots: () => request<Bot[]>("/api/bots"),

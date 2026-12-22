@@ -207,6 +207,8 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
     return c.json({ ok: true });
   });
 
+  app.get("/api/search", (c) => c.json(crew.store.searchMessages(c.req.query("q") ?? "", Number(c.req.query("limit") ?? 30) || 30)));
+
   // runs
   app.get("/api/runs/:id", (c) => {
     const run = crew.store.getRun(c.req.param("id"));
