@@ -113,7 +113,7 @@ async function createWindow() {
 function registerIpc() {
   ipcMain.handle("crewbase:pick-folder", async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win || win !== mainWindow) return null;
+    if (!win || win !== mainWindow || event.senderFrame !== win.webContents.mainFrame) return null;
     const result = await dialog.showOpenDialog(win, {
       title: "Choose a project folder",
       properties: ["openDirectory", "createDirectory"],

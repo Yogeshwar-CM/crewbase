@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Bot, CreateBotPayload, PermissionLevel, ProviderId, ProviderInfo, Thread } from "../types";
 import { encodeFace, faceFromSeed } from "../faces/core";
@@ -103,6 +103,10 @@ export function FirstRun({
     real.find((p) => p.installed && p.auth !== "signed-out")?.id ??
     null;
 
+  // finish() awaits; read the latest callback afterwards so it sees the new thread.
+  const openThreadRef = useRef(onOpenThread);
+  openThreadRef.current = onOpenThread;
+
   const [step, setStep] = useState<Step>(0);
   const [direction, setDirection] = useState(1);
   const [provider, setProvider] = useState<ProviderId | null>(firstReady);
@@ -170,8 +174,10 @@ export function FirstRun({
         workspace: workspace.trim() || null,
       });
       if (res?.dmThread) {
-        onOpenThread(res.dmThread.id);
         await crewStore.sendMessage(res.dmThread.id, starter.trim());
+        openThreadRef.current(res.dmThread.id);
+      } else if (res) {
+        crewStore.pushToast(`${res.bot.name} is ready. Open its chat from the sidebar to say hello.`, "info");
       }
     } finally {
       setCreating(false);
@@ -376,7 +382,7 @@ export function FirstRun({
                     )}
                   </div>
                   {!canPickFolder && (
-                    <p className="text-[11px] text-fg-muted m-0">Paste the full path, like ~/code/my-app.</p>
+                    <p className="text-[11px] text-fg-muted m-0">Paste the full path, like ~/code/my-app or /Users/you/code/my-app.</p>
                   )}
 
                   <div className="flex items-center justify-between gap-3 pt-1">
@@ -417,7 +423,10 @@ export function FirstRun({
                           type="button"
                           role="radio"
                           aria-checked={on}
-                          onClick={() => setTemplateId(t.id)}
+                          onClick={() => {
+                            setTemplateId(t.id);
+                            setCustomJob("");
+                          }}
                           className={`text-left px-3 py-2.5 rounded-xl border transition-all active:scale-[0.98] ${
                             on ? "border-accent bg-accent-soft/40" : "border-border-subtle hover:border-border-default hover:bg-hover"
                           }`}

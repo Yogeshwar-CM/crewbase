@@ -82,3 +82,22 @@ describe("retry", () => {
     expect(crew.store.getRun(failed.id)!.errorKind).toBe("auth");
   });
 });
+
+describe("workspace paths", () => {
+  it("expands ~ and rejects relative folders", async () => {
+    const { workspacePath, UserError } = await import("../src/engine/crew.js");
+    const { homedir } = await import("node:os");
+    const { join } = await import("node:path");
+    expect(workspacePath("~")).toBe(homedir());
+    expect(workspacePath("~/code/app")).toBe(join(homedir(), "code", "app"));
+    expect(workspacePath("/tmp/x/../y")).toBe("/tmp/y");
+    expect(() => workspacePath("code/app")).toThrow();
+    let err: unknown;
+    try {
+      workspacePath("~user/app");
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(UserError);
+  });
+});
