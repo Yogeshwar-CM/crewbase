@@ -101,10 +101,16 @@ describe("release checks", () => {
     await checker.get();
     await checker.get();
     expect(f.calls).toHaveLength(1);
+    // A forced check right after the last one still uses the cache.
     await checker.get(true);
+    expect(f.calls).toHaveLength(1);
+    const notes = await checker.notesFor("0.5.0");
+    await checker.notesFor("v0.5.0");
+    expect(notes?.version).toBe("0.5.0");
     expect(f.calls).toHaveLength(2);
     const off = new UpdateChecker("0.4.0", { fetch: f.fn, env: { CREWBASE_NO_UPDATE_CHECK: "1" } });
     expect((await off.get()).disabled).toBe(true);
+    expect(await off.notesFor("0.5.0")).toBe(null);
     expect(f.calls).toHaveLength(2);
   });
 });

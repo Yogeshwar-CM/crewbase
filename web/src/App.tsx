@@ -660,16 +660,6 @@ export function App() {
     return (
       <MotionConfig reducedMotion="user">
         <UnauthorizedScreen onSubmitToken={(t) => void crewStore.applyManualToken(t)} />
-        {state.whatsNew && (
-          <Suspense fallback={null}>
-            <WhatsNewDialog
-              whatsNew={state.whatsNew}
-              current={state.version}
-              onClose={() => crewStore.closeWhatsNew()}
-            />
-          </Suspense>
-        )}
-
         <ToastStack toasts={state.toasts} onDismiss={(id) => crewStore.dismissToast(id)} />
       </MotionConfig>
     );
@@ -926,6 +916,16 @@ export function App() {
               onDeleted={() => {
                 setSettingsChannelId(null);
               }}
+            />
+          </Suspense>
+        )}
+
+        {state.whatsNew && (
+          <Suspense fallback={null}>
+            <WhatsNewDialog
+              whatsNew={state.whatsNew}
+              current={state.version}
+              onClose={() => crewStore.closeWhatsNew()}
             />
           </Suspense>
         )}

@@ -27,7 +27,7 @@ import {
 
 export { VERSION } from "../core/version.js";
 import { VERSION } from "../core/version.js";
-import { isVersion, releaseNotesFor, UpdateChecker } from "../core/updates.js";
+import { isVersion, UpdateChecker } from "../core/updates.js";
 
 const MIN_TOKEN = 16;
 
@@ -135,7 +135,7 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   app.get("/api/update/notes", async (c) => {
     const version = c.req.query("version") ?? "";
     if (!isVersion(version)) throw new UserError("version must look like 1.2.3");
-    const notes = await releaseNotesFor(version, VERSION);
+    const notes = await updates.notesFor(version);
     if (!notes) throw new NotFound(`No release notes for ${version}`);
     return c.json(notes);
   });

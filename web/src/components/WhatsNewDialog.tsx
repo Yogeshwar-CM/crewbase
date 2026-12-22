@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { WhatsNew } from "../types";
 import { Markdown } from "./Markdown";
 import { Modal } from "./Modal";
@@ -20,11 +20,14 @@ export function WhatsNewDialog({
   const isUpdate = whatsNew.mode === "update";
   const notes = whatsNew.notes.trim();
 
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1400);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+
   const copy = () => {
-    void navigator.clipboard?.writeText(NPM_UPDATE).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1400);
-    });
+    void navigator.clipboard?.writeText(NPM_UPDATE).then(() => setCopied(true), () => undefined);
   };
 
   return (

@@ -128,6 +128,7 @@ export async function checkLatestRelease(current: string, opts: CheckOptions = {
 
 /** Notes for one release, for "What's new" after an update. Never throws. */
 export async function releaseNotesFor(version: string, current: string, opts: CheckOptions = {}): Promise<ReleaseNotes | null> {
+  version = version.trim();
   if (!isVersion(version)) return null;
   try {
     const repo = opts.repo ?? RELEASES_REPO;
@@ -150,11 +151,26 @@ export async function latestNpmVersion(current: string, opts: CheckOptions = {})
   }
 }
 
-/** Caches the GitHub check so the dashboard can ask freely. */
+/** A forced check still waits this long after the last one (GitHub allows 60 anonymous calls an hour). */
+const MIN_FORCE_GAP_MS = 60_000;
+
+/** Caches the GitHub checks so the dashboard can ask freely. */
 export class UpdateChecker {
   private cached: UpdateInfo | null = null;
   private inflight: Promise<UpdateInfo> | null = null;
   private cachedAt = 0;
+  private notes = new Map<string, ReleaseNotes | null>();
+
+  /** Notes for one version, cached; null when checks are off or none exist. */
+  async notesFor(version: string): Promise<ReleaseNotes | null> {
+    if (updateChecksDisabled(this.opts.env)) return null;
+    const key = version.trim().replace(/^v/, "");
+    if (this.notes.has(key)) return this.notes.get(key) ?? null;
+    const found = await releaseNotesFor(key, this.current, this.opts);
+    if (this.notes.size > 50) this.notes.clear();
+    this.notes.set(key, found);
+    return found;
+  }
 
   constructor(
     private readonly current: string,
@@ -177,7 +193,8 @@ export class UpdateChecker {
     const ttl = this.opts.ttlMs ?? DEFAULT_TTL_MS;
     // A failed check is retried sooner, but not on every call.
     const fresh = this.cached && Date.now() - this.cachedAt < (this.cached.error ? Math.min(ttl, 10 * 60_000) : ttl);
-    if (!force && fresh && this.cached) return this.cached;
+    const recent = this.cached && Date.now() - this.cachedAt < MIN_FORCE_GAP_MS;
+    if ((!force || recent) && fresh && this.cached) return this.cached;
     if (this.inflight) return this.inflight;
     this.inflight = checkLatestRelease(this.current, this.opts).then((info) => {
       this.cached = info;

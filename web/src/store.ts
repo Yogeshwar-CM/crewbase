@@ -445,7 +445,7 @@ class CrewStore {
         api.listRoutines(),
         api.listSkills(),
         api.listApprovals().catch(() => [] as ApprovalRequest[]),
-        api.getHealth().catch(() => ({ ok: true, version: this.state.version })),
+        api.getHealth().catch(() => ({ ok: false, version: this.state.version })),
       ]);
       const approvalsById: Record<string, ApprovalRequest> = {};
       for (const a of approvals) approvalsById[a.id] = a;
@@ -460,7 +460,7 @@ class CrewStore {
         bootLoading: false,
         unauthorized: false,
       });
-      void this.afterBootUpdates();
+      if (health.ok) void this.afterBootUpdates();
     } catch (err) {
       this.setState({ bootLoading: false });
       this.handleError(err, "Failed to connect to crewbase");
