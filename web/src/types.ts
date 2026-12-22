@@ -26,6 +26,10 @@ export interface ProviderInfo {
   version: string | null;
   binary: string;
   hint: string;
+  auth: "signed-in" | "signed-out" | "unknown";
+  installCommand?: string;
+  signInCommand?: string;
+  signInSteps?: string;
 }
 
 export type RoutineView = Routine & { nextRunAt: string | null };

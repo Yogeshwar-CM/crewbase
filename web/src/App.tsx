@@ -124,6 +124,18 @@ export function App() {
   }, [state.focusedPaneId, layout, leaves]);
 
   useEffect(() => {
+    const recheck = () => {
+      if (document.visibilityState === "visible") crewStore.refreshProvidersIfStale();
+    };
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, []);
+
+  useEffect(() => {
     if (activePaneId && state.focusedPaneId !== activePaneId) {
       crewStore.setFocusedPaneId(activePaneId);
     }

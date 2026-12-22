@@ -212,6 +212,8 @@ export const api = {
 
   // Runs
   getRun: (id: string) => request<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
+  retryRun: (id: string) =>
+    request<{ run: Run }>(`/api/runs/${encodeURIComponent(id)}/retry`, { method: "POST" }),
   cancelRun: (id: string) =>
     request<{ ok: boolean }>(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   steerRun: (id: string, text: string) =>

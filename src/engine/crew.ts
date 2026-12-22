@@ -333,6 +333,10 @@ export class Crew {
 
   /** Runs a bot once, outside the chat flow (CLI `ask`, routines). */
   runRoutine(routineId: string): Promise<Run> {
+    return this.startRoutine(routineId).done;
+  }
+
+  private startRoutine(routineId: string): { run: Run; done: Promise<Run> } {
     const routine = this.store.getRoutine(routineId);
     if (!routine) throw new NotFound(`No routine ${routineId}`);
     const bot = this.requireBot(routine.botId);
@@ -342,7 +346,28 @@ export class Crew {
     this.bus.emit({ type: "message.created", message: notice });
     const updated = this.store.updateRoutine(routine.id, { lastRunAt: new Date().toISOString() })!;
     this.bus.emit({ type: "routine.updated", routine: updated });
-    return this.trigger({ thread, bot, text: routine.prompt, author: `routine “${routine.name}”`, hops: 0, routineId: routine.id });
+    return this.startTrigger({ thread, bot, text: routine.prompt, author: `routine “${routine.name}”`, hops: 0, routineId: routine.id });
+  }
+
+  /**
+   * Runs a finished turn again with the same request: the routine's prompt, or the message the
+   * run answered. Returns the new run as soon as it's queued.
+   */
+  retryRun(runId: string): { run: Run; done: Promise<Run> } {
+    const old = this.store.getRun(runId);
+    if (!old) throw new NotFound("No such run");
+    if (old.status === "queued" || old.status === "running") throw new UserError("That run is still going.");
+    if (old.routineId && this.store.getRoutine(old.routineId)) return this.startRoutine(old.routineId);
+    const thread = this.requireThread(old.threadId);
+    const bot = this.requireBot(old.botId);
+    const messages = this.store.listMessages(thread.id, 200);
+    const replyAt = old.messageId ? messages.findIndex((m) => m.id === old.messageId) : -1;
+    const before = replyAt >= 0 ? messages.slice(0, replyAt) : messages;
+    // The request is the latest message before the reply that this bot didn't write itself.
+    const request = [...before].reverse().find((m) => m.role !== "system" && m.botId !== bot.id && m.text.trim());
+    if (!request) throw new UserError("I couldn't find the message this run was answering.");
+    const author = request.role === "user" ? "user" : `@${this.store.getBot(request.botId ?? "")?.handle ?? "bot"}`;
+    return this.startTrigger({ thread, bot, text: request.text, author, hops: 0, triggerMessageId: request.id });
   }
 
   cancelRun(runId: string): boolean {
@@ -467,9 +492,14 @@ export class Crew {
   }
 
   private trigger(t: Trigger): Promise<Run> {
+    return this.startTrigger(t).done;
+  }
+
+  private startTrigger(t: Trigger): { run: Run; done: Promise<Run> } {
     const run = this.store.createRun({ botId: t.bot.id, threadId: t.thread.id, routineId: t.routineId ?? null });
     this.bus.emit({ type: "run.updated", run });
-    return this.queue.push(`${t.bot.id}:${t.thread.id}`, () => this.execute(run, t).catch((e) => this.failRun(run, e)));
+    const done = this.queue.push(`${t.bot.id}:${t.thread.id}`, () => this.execute(run, t).catch((e) => this.failRun(run, e)));
+    return { run, done };
   }
 
   /** Records a run that crashed before or after the CLI ran (e.g. its thread was deleted while queued). */
