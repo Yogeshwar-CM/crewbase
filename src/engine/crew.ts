@@ -143,7 +143,10 @@ export class Crew {
     if (input.permission !== undefined && !PERMISSIONS.includes(input.permission)) {
       throw new UserError(`Permission must be one of ${PERMISSIONS.join(", ")}.`);
     }
-    if (input.backup) {
+    if (input.backup !== undefined && input.backup !== null) {
+      if (typeof input.backup !== "object" || (input.backup.model != null && typeof input.backup.model !== "string")) {
+        throw new UserError('backup must look like { "provider": "codex", "model": "gpt-5" } or null.');
+      }
       if (!PROVIDER_IDS.includes(input.backup.provider)) {
         throw new UserError(`The backup provider must be one of ${PROVIDER_IDS.join(", ")}.`);
       }
@@ -502,8 +505,30 @@ export class Crew {
     const crew = this.store.listBots();
     const members = thread.kind === "channel" ? crew.filter((b) => thread.botIds.includes(b.id)) : crew;
 
-    const history = this.store.listMessages(thread.id, 60).filter((m) => m.id !== t.triggerMessageId);
-    const lastOwn = history.map((m) => m.botId).lastIndexOf(bot.id);
+    let history = this.store.listMessages(thread.id, 60);
+    if (thread.kind === "dm" && t.triggerMessageId) {
+      // In a DM only what came before this message is context; later ones get their own turn.
+      const at = history.findIndex((m) => m.id === t.triggerMessageId);
+      if (at >= 0) history = history.slice(0, at);
+    }
+    history = history.filter((m) => m.id !== t.triggerMessageId);
+    // "Since you last spoke" counts only real replies from this same engine: a failed turn's empty
+    // reply doesn't count, and the main engine and its backup each catch up on what the other said.
+    const backupRuns = new Set(
+      this.store
+        .listRuns({ threadId: thread.id, botId: bot.id, limit: 200 })
+        .filter((r) => r.viaBackup)
+        .map((r) => r.id),
+    );
+    const onBackup = Boolean(t.engine);
+    let lastOwn = -1;
+    for (let i = history.length - 1; i >= 0; i--) {
+      const m = history[i];
+      if (m.botId === bot.id && m.role === "bot" && m.text.trim() && Boolean(m.runId && backupRuns.has(m.runId)) === onBackup) {
+        lastOwn = i;
+        break;
+      }
+    }
     const transcript = history.slice(lastOwn + 1).filter((m) => m.role !== "system" && m.text.trim());
 
     const slash = parseSlashCommand(t.text);
@@ -540,7 +565,8 @@ export class Crew {
     let didWork = false;
     const handle = this.warm.run(
       // The backup gets its own warm process, so the main one survives for the next turn.
-      `${bot.id}:${thread.id}${t.engine ? ":backup" : ""}`,
+      // Keyed `<bot>:backup:<thread>` so closing by bot or by thread still finds it.
+      t.engine ? `${bot.id}:backup:${thread.id}` : `${bot.id}:${thread.id}`,
       provider,
       {
         prompt: buildUserPrompt(ctx),
@@ -588,7 +614,7 @@ export class Crew {
       // A stale resume id can make some CLIs exit cleanly with nothing; retry fresh next time.
       this.store.clearSession(bot.id, thread.id);
     }
-    if (!result.ok && sessionId && result.error && /session|resume|conversation/i.test(result.error)) {
+    if (!result.ok && sessionId && result.error && !isLimitError(result.error) && /session|resume|conversation/i.test(result.error)) {
       this.store.clearSession(bot.id, thread.id);
     }
 
@@ -615,7 +641,8 @@ export class Crew {
         return run;
       }
       this.note(thread.id, `↪ ${engineLabel(engine)} hit a limit, so @${bot.handle} is answering on its backup, ${engineLabel(bot.backup)}.`);
-      const retry = this.store.createRun({ botId: bot.id, threadId: thread.id, routineId: t.routineId ?? null });
+      const created = this.store.createRun({ botId: bot.id, threadId: thread.id, routineId: t.routineId ?? null });
+      const retry = this.store.updateRun(created.id, { viaBackup: true }) ?? created;
       this.bus.emit({ type: "run.updated", run: retry });
       return this.execute(retry, { ...t, engine: bot.backup }).catch((e) => this.failRun(retry, e));
     }

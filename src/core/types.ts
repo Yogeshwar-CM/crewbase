@@ -83,6 +83,8 @@ export interface Run {
   costUsd: number | null;
   startedAt: string;
   endedAt: string | null;
+  /** True when this run answered on the bot's backup engine after the main one hit a limit. */
+  viaBackup?: boolean;
   /** Runtime hint: true while this run can accept mid-turn steering. */
   canSteer?: boolean;
 }

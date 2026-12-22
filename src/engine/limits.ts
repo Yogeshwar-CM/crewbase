@@ -7,9 +7,9 @@ import type { BotEngine } from "../core/types.js";
 const LIMIT_PATTERNS = [
   /usage limit/i,
   /rate[ _-]?limit/i,
-  /\bquota\b/i,
+  /(?<!disk )\bquota\b/i,
   /too many requests/i,
-  /\b(?:429|529)\b/,
+  /(?<![:\d.])\b(?:429|529)\b(?![:\d])/,
   /limit (?:reached|exceeded|hit)/i,
   /hit (?:your|the) (?:usage |rate |session |weekly |daily )?limit/i,
   /out of (?:credits|tokens|usage)/i,

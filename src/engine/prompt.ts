@@ -66,7 +66,7 @@ function author(m: Message, crew: Bot[]): string {
 
 export function buildUserPrompt(ctx: PromptContext): string {
   const parts: string[] = [];
-  if (ctx.thread.kind === "channel" && ctx.transcript.length) {
+  if (ctx.transcript.length) {
     let used = 0;
     const kept: string[] = [];
     for (const m of [...ctx.transcript].reverse()) {
@@ -75,7 +75,11 @@ export function buildUserPrompt(ctx: PromptContext): string {
       used += line.length;
       kept.unshift(line);
     }
-    parts.push(`## Channel #${ctx.thread.name} — new messages since you last spoke`, kept.join("\n\n"), "");
+    const heading =
+      ctx.thread.kind === "channel"
+        ? `## Channel #${ctx.thread.name} — new messages since you last spoke`
+        : "## Earlier in this chat — messages since your last reply (another model answered while you were unavailable)";
+    parts.push(heading, kept.join("\n\n"), "");
   }
   if (ctx.invokedSkill) {
     parts.push(

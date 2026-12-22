@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Crew } from "../src/engine/crew.js";
 import { isLimitError } from "../src/engine/limits.js";
+import { buildUserPrompt } from "../src/engine/prompt.js";
 import { tempHome } from "./helpers.js";
 
 let env: ReturnType<typeof tempHome>;
@@ -31,7 +32,15 @@ describe("limit errors", () => {
     ]) {
       expect(isLimitError(text)).toBe(true);
     }
-    for (const text of ["mock agent failed on purpose", "SyntaxError: Unexpected token", "permission denied", "", null]) {
+    for (const text of [
+      "mock agent failed on purpose",
+      "SyntaxError: Unexpected token",
+      "permission denied",
+      "at run (/app/dist/x.js:429:12)",
+      "ENOSPC: Disk quota exceeded",
+      "",
+      null,
+    ]) {
       expect(isLimitError(text)).toBe(false);
     }
   });
@@ -95,4 +104,50 @@ describe("backup model", () => {
     expect(() => crew.updateBot(bot.id, { provider: "claude", model: "sonnet" })).toThrow(/differ/);
     expect(crew.store.getBot(bot.id)!.backup).toEqual({ provider: "claude", model: "sonnet" });
   });
+
+  it("marks the backup run, closes its process on reset, and keeps sessions on a limit error", async () => {
+    const scout = crew.createBot({ handle: "scout", job: "Helps", provider: "mock", backup: { provider: "mock", model: "spare" } });
+    const dm = crew.store.findDm(scout.id)!;
+    await crew.settle(crew.postUserMessage(dm.id, "MOCK_REPLY: first").runs);
+    const session = crew.store.getSession(scout.id, dm.id, "mock");
+    expect(session).toMatch(/^mock-/);
+
+    await crew.settle(crew.postUserMessage(dm.id, "MOCK_LIMIT MOCK_REPLY: second").runs);
+    const runs = crew.store.listRuns({ threadId: dm.id });
+    expect(runs.filter((r) => r.viaBackup)).toHaveLength(1);
+    expect(runs.find((r) => r.viaBackup)!.status).toBe("succeeded");
+    // A "limit" error must not be mistaken for a broken session.
+    expect(crew.store.getSession(scout.id, dm.id, "mock")).toBeDefined();
+
+    const sessions = (crew.warm as any).sessions as Map<string, unknown>;
+    expect(sessions.has(`${scout.id}:backup:${dm.id}`)).toBe(true);
+    crew.resetThread(dm.id);
+    expect(sessions.has(`${scout.id}:backup:${dm.id}`)).toBe(false);
+  });
+
+  it("shows a DM's missed messages to the engine that didn't see them", () => {
+    const scout = crew.createBot({ handle: "scout", job: "Helps", provider: "mock" });
+    const dm = crew.store.findDm(scout.id)!;
+    const missed = [
+      crew.store.addMessage({ threadId: dm.id, role: "user", text: "what's the plan?" }),
+      crew.store.addMessage({ threadId: dm.id, role: "bot", botId: scout.id, text: "ship on Friday" }),
+    ];
+    const prompt = buildUserPrompt({
+      bot: scout,
+      thread: dm,
+      crew: [scout],
+      memory: "",
+      memoryPath: "",
+      skills: [],
+      transcript: missed,
+      trigger: { text: "and after that?", author: "user" },
+      resumed: true,
+    });
+    expect(prompt).toContain("## Earlier in this chat");
+    expect(prompt).toContain("@scout: ship on Friday");
+    expect(prompt.indexOf("## Request")).toBeGreaterThan(prompt.indexOf("ship on Friday"));
+    const plain = buildUserPrompt({ bot: scout, thread: dm, crew: [scout], memory: "", memoryPath: "", skills: [], transcript: [], trigger: { text: "hi", author: "user" }, resumed: true });
+    expect(plain).toBe("## Request\nFrom user: hi");
+  });
 });
+
