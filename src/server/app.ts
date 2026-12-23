@@ -22,6 +22,7 @@ import {
   listPullRequests,
   listWorkspaceFiles,
   readWorkspaceFile,
+  searchWorkspaceFileNames,
 } from "./workspace.js";
 
 export const VERSION = "0.4.0";
@@ -208,6 +209,24 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
   });
 
   app.get("/api/search", (c) => c.json(crew.store.searchMessages(c.req.query("q") ?? "", Number(c.req.query("limit") ?? 30) || 30)));
+
+  // Everything else ⌘K can find: routines (name and prompt) and files in bot folders (by name).
+  app.get("/api/search/more", (c) => {
+    const q = (c.req.query("q") ?? "").trim();
+    if (q.length < 2) return c.json({ routines: [], files: [] });
+    const lower = q.toLowerCase();
+    const routines = scheduler
+      .list()
+      .filter((r) => r.name.toLowerCase().includes(lower) || r.prompt.toLowerCase().includes(lower))
+      .slice(0, 10);
+    const bots = crew.store.listBots();
+    const files = searchWorkspaceFileNames(
+      bots.map((b) => ({ root: b.workspace, botId: b.id, botName: b.name })),
+      q,
+      { limit: 15 },
+    );
+    return c.json({ routines, files });
+  });
 
   // runs
   app.get("/api/runs/:id", (c) => {

@@ -161,7 +161,7 @@ const MessageRow = memo(function MessageRow({
 
   if (msg.role === "system") {
     return (
-      <div ref={rowRef} data-message-role="system" className="flex justify-center py-1">
+      <div ref={rowRef} data-message-id={msg.id} data-message-role="system" className="flex justify-center py-1">
         <span className="px-3 py-1 rounded-full bg-elevated/80 border border-border-subtle text-[11.5px] text-fg-muted text-center">
           {msg.text}
         </span>
@@ -171,7 +171,7 @@ const MessageRow = memo(function MessageRow({
 
   if (msg.role === "user") {
     return (
-      <div ref={rowRef} data-message-role="user" className="flex justify-end">
+      <div ref={rowRef} data-message-id={msg.id} data-message-role="user" className="flex justify-end">
         <div className="max-w-[82%] space-y-1">
           <div className="px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-bubble-user border border-border-subtle text-fg">
             <Markdown text={msg.text} />
@@ -192,6 +192,7 @@ const MessageRow = memo(function MessageRow({
   return (
     <div
       ref={rowRef}
+      data-message-id={msg.id}
       data-message-role="bot"
       className="flex items-start gap-3 group"
       style={botHueStyle(hue)}
@@ -298,6 +299,9 @@ export const ThreadView = memo(function ThreadView({
   const messages = useCrewSelector((s) => s.messagesByThread[threadId] ?? EMPTY_MESSAGES);
   const loading = useCrewSelector((s) => Boolean(s.loadingThreads[threadId]));
   const providers = useCrewSelector((s) => s.providers);
+  const messageFocus = useCrewSelector((s) =>
+    s.messageFocus && s.messageFocus.threadId === threadId ? s.messageFocus : null,
+  );
   const threadRuns = useCrewSelector((s) => {
     const out: Record<string, Run> = {};
     for (const r of Object.values(s.runsById)) {
@@ -487,6 +491,55 @@ export const ThreadView = memo(function ThreadView({
       if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
     };
   }, []);
+
+  // Jump to a message picked in search: scroll the list near it (so the window
+  // renders it), then center it and flash it briefly.
+  useEffect(() => {
+    if (!messageFocus || loading) return;
+    const idx = messages.findIndex((m) => m.id === messageFocus.messageId);
+    if (idx < 0) {
+      if (messages.length > 0) {
+        crewStore.clearMessageFocus(messageFocus.seq);
+        crewStore.pushToast("That message is older than this chat has loaded.", "info");
+      }
+      return;
+    }
+    const seq = messageFocus.seq;
+    let raf1 = 0;
+    let raf2 = 0;
+    let timer = 0;
+    // Wait two frames so the "scroll to bottom" on opening a thread runs first.
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        isNearBottomRef.current = false;
+        if (useWindowing) {
+          let y = 0;
+          for (let i = 0; i < idx; i++) y += heightsRef.current.get(messages[i].id) ?? ESTIMATED_ROW_HEIGHT;
+          const top = Math.max(0, y - el.clientHeight / 3);
+          el.scrollTop = top;
+          setViewport({ scrollTop: top, clientHeight: el.clientHeight || 720, pinned: false });
+        }
+        timer = window.setTimeout(() => {
+          const row = el.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(messageFocus.messageId)}"]`);
+          if (row) {
+            row.scrollIntoView({ block: "center", behavior: "smooth" });
+            row.classList.remove("message-flash");
+            void row.offsetWidth;
+            row.classList.add("message-flash");
+            window.setTimeout(() => row.classList.remove("message-flash"), 2000);
+          }
+          crewStore.clearMessageFocus(seq);
+        }, useWindowing ? 60 : 0);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      window.clearTimeout(timer);
+    };
+  }, [messageFocus, loading, messages, useWindowing]);
 
   // Compute windowed slice for long threads
   const windowSlice = useMemo(() => {

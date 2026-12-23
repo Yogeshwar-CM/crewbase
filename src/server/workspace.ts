@@ -473,3 +473,72 @@ export async function getPullRequestDetail(rawCwd: string, prNumber: number): Pr
     diff: diffOut.length > MAX_DIFF_BYTES ? diffOut.slice(0, MAX_DIFF_BYTES) : diffOut,
   };
 }
+
+export interface FileSearchHit {
+  /** Absolute workspace folder the file is in. */
+  root: string;
+  /** Path relative to root, with "/" separators. */
+  path: string;
+  name: string;
+  botId: string;
+  botName: string;
+}
+
+/**
+ * Finds files whose name contains `query` in the given bot workspaces.
+ * Bounded: skips the usual build and dependency folders, never follows
+ * symlinks, and stops after `maxEntries` entries per workspace.
+ */
+export function searchWorkspaceFileNames(
+  workspaces: { root: string; botId: string; botName: string }[],
+  query: string,
+  opts: { limit?: number; maxEntries?: number; maxDepth?: number } = {},
+): FileSearchHit[] {
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const limit = opts.limit ?? 20;
+  const maxEntries = opts.maxEntries ?? 5000;
+  const maxDepth = opts.maxDepth ?? 8;
+  const hits: FileSearchHit[] = [];
+  const seenRoots = new Set<string>();
+
+  for (const ws of workspaces) {
+    let root: string;
+    try {
+      root = realpathSync(ws.root);
+    } catch {
+      continue;
+    }
+    if (seenRoots.has(root)) continue;
+    seenRoots.add(root);
+    let visited = 0;
+    const queue: { dir: string; depth: number }[] = [{ dir: root, depth: 0 }];
+    while (queue.length && visited < maxEntries && hits.length < limit) {
+      const { dir, depth } = queue.shift()!;
+      let entries;
+      try {
+        entries = readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const d of entries) {
+        if (++visited > maxEntries || hits.length >= limit) break;
+        if (d.name === ".DS_Store") continue;
+        const full = join(dir, d.name);
+        if (d.isDirectory()) {
+          if (!IGNORED_DIRS.has(d.name) && depth < maxDepth) queue.push({ dir: full, depth: depth + 1 });
+        } else if (d.isFile() && d.name.toLowerCase().includes(q)) {
+          hits.push({
+            root,
+            path: relative(root, full).split(sep).join("/"),
+            name: d.name,
+            botId: ws.botId,
+            botName: ws.botName,
+          });
+        }
+      }
+    }
+    if (hits.length >= limit) break;
+  }
+  return hits;
+}

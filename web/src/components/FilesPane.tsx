@@ -26,6 +26,8 @@ interface FilesPaneProps {
   cwd: string;
   onCwdChange?: (cwd: string) => void;
   onSendPrompt?: (prompt: string) => void;
+  /** A file to open (and reveal in the tree) when the pane loads, e.g. from search. */
+  focusPath?: string;
 }
 
 const CODE_EXTS = new Set([
@@ -67,7 +69,9 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function FilesPane({ cwd, onCwdChange }: FilesPaneProps) {
+export function FilesPane({ cwd, onCwdChange, focusPath }: FilesPaneProps) {
+  const focusPathRef = useRef(focusPath);
+  focusPathRef.current = focusPath;
   const [treeMap, setTreeMap] = useState<Record<string, FileEntry[]>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [loadingDirs, setLoadingDirs] = useState<Record<string, boolean>>({});
@@ -96,6 +100,28 @@ export function FilesPane({ cwd, onCwdChange }: FilesPaneProps) {
     [cwd],
   );
 
+  // Open every folder above a file so it shows in the tree.
+  const expandParents = useCallback(
+    async (filePath: string) => {
+      const parts = filePath.split("/").filter(Boolean).slice(0, -1);
+      let acc = "";
+      for (const part of parts) {
+        acc = acc ? `${acc}/${part}` : part;
+        const dir = acc;
+        setExpanded((prev) => ({ ...prev, [dir]: true }));
+        await loadDir(dir).catch(() => {});
+      }
+    },
+    [loadDir],
+  );
+
+  // A new search result for a pane that's already open.
+  useEffect(() => {
+    if (!focusPath || !cwd) return;
+    setSelectedPath(focusPath);
+    void expandParents(focusPath);
+  }, [focusPath, cwd, expandParents]);
+
   const reloadRoot = useCallback(async () => {
     if (!cwd) return;
     setLoadingTree(true);
@@ -111,13 +137,17 @@ export function FilesPane({ cwd, onCwdChange }: FilesPaneProps) {
         res.entries.find((e) => e.kind === "file" && /^readme\.md$/i.test(e.name)) ??
         res.entries.find((e) => e.kind === "file" && e.name === "package.json") ??
         res.entries.find((e) => e.kind === "file");
-      if (preferred) setSelectedPath(preferred.path);
+      const wanted = focusPathRef.current;
+      if (wanted) {
+        setSelectedPath(wanted);
+        await expandParents(wanted);
+      } else if (preferred) setSelectedPath(preferred.path);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to list files");
     } finally {
       setLoadingTree(false);
     }
-  }, [cwd]);
+  }, [cwd, expandParents]);
 
   useEffect(() => {
     void reloadRoot();

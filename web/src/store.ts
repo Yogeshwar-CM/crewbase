@@ -109,6 +109,7 @@ export interface SplitPaneRequest {
   kind: "thread" | "diff" | "files" | "prs" | "terminal";
   cwd?: string;
   threadId?: string | null;
+  focusPath?: string;
 }
 
 export interface AppState {
@@ -147,6 +148,8 @@ export interface AppState {
   botSettingsTabRequest: { tab: BotSettingsTab; seq: number } | null;
   pendingSplitRequest: SplitPaneRequest | null;
   memoryUpdatedSeq: Record<string, number>;
+  /** Scroll a thread to one message (search results). */
+  messageFocus: { threadId: string; messageId: string; seq: number } | null;
 }
 
 type Listener = () => void;
@@ -199,6 +202,7 @@ class CrewStore {
       commandPaletteOpen: false,
       botSettingsTabRequest: null,
       pendingSplitRequest: null,
+      messageFocus: null,
       memoryUpdatedSeq: {},
     };
 
@@ -298,6 +302,14 @@ class CrewStore {
   clearBotSettingsTabRequest(): void {
     if (!this.state.botSettingsTabRequest) return;
     this.setState({ botSettingsTabRequest: null });
+  }
+
+  focusMessage(threadId: string, messageId: string): void {
+    this.setState({ messageFocus: { threadId, messageId, seq: ++this.requestSeq } });
+  }
+
+  clearMessageFocus(seq: number): void {
+    if (this.state.messageFocus?.seq === seq) this.setState({ messageFocus: null });
   }
 
   requestSplitPane(req: Omit<SplitPaneRequest, "seq">): void {
