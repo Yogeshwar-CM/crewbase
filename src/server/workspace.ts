@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, opendirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { UserError } from "../engine/crew.js";
@@ -494,15 +494,19 @@ export function searchWorkspaceFileNames(
   query: string,
   opts: { limit?: number; maxEntries?: number; maxDepth?: number } = {},
 ): FileSearchHit[] {
-  const q = query.trim().toLowerCase();
-  if (q.length < 2) return [];
+  const raw = query.trim().toLowerCase();
+  if (raw.length < 2) return [];
   const limit = opts.limit ?? 20;
-  const maxEntries = opts.maxEntries ?? 5000;
+  // One budget for the whole request, counted entry by entry (even inside one huge folder).
+  let budget = opts.maxEntries ?? 10_000;
   const maxDepth = opts.maxDepth ?? 8;
+  // Hidden files and folders (.env, .cache) only show when the query asks for them.
+  const showHidden = raw.startsWith(".");
   const hits: FileSearchHit[] = [];
   const seenRoots = new Set<string>();
 
   for (const ws of workspaces) {
+    if (budget <= 0 || hits.length >= limit) break;
     let root: string;
     try {
       root = realpathSync(ws.root);
@@ -511,34 +515,39 @@ export function searchWorkspaceFileNames(
     }
     if (seenRoots.has(root)) continue;
     seenRoots.add(root);
-    let visited = 0;
     const queue: { dir: string; depth: number }[] = [{ dir: root, depth: 0 }];
-    while (queue.length && visited < maxEntries && hits.length < limit) {
-      const { dir, depth } = queue.shift()!;
-      let entries;
+    for (let qi = 0; qi < queue.length && budget > 0 && hits.length < limit; qi++) {
+      const { dir, depth } = queue[qi];
+      let handle;
       try {
-        entries = readdirSync(dir, { withFileTypes: true });
+        handle = opendirSync(dir);
       } catch {
         continue;
       }
-      for (const d of entries) {
-        if (++visited > maxEntries || hits.length >= limit) break;
-        if (d.name === ".DS_Store") continue;
-        const full = join(dir, d.name);
-        if (d.isDirectory()) {
-          if (!IGNORED_DIRS.has(d.name) && depth < maxDepth) queue.push({ dir: full, depth: depth + 1 });
-        } else if (d.isFile() && d.name.toLowerCase().includes(q)) {
-          hits.push({
-            root,
-            path: relative(root, full).split(sep).join("/"),
-            name: d.name,
-            botId: ws.botId,
-            botName: ws.botName,
-          });
+      try {
+        let d;
+        while (budget > 0 && hits.length < limit && (d = handle.readSync()) !== null) {
+          budget--;
+          if (d.name === ".DS_Store" || (!showHidden && d.name.startsWith("."))) continue;
+          const full = join(dir, d.name);
+          if (d.isDirectory()) {
+            if (!IGNORED_DIRS.has(d.name) && depth < maxDepth) queue.push({ dir: full, depth: depth + 1 });
+          } else if (d.isFile() && d.name.toLowerCase().includes(raw)) {
+            hits.push({
+              root,
+              path: relative(root, full).split(sep).join("/"),
+              name: d.name,
+              botId: ws.botId,
+              botName: ws.botName,
+            });
+          }
         }
+      } catch {
+        /* unreadable entry: skip the rest of this folder */
+      } finally {
+        handle.closeSync();
       }
     }
-    if (hits.length >= limit) break;
   }
   return hits;
 }

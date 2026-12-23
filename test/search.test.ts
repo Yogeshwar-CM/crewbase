@@ -73,5 +73,10 @@ describe("file name search", () => {
       "readme",
     );
     expect(twice).toHaveLength(1);
+    // Hidden files only when asked for, and the entry budget is respected.
+    writeFileSync(join(root, ".env.stripe"), "");
+    expect(searchWorkspaceFileNames([{ root, botId: "b1", botName: "Scout" }], "env.stripe")).toEqual([]);
+    expect(searchWorkspaceFileNames([{ root, botId: "b1", botName: "Scout" }], ".env")).toHaveLength(1);
+    expect(searchWorkspaceFileNames([{ root, botId: "b1", botName: "Scout" }], "stripe", { maxEntries: 2 })).toEqual([]);
   });
 });

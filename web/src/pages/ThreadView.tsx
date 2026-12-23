@@ -302,6 +302,7 @@ export const ThreadView = memo(function ThreadView({
   const messageFocus = useCrewSelector((s) =>
     s.messageFocus && s.messageFocus.threadId === threadId ? s.messageFocus : null,
   );
+  const threadLoaded = useCrewSelector((s) => Boolean(s.loadedThreads[threadId]));
   const threadRuns = useCrewSelector((s) => {
     const out: Record<string, Run> = {};
     for (const r of Object.values(s.runsById)) {
@@ -494,17 +495,26 @@ export const ThreadView = memo(function ThreadView({
 
   // Jump to a message picked in search: scroll the list near it (so the window
   // renders it), then center it and flash it briefly.
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const focusIdx = messageFocus ? messages.findIndex((m) => m.id === messageFocus.messageId) : -1;
+  const focusFound = focusIdx >= 0;
   useEffect(() => {
-    if (!messageFocus || loading) return;
-    const idx = messages.findIndex((m) => m.id === messageFocus.messageId);
-    if (idx < 0) {
-      if (messages.length > 0) {
-        crewStore.clearMessageFocus(messageFocus.seq);
+    if (!messageFocus) return;
+    const seq = messageFocus.seq;
+    // A pick that never reached an open chat shouldn't fire much later.
+    if (Date.now() - messageFocus.at > 8000) {
+      crewStore.clearMessageFocus(seq);
+      return;
+    }
+    if (!focusFound) {
+      // Only give up once this thread has finished loading from the server.
+      if (threadLoaded && !loading) {
+        crewStore.clearMessageFocus(seq);
         crewStore.pushToast("That message is older than this chat has loaded.", "info");
       }
       return;
     }
-    const seq = messageFocus.seq;
     let raf1 = 0;
     let raf2 = 0;
     let timer = 0;
@@ -512,11 +522,13 @@ export const ThreadView = memo(function ThreadView({
     raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
         const el = scrollRef.current;
-        if (!el) return;
+        const list = messagesRef.current;
+        const idx = list.findIndex((m) => m.id === messageFocus.messageId);
+        if (!el || idx < 0) return;
         isNearBottomRef.current = false;
         if (useWindowing) {
           let y = 0;
-          for (let i = 0; i < idx; i++) y += heightsRef.current.get(messages[i].id) ?? ESTIMATED_ROW_HEIGHT;
+          for (let i = 0; i < idx; i++) y += heightsRef.current.get(list[i].id) ?? ESTIMATED_ROW_HEIGHT;
           const top = Math.max(0, y - el.clientHeight / 3);
           el.scrollTop = top;
           setViewport({ scrollTop: top, clientHeight: el.clientHeight || 720, pinned: false });
@@ -539,7 +551,9 @@ export const ThreadView = memo(function ThreadView({
       cancelAnimationFrame(raf2);
       window.clearTimeout(timer);
     };
-  }, [messageFocus, loading, messages, useWindowing]);
+    // Keyed on the pick, not on every streamed message, so live output can't restart the jump.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messageFocus?.seq, focusFound, threadLoaded, loading, useWindowing]);
 
   // Compute windowed slice for long threads
   const windowSlice = useMemo(() => {

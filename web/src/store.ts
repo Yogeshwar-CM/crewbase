@@ -149,7 +149,7 @@ export interface AppState {
   pendingSplitRequest: SplitPaneRequest | null;
   memoryUpdatedSeq: Record<string, number>;
   /** Scroll a thread to one message (search results). */
-  messageFocus: { threadId: string; messageId: string; seq: number } | null;
+  messageFocus: { threadId: string; messageId: string; seq: number; at: number } | null;
 }
 
 type Listener = () => void;
@@ -305,7 +305,7 @@ class CrewStore {
   }
 
   focusMessage(threadId: string, messageId: string): void {
-    this.setState({ messageFocus: { threadId, messageId, seq: ++this.requestSeq } });
+    this.setState({ messageFocus: { threadId, messageId, seq: ++this.requestSeq, at: Date.now() } });
   }
 
   clearMessageFocus(seq: number): void {

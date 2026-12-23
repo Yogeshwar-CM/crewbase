@@ -557,7 +557,10 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
               <FilesPane
                 cwd={paneCwd}
                 focusPath={pane.focusPath}
-                onCwdChange={(nextCwd) => onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd }))}
+                onFocusConsumed={() => onChangeLayout(updatePane(root, leaf.id, { focusPath: undefined }))}
+                onCwdChange={(nextCwd) =>
+                  onChangeLayout(updatePane(root, leaf.id, { cwd: nextCwd, focusPath: undefined }))
+                }
                 onSendPrompt={sendPromptToBot}
               />
             </Suspense>
