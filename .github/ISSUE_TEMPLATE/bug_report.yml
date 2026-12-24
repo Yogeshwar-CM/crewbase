@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in crewbase doesn't work the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: crewbase version
+      placeholder: "0.4.0 (crewbase --version)"
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options: [Desktop app, Web dashboard, CLI, Telegram]
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Agent CLI
+      multiple: true
+      options: [Claude Code, Codex, Gemini CLI, opencode, mock / demo, Not related to one]
+  - type: input
+    id: os
+    attributes:
+      label: OS and Node version
+      placeholder: "macOS 15.2, Node 22.13"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Paste terminal output if you have it. Remove tokens, paths and anything personal first.
+      render: text
