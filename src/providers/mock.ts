@@ -9,6 +9,7 @@ import { parseJsonLine, type Command, type Provider } from "./types.js";
  * - "MOCK_REPLY: <text>" in the prompt → reply exactly <text>
  * - "MOCK_HANDOFF: <handle>" → reply mentioning @<handle> (bot-to-bot hand-off)
  * - "MOCK_FAIL" → exit with an error
+ * - "MOCK_LIMIT" → fail with a usage-limit error, unless the model is "spare"
  * - "MOCK_SLOW" → take 5 seconds (for cancel tests)
  * - otherwise a short acknowledgement that quotes the request
  */
@@ -19,6 +20,10 @@ const out = (e) => process.stdout.write(JSON.stringify(e) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   out({ type: "session", session_id: session });
+  if (prompt.includes("MOCK_LIMIT") && process.env.CREWBASE_MOCK_MODEL !== "spare") {
+    process.stderr.write("You've hit your usage limit. It resets at 5pm.\n");
+    process.exit(1);
+  }
   if (prompt.includes("MOCK_FAIL")) {
     process.stderr.write("mock agent failed on purpose\n");
     process.exit(3);
@@ -48,6 +53,7 @@ export const mock: Provider = {
 
   command(spec): Command {
     const env: Record<string, string> = spec.sessionId ? { CREWBASE_MOCK_SESSION: spec.sessionId } : {};
+    if (spec.model) env.CREWBASE_MOCK_MODEL = spec.model;
     return {
       cmd: process.execPath,
       args: ["-e", SCRIPT, spec.prompt],

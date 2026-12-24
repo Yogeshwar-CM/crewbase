@@ -104,6 +104,7 @@ function toBot(r: Row): Bot {
     permission: r.permission as Bot["permission"],
     workspace: r.workspace as string,
     skills: JSON.parse(r.skills as string),
+    backup: r.backup ? (JSON.parse(r.backup as string) as Bot["backup"]) : null,
     createdAt: r.created_at as string,
   };
 }
@@ -147,6 +148,7 @@ function toRun(r: Row): Run {
     costUsd: (r.cost_usd as number | null) ?? null,
     startedAt: r.started_at as string,
     endedAt: (r.ended_at as string | null) ?? null,
+    viaBackup: Boolean(r.via_backup),
   };
 }
 
@@ -182,6 +184,10 @@ export class Store {
     this.db.exec("pragma journal_mode = wal; pragma foreign_keys = on;");
     this.db.exec(SCHEMA);
     // Backward-compatible additive migrations for existing DB files.
+    const runCols = this.db.prepare("pragma table_info(runs)").all() as Array<{ name: string }>;
+    if (!runCols.some((c) => c.name === "via_backup")) this.db.exec("alter table runs add column via_backup integer not null default 0");
+    const botCols = this.db.prepare("pragma table_info(bots)").all() as Array<{ name: string }>;
+    if (!botCols.some((c) => c.name === "backup")) this.db.exec("alter table bots add column backup text");
     const threadCols = this.db.prepare("pragma table_info(threads)").all() as Array<{ name: string }>;
     if (!threadCols.some((c) => c.name === "worktree_path")) {
       this.db.exec("alter table threads add column worktree_path text");
@@ -223,7 +229,7 @@ export class Store {
     const bot: Bot = { ...input, id: id(), createdAt: now() };
     this.db
       .prepare(
-        "insert into bots (id, handle, name, emoji, job, provider, model, permission, workspace, skills, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "insert into bots (id, handle, name, emoji, job, provider, model, permission, workspace, skills, backup, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
       .run(
         bot.id,
@@ -236,6 +242,7 @@ export class Store {
         bot.permission,
         bot.workspace,
         JSON.stringify(bot.skills),
+        bot.backup ? JSON.stringify(bot.backup) : null,
         bot.createdAt,
       );
     return bot;
@@ -247,7 +254,7 @@ export class Store {
     const next = { ...current, ...patch };
     this.db
       .prepare(
-        "update bots set handle = ?, name = ?, emoji = ?, job = ?, provider = ?, model = ?, permission = ?, workspace = ?, skills = ? where id = ?",
+        "update bots set handle = ?, name = ?, emoji = ?, job = ?, provider = ?, model = ?, permission = ?, workspace = ?, skills = ?, backup = ? where id = ?",
       )
       .run(
         next.handle,
@@ -259,6 +266,7 @@ export class Store {
         next.permission,
         next.workspace,
         JSON.stringify(next.skills),
+        next.backup ? JSON.stringify(next.backup) : null,
         botId,
       );
     return next;
@@ -409,7 +417,7 @@ export class Store {
     const next = { ...current, ...patch };
     this.db
       .prepare(
-        "update runs set status = ?, session_id = ?, error = ?, input_tokens = ?, output_tokens = ?, cost_usd = ?, ended_at = ?, message_id = ? where id = ?",
+        "update runs set status = ?, session_id = ?, error = ?, input_tokens = ?, output_tokens = ?, cost_usd = ?, ended_at = ?, message_id = ?, via_backup = ? where id = ?",
       )
       .run(
         next.status,
@@ -420,6 +428,7 @@ export class Store {
         next.costUsd,
         next.endedAt,
         next.messageId,
+        next.viaBackup ? 1 : 0,
         runId,
       );
     return next;

@@ -47,6 +47,7 @@ export interface CreateBotPayload {
   permission?: "read-only" | "workspace" | "full";
   workspace?: string | null;
   skills?: string[];
+  backup?: { provider: ProviderId; model?: string | null } | null;
 }
 
 export type UpdateBotPayload = Partial<Omit<CreateBotPayload, "handle">>;
