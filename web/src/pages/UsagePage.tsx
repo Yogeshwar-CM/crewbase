@@ -21,7 +21,7 @@ function costLabel(c: UsageCounts): string {
   return `${formatCost(c.costUsd)}${c.costedRuns < c.runs ? "*" : ""}`;
 }
 
-function shortDay(date: string, range: Range): string {
+function shortDay(date: string, range: number): string {
   const d = new Date(`${date}T00:00:00`);
   return range === 7
     ? d.toLocaleDateString(undefined, { weekday: "short" })
@@ -29,7 +29,8 @@ function shortDay(date: string, range: Range): string {
 }
 
 /** Runs (or tokens) per day as bars; failed runs sit on top of succeeded ones. */
-function DailyChart({ summary, metric, range }: { summary: UsageSummary; metric: Metric; range: Range }) {
+function DailyChart({ summary, metric }: { summary: UsageSummary; metric: Metric }) {
+  const range = summary.days;
   const reduced = useReducedMotion();
   const [hover, setHover] = useState<number | null>(null);
   const days = summary.daily;
@@ -79,7 +80,7 @@ function DailyChart({ summary, metric, range }: { summary: UsageSummary; metric:
                 opacity={hover === null || hover === i ? 0.9 : 0.45}
                 initial={reduced ? false : { y: H, height: 0 }}
                 animate={{ y: H - h, height: h }}
-                transition={{ duration: 0.4, delay: reduced ? 0 : Math.min(i * 0.008, 0.3), ease: [0.16, 1, 0.3, 1] }}
+                transition={reduced ? { duration: 0 } : { duration: 0.4, delay: Math.min(i * 0.008, 0.3), ease: [0.16, 1, 0.3, 1] }}
               />
               {failedH > 0 && (
                 <motion.rect
@@ -89,7 +90,7 @@ function DailyChart({ summary, metric, range }: { summary: UsageSummary; metric:
                   opacity={0.85}
                   initial={reduced ? false : { y: H - h, height: 0 }}
                   animate={{ y: H - h, height: failedH }}
-                  transition={{ duration: 0.4, delay: reduced ? 0 : Math.min(i * 0.008, 0.3) }}
+                  transition={reduced ? { duration: 0 } : { duration: 0.4, delay: Math.min(i * 0.008, 0.3) }}
                 />
               )}
               {i % labelEvery === 0 && (
@@ -164,13 +165,12 @@ export function UsagePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
           <h1 className="text-[14.5px] font-semibold text-fg m-0">Usage</h1>
         </div>
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-border-default p-0.5" role="radiogroup" aria-label="Range">
+          <div className="inline-flex rounded-lg border border-border-default p-0.5" aria-label="Range">
             {RANGES.map((r) => (
               <button
                 key={r}
                 type="button"
-                role="radio"
-                aria-checked={range === r}
+                aria-pressed={range === r}
                 onClick={() => setRange(r)}
                 className={`px-2.5 py-1 rounded-md text-xs transition-colors ${
                   range === r ? "bg-active text-fg font-medium" : "text-fg-muted hover:text-fg"
@@ -220,20 +220,19 @@ export function UsagePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
 
               {t.runs === 0 ? (
                 <div className="rounded-xl bg-surface border border-border-subtle p-8 text-center text-sm text-fg-muted">
-                  No runs in the last {range} days. Usage shows up here once your bots start working.
+                  No runs in the last {summary.days} days. Usage shows up here once your bots start working.
                 </div>
               ) : (
                 <>
                   <section className="rounded-xl bg-surface border border-border-subtle p-4 space-y-2">
                     <div className="flex items-center justify-between">
                       <h2 className="text-sm font-semibold text-fg m-0">Activity</h2>
-                      <div className="inline-flex rounded-md border border-border-subtle p-0.5" role="radiogroup" aria-label="Chart">
+                      <div className="inline-flex rounded-md border border-border-subtle p-0.5" aria-label="Chart">
                         {(["runs", "tokens"] as const).map((m) => (
                           <button
                             key={m}
                             type="button"
-                            role="radio"
-                            aria-checked={metric === m}
+                            aria-pressed={metric === m}
                             onClick={() => setMetric(m)}
                             className={`px-2 py-0.5 rounded text-[11px] capitalize transition-colors ${
                               metric === m ? "bg-active text-fg" : "text-fg-muted hover:text-fg"
@@ -244,7 +243,7 @@ export function UsagePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
                         ))}
                       </div>
                     </div>
-                    <DailyChart key={`${range}-${metric}`} summary={summary} metric={metric} range={range} />
+                    <DailyChart key={`${summary.days}-${metric}`} summary={summary} metric={metric} />
                   </section>
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -291,7 +290,11 @@ export function UsagePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
                             <tr key={`${m.provider}:${m.model ?? ""}`} className="border-b border-border-subtle last:border-0 hover:bg-hover/50">
                               <td className="px-4 py-2">
                                 <span className="inline-flex items-center gap-1.5">
-                                  <ProviderBadge provider={m.provider as ProviderId} compact />
+                                  {["claude", "codex", "gemini", "opencode", "mock"].includes(m.provider) ? (
+                                    <ProviderBadge provider={m.provider as ProviderId} compact />
+                                  ) : (
+                                    <span className="text-fg-muted">{m.provider}</span>
+                                  )}
                                   <span className="font-mono text-fg">{m.model ?? "default"}</span>
                                 </span>
                               </td>

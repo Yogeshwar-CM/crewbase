@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { api } from "../api";
-import { ChatIcon, FileIcon, FolderIcon, MenuIcon } from "../components/Icons";
+import { ChatIcon, FileIcon, FolderIcon, MenuIcon, RefreshIcon } from "../components/Icons";
 import { useReducedMotion } from "../components/ui";
 import { crewStore } from "../store";
 import type { Bot, LibraryItem, LibraryKind, LibraryListing } from "../types";
@@ -24,42 +24,64 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Loads image previews through the API (the token can't ride on an <img> URL). */
+const PREVIEWABLE = /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i;
+
+/**
+ * Loads image previews through the API (the token can't ride on an <img> URL).
+ * Keyed on path and modified time, so a rewritten file gets a fresh preview.
+ */
 function useThumbnails(items: LibraryItem[]): Record<string, string> {
   const [urls, setUrls] = useState<Record<string, string>>({});
-  const made = useRef<Map<string, string>>(new Map());
+  const cache = useRef<Map<string, string>>(new Map());
+  const mounted = useRef(true);
 
   useEffect(() => {
-    let cancelled = false;
-    const wanted = items.filter((i) => i.kind === "image" && i.size < 8 * 1024 * 1024).slice(0, MAX_THUMBS);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      for (const url of cache.current.values()) if (url) URL.revokeObjectURL(url);
+      cache.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const wanted = items
+      .filter((i) => i.kind === "image" && PREVIEWABLE.test(i.name) && i.size < 8 * 1024 * 1024)
+      .slice(0, MAX_THUMBS);
+    const keys = new Set(wanted.map((i) => `${i.id}:${i.modifiedAt}`));
+    // Drop previews that are no longer shown (or whose file changed).
+    let dropped = false;
+    for (const [key, url] of cache.current) {
+      if (keys.has(key)) continue;
+      if (url) URL.revokeObjectURL(url);
+      cache.current.delete(key);
+      dropped = true;
+    }
+    if (dropped) {
+      setUrls((prev) => {
+        const next: Record<string, string> = {};
+        for (const [k, v] of Object.entries(prev)) if (keys.has(k)) next[k] = v;
+        return next;
+      });
+    }
     for (const item of wanted) {
-      if (made.current.has(item.id)) continue;
-      made.current.set(item.id, "");
+      const key = `${item.id}:${item.modifiedAt}`;
+      if (cache.current.has(key)) continue;
+      cache.current.set(key, "");
       api
         .libraryFileBlob(item.botId, item.path)
         .then((blob) => {
+          // Gone from the list (or unmounted) while loading: throw it away.
+          if (!mounted.current || !cache.current.has(key)) return;
           const url = URL.createObjectURL(blob);
-          if (cancelled) {
-            URL.revokeObjectURL(url);
-            made.current.delete(item.id);
-            return;
-          }
-          made.current.set(item.id, url);
-          setUrls((prev) => ({ ...prev, [item.id]: url }));
+          cache.current.set(key, url);
+          setUrls((prev) => ({ ...prev, [key]: url }));
         })
-        .catch(() => undefined);
+        .catch(() => {
+          cache.current.delete(key);
+        });
     }
-    return () => {
-      cancelled = true;
-    };
   }, [items]);
-
-  useEffect(
-    () => () => {
-      for (const url of made.current.values()) if (url) URL.revokeObjectURL(url);
-    },
-    [],
-  );
 
   return urls;
 }
@@ -80,6 +102,7 @@ export function LibraryPage({
   const [debounced, setDebounced] = useState("");
   const [listing, setListing] = useState<LibraryListing | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(query.trim()), 200);
@@ -100,7 +123,7 @@ export function LibraryPage({
     return () => {
       cancelled = true;
     };
-  }, [kind, botId, debounced]);
+  }, [kind, botId, debounced, tick]);
 
   const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
   const items = listing?.items ?? [];
@@ -146,6 +169,15 @@ export function LibraryPage({
           <h1 className="text-[14.5px] font-semibold text-fg m-0">Library</h1>
           {listing && <span className="text-xs text-fg-muted tabular-nums">{listing.counts.total} files</span>}
         </div>
+        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setTick((n) => n + 1)}
+          aria-label="Refresh"
+          className="p-1.5 rounded-md text-fg-muted hover:text-fg hover:bg-hover"
+        >
+          <RefreshIcon className="w-3.5 h-3.5" />
+        </button>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -153,6 +185,7 @@ export function LibraryPage({
           aria-label="Search files"
           className="w-48 sm:w-64 px-3 py-1.5 rounded-lg bg-elevated border border-border-default focus:border-accent outline-none text-xs text-fg placeholder:text-fg-muted"
         />
+        </div>
       </header>
 
       <div className="flex-1 min-h-0 flex">
@@ -214,15 +247,15 @@ export function LibraryPage({
               </p>
             </div>
           ) : (
-            <motion.ul layout={!reduced} className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 m-0 p-0 list-none">
+            <motion.ul layout={!reduced && items.length <= 100} className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 m-0 p-0 list-none">
               <AnimatePresence initial={false}>
                 {items.map((item, i) => {
                   const bot = botsById.get(item.botId);
-                  const thumb = thumbs[item.id];
+                  const thumb = thumbs[`${item.id}:${item.modifiedAt}`];
                   return (
                     <motion.li
                       key={item.id}
-                      layout={!reduced}
+                      layout={!reduced && items.length <= 100}
                       initial={reduced ? false : { opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
@@ -236,7 +269,13 @@ export function LibraryPage({
                         className="h-28 flex items-center justify-center bg-elevated/60 overflow-hidden"
                       >
                         {thumb ? (
-                          <img src={thumb} alt="" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
+                          <img
+                            src={thumb}
+                            alt=""
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300" />
                         ) : (
                           <FileIcon className="w-7 h-7 text-fg-muted" />
                         )}
