@@ -529,7 +529,15 @@ export class Crew {
         break;
       }
     }
-    const transcript = history.slice(lastOwn + 1).filter((m) => m.role !== "system" && m.text.trim());
+    const isOtherEngine = (m: { botId: string | null; role: string; text: string; runId: string | null }) =>
+      m.botId === bot.id && m.role === "bot" && Boolean(m.text.trim()) && Boolean(m.runId && backupRuns.has(m.runId)) !== onBackup;
+    const since = history.slice(lastOwn + 1);
+    // A DM's own history is already in the engine's session, so only catch it up when the other
+    // engine answered in between. A turn that just failed isn't a reason to repeat the chat.
+    const transcript =
+      thread.kind === "dm" && !since.some(isOtherEngine)
+        ? []
+        : since.filter((m) => m.role !== "system" && m.text.trim());
 
     const slash = parseSlashCommand(t.text);
     const skill = slash ? this.skills.get(slash.name) : undefined;

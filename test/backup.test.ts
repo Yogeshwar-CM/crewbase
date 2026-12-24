@@ -125,6 +125,16 @@ describe("backup model", () => {
     expect(sessions.has(`${scout.id}:backup:${dm.id}`)).toBe(false);
   });
 
+  it("doesn't repeat a DM's history after a plain failed turn", async () => {
+    const scout = crew.createBot({ handle: "scout", job: "Helps", provider: "mock", backup: { provider: "mock", model: "spare" } });
+    const dm = crew.store.findDm(scout.id)!;
+    const [failed] = await crew.settle(crew.postUserMessage(dm.id, "MOCK_FAIL").runs);
+    expect(failed.status).toBe("failed");
+    // If the failed message were replayed as context, the mock would fail again.
+    const [next] = await crew.settle(crew.postUserMessage(dm.id, "MOCK_REPLY: fine now").runs);
+    expect(next.status).toBe("succeeded");
+  });
+
   it("shows a DM's missed messages to the engine that didn't see them", () => {
     const scout = crew.createBot({ handle: "scout", job: "Helps", provider: "mock" });
     const dm = crew.store.findDm(scout.id)!;
