@@ -103,6 +103,8 @@ export type ActiveView =
   | { kind: "routines" }
   | { kind: "skills" }
   | { kind: "settings" }
+  | { kind: "usage" }
+  | { kind: "library" }
   | { kind: "empty" };
 
 export interface FileEntry {
@@ -207,5 +209,49 @@ export interface WhatsNew {
   version: string;
   url: string | null;
   notes: string;
+}
+
+// ---- Usage (GET /api/usage) -------------------------------------------------
+
+export interface UsageCounts {
+  runs: number;
+  succeeded: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** What the CLIs reported. On subscription plans this is usually an API-price estimate, not a charge. */
+  costUsd: number;
+  costedRuns: number;
+}
+
+export interface UsageSummary {
+  since: string;
+  until: string;
+  days: number;
+  totals: UsageCounts & { messages: number; activeBots: number; routineRuns: number };
+  daily: (UsageCounts & { date: string })[];
+  byBot: (UsageCounts & { botId: string; handle: string; name: string })[];
+  byModel: (UsageCounts & { provider: string; model: string | null })[];
+}
+
+// ---- Library (GET /api/library) ---------------------------------------------
+
+export type LibraryKind = "image" | "document" | "code" | "spreadsheet" | "media" | "other";
+
+export interface LibraryItem {
+  id: string;
+  botId: string;
+  path: string;
+  name: string;
+  kind: LibraryKind;
+  size: number;
+  modifiedAt: string;
+  source: { runId: string; threadId: string; messageId: string | null; at: string } | null;
+}
+
+export interface LibraryListing {
+  items: LibraryItem[];
+  counts: { kinds: Record<LibraryKind, number>; bots: Record<string, number>; total: number };
+  truncated: boolean;
 }
 

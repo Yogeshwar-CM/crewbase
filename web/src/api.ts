@@ -12,6 +12,8 @@ import type {
   Message,
   PrDetail,
   PrSummary,
+  LibraryKind,
+  LibraryListing,
   ProviderInfo,
   ReleaseNotes,
   RepoDiffSummary,
@@ -26,6 +28,7 @@ import type {
   UpdateRoutinePayload,
   MessageSearchHit,
   MoreSearchResults,
+  UsageSummary,
 } from "./types";
 
 const TOKEN_STORAGE_KEY = "crewbase.token";
@@ -159,6 +162,25 @@ export const api = {
   getUpdate: (force = false) => request<UpdateInfo>(`/api/update${force ? "?force=1" : ""}`),
   getReleaseNotes: (version: string) =>
     request<ReleaseNotes>(`/api/update/notes?version=${encodeURIComponent(version)}`),
+  getUsage: (days: number) =>
+    request<UsageSummary>(`/api/usage?days=${days}&offset=${-new Date().getTimezoneOffset()}`),
+  listLibrary: (filter: { botId?: string; kind?: LibraryKind; q?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (filter.botId) qs.set("bot", filter.botId);
+    if (filter.kind) qs.set("kind", filter.kind);
+    if (filter.q) qs.set("q", filter.q);
+    return request<LibraryListing>(`/api/library${qs.toString() ? `?${qs}` : ""}`);
+  },
+  /** The file's bytes (the token travels in a header, so this can't be a plain link). */
+  libraryFileBlob: async (botId: string, path: string): Promise<Blob> => {
+    const token = getToken();
+    if (!token) throw new ApiError(401, "Missing crewbase token");
+    const res = await fetch(`/api/library/raw?bot=${encodeURIComponent(botId)}&path=${encodeURIComponent(path)}`, {
+      headers: { "x-crewbase-token": token },
+    });
+    if (!res.ok) throw new ApiError(res.status, `Couldn't open that file (${res.status})`);
+    return res.blob();
+  },
 
   // Bots
   listBots: () => request<Bot[]>("/api/bots"),

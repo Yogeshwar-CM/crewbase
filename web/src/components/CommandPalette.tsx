@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  Activity,
   BookOpen,
   Clock,
   Columns2,
@@ -11,6 +12,7 @@ import {
   GitPullRequest,
   Hash,
   LayoutGrid,
+  Library,
   Maximize2,
   MessageSquare,
   Minimize2,
@@ -83,7 +85,7 @@ export interface CommandPaletteProps {
   inspectorOpen: boolean;
   themePreference: ThemePreference;
   onSelectThread: (threadId: string, openInSplit?: boolean) => void;
-  onSelectNav: (kind: "routines" | "skills" | "settings") => void;
+  onSelectNav: (kind: "routines" | "skills" | "settings" | "usage" | "library") => void;
   onOpenViewSplit: (kind: Exclude<PaneKind, "thread">) => void;
   onApplyPreset: (preset: BuiltinPresetId) => void;
   onApplyCustomPreset: (preset: SavedLayoutPreset) => void;
@@ -290,6 +292,24 @@ export function CommandPalette({
         keywords: "preferences config theme page",
         icon: <Settings size={15} strokeWidth={1.75} className="text-muted" />,
         onSelect: () => onSelectNav("settings"),
+      },
+      {
+        id: "goto-usage",
+        group: "Go to",
+        title: "Usage",
+        subtitle: "Runs, tokens and cost per bot and model",
+        keywords: "tokens cost stats analytics spend",
+        icon: <Activity size={15} strokeWidth={1.75} className="text-muted" />,
+        onSelect: () => onSelectNav("usage"),
+      },
+      {
+        id: "goto-library",
+        group: "Go to",
+        title: "Library",
+        subtitle: "Every file your bots made",
+        keywords: "files images documents outputs artifacts",
+        icon: <Library size={15} strokeWidth={1.75} className="text-muted" />,
+        onSelect: () => onSelectNav("library"),
       },
     );
 
