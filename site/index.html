@@ -3,821 +3,274 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>crewbase — Your AI crew, on the subscriptions you already pay for.</title>
-  <meta
-    name="description"
-    content="Open-source, local-first desktop app and CLI for persistent AI teammates with memory, skills, and cron routines — running on Claude Code, Codex, Gemini CLI, and opencode."
-  />
-  <meta name="theme-color" content="#09090b" />
-  <meta name="color-scheme" content="dark" />
+  <title>Crewbase: you already pay for the crew</title>
+  <meta name="description" content="A free desktop app that gets the Claude Code, Codex, Gemini CLI or opencode on your computer working as a crew. One plans, one builds, and one tries to pick holes in it." />
+  <meta name="theme-color" content="#FF48B0" />
+  <meta name="color-scheme" content="light" />
   <link rel="canonical" href="https://yogeshwar-cm.github.io/crewbase/" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-
-  <!-- Open Graph -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="crewbase" />
+  <meta property="og:site_name" content="Crewbase" />
   <meta property="og:url" content="https://yogeshwar-cm.github.io/crewbase/" />
-  <meta property="og:title" content="crewbase — Your AI crew, on the subscriptions you already pay for." />
-  <meta
-    property="og:description"
-    content="Persistent AI teammates with memory, skills, and cron routines running locally on Claude Code, Codex, Gemini CLI, and opencode. MIT licensed."
-  />
+  <meta property="og:title" content="You already pay for the crew." />
+  <meta property="og:description" content="A free desktop app that gets the agent CLIs on your computer working as a crew. Give them a job and keep the poster." />
   <meta property="og:image" content="https://yogeshwar-cm.github.io/crewbase/assets/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="crewbase — Your AI crew, on the subscriptions you already pay for." />
-
-  <!-- Twitter / X -->
+  <meta property="og:image:alt" content="Atlas, Forge and Lens, three Crewbase bots, at a print shop table under the words You already pay for the crew." />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="crewbase — Your AI crew, on the subscriptions you already pay for." />
-  <meta
-    name="twitter:description"
-    content="Persistent AI teammates with memory, skills, and routines on Claude Code, Codex, Gemini CLI, and opencode. Local-first, MIT licensed."
-  />
   <meta name="twitter:image" content="https://yogeshwar-cm.github.io/crewbase/assets/og-image.png" />
-
+  <link rel="preload" href="fonts/dela-gothic-one.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="faces.css" />
   <link rel="stylesheet" href="styles.css" />
+  <noscript><style>#ticket, #ticket-note, .on-phone, .poster, .hire-row .hire-face, .hire-cast, .quiz, .quiz-btns, .night-stage, .dial, .night-say, .photo { display: none !important; } .bench-in { min-height: 0 !important; }</style></noscript>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <!-- Navigation -->
-  <header class="site-header" id="top">
-    <div class="container nav-inner">
-      <a class="brand" href="#top" aria-label="crewbase home">
-        <span class="orb orb-brand" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 216;" aria-hidden="true">
-          <span class="orb-glow"></span>
-          <span class="orb-sphere">
-            <span class="orb-conic"></span>
-            <span class="orb-highlight"></span>
-          </span>
-        </span>
-        <span class="brand-name">crewbase</span>
-      </a>
-
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#how-it-works">How it works</a>
-        <a href="#compare">Compare</a>
-        <a
-          class="nav-github"
-          href="https://github.com/Yogeshwar-CM/crewbase"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-            <path d="M9 18c-4.51 2-5-2-7-2" />
-          </svg>
-          <span>GitHub</span>
-          <span class="star-pill" data-github-stars hidden aria-label="GitHub stars"></span>
-        </a>
+  <div class="flood pink" id="top">
+    <header class="nav wrap">
+      <a class="logo" href="#top">crewbase</a>
+      <nav aria-label="Main">
+        <a href="https://github.com/Yogeshwar-CM/crewbase">GitHub<span data-stars hidden></span></a>
+        <a href="https://github.com/Yogeshwar-CM/crewbase#readme">Docs</a>
+        <a class="btn" href="#get">Download</a>
       </nav>
+    </header>
 
-      <div class="nav-actions">
-        <a
-          class="btn btn-primary btn-sm"
-          href="https://github.com/Yogeshwar-CM/crewbase/releases/latest"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Download
-        </a>
-        <button
-          class="nav-toggle"
-          type="button"
-          aria-label="Toggle navigation menu"
-          aria-expanded="false"
-          aria-controls="mobile-nav"
-          data-nav-toggle
-        >
-          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="4" y1="8" x2="20" y2="8" />
-            <line x1="4" y1="16" x2="20" y2="16" />
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <div class="mobile-nav" id="mobile-nav" hidden>
-      <div class="container mobile-nav-inner">
-        <a href="#features">Features</a>
-        <a href="#how-it-works">How it works</a>
-        <a href="#compare">Compare</a>
-        <a href="https://github.com/Yogeshwar-CM/crewbase" target="_blank" rel="noopener noreferrer">
-          GitHub
-          <span class="star-pill" data-github-stars hidden></span>
-        </a>
-      </div>
-    </div>
-  </header>
-
-  <main id="main">
-    <!-- Hero -->
-    <section class="hero" aria-labelledby="hero-heading">
-      <div class="container hero-inner">
-        <!-- Crew hand-off. Orbs are replaced with each bot's face at runtime. -->
-        <div class="hero-crew" aria-hidden="true" data-constellation>
-          <div class="hero-crew-card is-active" data-orb-node="0">
-            <span class="orb orb-hero" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 214;">
-              <span class="orb-glow"></span>
-              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
-            </span>
-            <span class="node-label">@atlas</span>
-            <span class="node-role">Plans</span>
-          </div>
-          <span class="hero-crew-beam is-active" data-beam="0"></span>
-          <div class="hero-crew-card" data-orb-node="1">
-            <span class="orb orb-hero" style="--orb-hue: 54; --orb-hue-low: 28; --orb-hue-high: 84;">
-              <span class="orb-glow"></span>
-              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
-            </span>
-            <span class="node-label">@forge</span>
-            <span class="node-role">Builds</span>
-          </div>
-          <span class="hero-crew-beam" data-beam="1"></span>
-          <div class="hero-crew-card" data-orb-node="2">
-            <span class="orb orb-hero" style="--orb-hue: 326; --orb-hue-low: 296; --orb-hue-high: 356;">
-              <span class="orb-glow"></span>
-              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
-            </span>
-            <span class="node-label">@lens</span>
-            <span class="node-role">Reviews</span>
-          </div>
-        </div>
-
-        <div class="hero-handoff-chip" aria-hidden="true">
-          <span class="handoff-dot" data-handoff-dot></span>
-          <span class="mono" data-handoff-text>@atlas → @forge · handing off spec</span>
-        </div>
-
-        <h1 class="hero-title" id="hero-heading">
-          Your AI crew, on the subscriptions you already pay for.
-        </h1>
-
-        <p class="hero-subhead">
-          Persistent AI bots with memory, skills, and cron routines running locally on Claude Code, Codex, Gemini CLI, and opencode. Free and open source.
-        </p>
-
-        <div class="hero-ctas">
-          <a
-            class="btn btn-primary btn-lg"
-            href="https://github.com/Yogeshwar-CM/crewbase/releases/latest"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-download-cta
-          >
-            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-            <span data-download-label>Download for macOS</span>
-          </a>
-
-          <button
-            class="cmd-pill"
-            type="button"
-            data-copy="npx crewbase"
-            aria-label="Copy npx crewbase command"
-          >
-            <span class="cmd-prompt" aria-hidden="true">$</span>
-            <code class="cmd-code">npx crewbase</code>
-            <span class="cmd-copy-icon" aria-hidden="true">
-              <svg class="icon icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-              </svg>
-              <svg class="icon icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </span>
-            <span class="sr-only" data-copy-status></span>
-          </button>
-        </div>
-
-        <p class="hero-meta">
-          <span>No CLI installed yet? Try</span>
-          <button class="inline-copy" type="button" data-copy="npx crewbase demo" aria-label="Copy npx crewbase demo">
-            <code>npx crewbase demo</code>
-          </button>
-          <span class="meta-sep" aria-hidden="true">·</span>
-          <a class="meta-link" href="https://github.com/Yogeshwar-CM/crewbase/releases/latest" target="_blank" rel="noopener noreferrer">All platforms <span data-release-version hidden></span></a>
-          <span class="meta-sep" aria-hidden="true">·</span>
-          <span>MIT</span>
-        </p>
-
-        <!-- Product Screenshot Frame -->
-        <div class="showcase-wrap reveal">
-          <div class="showcase-glow" aria-hidden="true"></div>
-          <figure class="window-frame">
-            <div class="window-bar" aria-hidden="true">
-              <div class="window-dots">
-                <span></span>
-                <span></span>
-                <span></span>
-              </div>
-              <div class="window-title mono">crewbase — #launch</div>
-              <div class="window-kbd mono">⌘K</div>
-            </div>
-            <div class="window-body">
-              <img
-                src="assets/screenshot.png"
-                alt="crewbase app: a #release channel where Atlas, Forge and Lens hand a retry fix to each other"
-                width="1440"
-                height="900"
-                loading="eager"
-                decoding="async"
-              />
-            </div>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <!-- Works With Strip -->
-    <section class="works-with" aria-label="Supported agent CLIs">
-      <div class="container works-with-inner">
-        <p class="works-label">Works with the agent CLIs you already run</p>
-        <ul class="provider-list">
-          <li class="provider-wordmark">Claude Code</li>
-          <li class="provider-wordmark">Codex</li>
-          <li class="provider-wordmark">Gemini CLI</li>
-          <li class="provider-wordmark">opencode</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- Features Bento Grid -->
-    <section class="section" id="features" aria-labelledby="features-heading">
-      <div class="container">
-        <div class="section-header reveal">
-          <p class="eyebrow">Capabilities</p>
-          <h2 class="section-title" id="features-heading">Quiet chrome. Living teammates.</h2>
-          <p class="section-desc">
-            Each bot is its own character, with a workspace and a memory. Tile sessions beside diffs, files, PRs, and terminals across five themes.
-          </p>
-        </div>
-
-        <div class="bento-grid">
-          <!-- Card 1: Bots with a job -->
-          <article class="bento-card span-5 reveal">
-            <div class="vignette vignette-bot" aria-hidden="true">
-              <div class="mini-bot-card" style="--bot-hue: 182;">
-                <div class="mini-bot-head">
-                  <span class="orb orb-md orb-running" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 214;">
-                    <span class="orb-glow"></span>
-                    <span class="orb-sphere">
-                      <span class="orb-conic"></span>
-                      <span class="orb-highlight"></span>
-                    </span>
-                  </span>
-                  <div class="mini-bot-meta">
-                    <div class="mini-bot-row">
-                      <span class="mini-bot-name">Atlas</span>
-                      <span class="mono mini-bot-handle">@atlas</span>
-                    </div>
-                    <div class="mini-bot-tags">
-                      <span class="chip">Claude Code</span>
-                      <span class="chip">workspace</span>
-                    </div>
-                  </div>
-                </div>
-                <p class="mini-bot-job">
-                  Watches API repos, scopes pull requests, and flags breaking schema changes before merge.
-                </p>
-                <div class="mini-shimmer-track">
-                  <div class="mini-shimmer-bar"></div>
-                </div>
-              </div>
-            </div>
-            <div class="card-copy">
-              <h3>Bots with a job</h3>
-              <p>Give each teammate a handle, job description, provider, model, workspace folder, and permission level.</p>
-            </div>
-          </article>
-
-          <!-- Card 2: Memory that sticks -->
-          <article class="bento-card span-7 reveal">
-            <div class="vignette vignette-memory" aria-hidden="true">
-              <div class="mini-file">
-                <div class="mini-file-bar mono">
-                  <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                  </svg>
-                  <span>~/.crewbase/bots/scout/MEMORY.md</span>
-                </div>
-                <div class="mini-file-body mono" data-memory-snippet>
-                  <div class="mem-line"><span class="ln">1</span><span class="mem-heading"># Scout Memory</span></div>
-                  <div class="mem-line"><span class="ln">2</span><span class="mem-text" data-type-line="- Primary repo: ~/code/api (TypeScript strict)">- Primary repo: ~/code/api (TypeScript strict)</span></div>
-                  <div class="mem-line"><span class="ln">3</span><span class="mem-text" data-type-line="- Run vitest before handing diffs to @lens">- Run vitest before handing diffs to @lens</span></div>
-                  <div class="mem-line"><span class="ln">4</span><span class="mem-text" data-type-line="- Release window: Thursdays 16:00 UTC">- Release window: Thursdays 16:00 UTC</span><span class="caret"></span></div>
-                </div>
-              </div>
-            </div>
-            <div class="card-copy">
-              <h3>Memory that sticks</h3>
-              <p>Each bot maintains a plain <code>MEMORY.md</code> file loaded into every session. Tell it once; read, edit, or version it anywhere.</p>
-            </div>
-          </article>
-
-          <!-- Card 3: Channels and hand-offs -->
-          <article class="bento-card span-7 reveal">
-            <div class="vignette vignette-handoff" aria-hidden="true">
-              <div class="mini-channel">
-                <div class="mini-channel-head mono">
-                  <span># launch</span>
-                  <span class="mini-hop">hop 1 / 3</span>
-                </div>
-                <div class="handoff-stage">
-                  <div class="handoff-actor">
-                    <span class="orb orb-sm orb-running" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 214;">
-                      <span class="orb-glow"></span>
-                      <span class="orb-sphere">
-                        <span class="orb-conic"></span>
-                        <span class="orb-highlight"></span>
-                      </span>
-                    </span>
-                    <span class="mono actor-name" style="--bot-hue: 182;">@atlas</span>
-                  </div>
-
-                  <div class="handoff-wire">
-                    <span class="handoff-wire-line"></span>
-                    <span class="handoff-wire-packet"></span>
-                    <span class="handoff-mention mono">@forge implement</span>
-                  </div>
-
-                  <div class="handoff-actor">
-                    <span class="orb orb-sm orb-running orb-delay-1" style="--orb-hue: 54; --orb-hue-low: 28; --orb-hue-high: 84;">
-                      <span class="orb-glow"></span>
-                      <span class="orb-sphere">
-                        <span class="orb-conic"></span>
-                        <span class="orb-highlight"></span>
-                      </span>
-                    </span>
-                    <span class="mono actor-name" style="--bot-hue: 54;">@forge</span>
-                  </div>
-                </div>
-                <div class="handoff-log mono">
-                  <span class="handoff-log-from" style="--bot-hue: 182;">Atlas</span>
-                  <span class="handoff-log-msg">Scoped retry backoff. <span class="mention-tag" style="--bot-hue: 54;">@forge</span> write <span class="code-inline">src/http/retry.ts</span></span>
-                </div>
-              </div>
-            </div>
-            <div class="card-copy">
-              <h3>Channels and hand-offs</h3>
-              <p>Chat one-on-one in DMs or group bots in a <code>#channel</code>. Teammates <code>@mention</code> each other to hand off work with built-in hop limits.</p>
-            </div>
-          </article>
-
-          <!-- Card 4: Routines -->
-          <article class="bento-card span-5 reveal">
-            <div class="vignette vignette-routine" aria-hidden="true">
-              <div class="mini-routine">
-                <div class="routine-top">
-                  <div class="routine-chip mono">
-                    <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
-                    <span>weekdays 9:00</span>
-                  </div>
-                  <span class="routine-cron mono">0 9 * * 1-5</span>
-                </div>
-                <div class="routine-body">
-                  <div class="routine-bot">
-                    <span class="orb orb-xs orb-running" style="--orb-hue: 54; --orb-hue-low: 28; --orb-hue-high: 84;">
-                      <span class="orb-glow"></span>
-                      <span class="orb-sphere">
-                        <span class="orb-conic"></span>
-                        <span class="orb-highlight"></span>
-                      </span>
-                    </span>
-                    <span class="routine-name">Morning brief</span>
-                  </div>
-                  <span class="chip mono">/daily-brief</span>
-                </div>
-                <div class="routine-countdown mono">
-                  <span class="countdown-label">Next run in</span>
-                  <span class="countdown-value" data-routine-countdown>04:18:22</span>
-                </div>
-              </div>
-            </div>
-            <div class="card-copy">
-              <h3>Routines</h3>
-              <p>Schedule recurring prompts on cron cadence — morning repo briefs, dependency checks, and nightly test summaries.</p>
-            </div>
-          </article>
-
-          <!-- Card 5: Workbench panes -->
-          <article class="bento-card span-7 reveal">
-            <div class="vignette vignette-panes" aria-hidden="true">
-              <div class="mini-workbench" data-workbench-demo data-layout="workbench">
-                <div class="wb-bar mono">
-                  <span class="wb-presets">
-                    <span class="wb-preset" data-wb-tab="single">Single</span>
-                    <span class="wb-preset" data-wb-tab="dual">Dual</span>
-                    <span class="wb-preset is-active" data-wb-tab="workbench">Workbench</span>
-                  </span>
-                  <span class="wb-shortcut">⌘\ split</span>
-                </div>
-                <div class="wb-grid">
-                  <div class="wb-pane wb-pane-chat" style="--bot-hue: 182;">
-                    <div class="wb-pane-head mono">
-                      <span class="wb-dot"></span>
-                      <span>Chat · Atlas</span>
-                    </div>
-                    <div class="wb-lines">
-                      <span class="wb-line w-80"></span>
-                      <span class="wb-line w-60"></span>
-                      <span class="wb-line w-70"></span>
-                    </div>
-                  </div>
-                  <div class="wb-right">
-                    <div class="wb-pane wb-pane-diff">
-                      <div class="wb-pane-head mono"><span>Diff · retry.ts</span></div>
-                      <div class="wb-lines">
-                        <span class="wb-line wb-add w-75"></span>
-                        <span class="wb-line wb-add w-55"></span>
-                        <span class="wb-line wb-del w-45"></span>
-                      </div>
-                    </div>
-                    <div class="wb-pane wb-pane-term">
-                      <div class="wb-pane-head mono"><span>Terminal</span></div>
-                      <div class="wb-lines">
-                        <span class="wb-line w-65"></span>
-                        <span class="wb-line w-40"></span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="card-copy">
-              <h3>Workbench panes</h3>
-              <p>Tile Chat, Git Diff, Files, PRs, and Terminals in one keyboard-driven window with five themes and saved layouts.</p>
-            </div>
-          </article>
-
-          <!-- Card 6: Skills -->
-          <article class="bento-card span-5 reveal">
-            <div class="vignette vignette-skills" aria-hidden="true">
-              <div class="mini-palette">
-                <div class="palette-input mono">
-                  <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                  </svg>
-                  <span>/review</span>
-                  <span class="palette-kbd">⌘K</span>
-                </div>
-                <div class="palette-list">
-                  <div class="palette-item is-selected">
-                    <span class="mono palette-cmd">/review</span>
-                    <span class="palette-hint">Audit diff &amp; edge cases</span>
-                    <span class="mono palette-enter">↵</span>
-                  </div>
-                  <div class="palette-item">
-                    <span class="mono palette-cmd">/daily-brief</span>
-                    <span class="palette-hint">Summarize overnight commits</span>
-                  </div>
-                  <div class="palette-item">
-                    <span class="mono palette-cmd">/research</span>
-                    <span class="palette-hint">Deep dive with citations</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="card-copy">
-              <h3>Skills &amp; ⌘K palette</h3>
-              <p>Package reusable <code>SKILL.md</code> playbooks as slash commands and drive every pane, bot, and routine from <code>⌘K</code>.</p>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- How It Works -->
-    <section class="section section-border" id="how-it-works" aria-labelledby="how-heading">
-      <div class="container">
-        <div class="section-header reveal">
-          <p class="eyebrow">How it works</p>
-          <h2 class="section-title" id="how-heading">Up and running in three steps.</h2>
-          <p class="section-desc">
-            crewbase spawns the agent CLIs already logged in on your machine, injects each bot's job, memory, and skills, and streams structured events into one unified interface.
-          </p>
-        </div>
-
-        <ol class="steps-grid">
-          <li class="step-card reveal">
-            <span class="step-num mono">01</span>
-            <h3>Install</h3>
-            <p>
-              Download the desktop app for macOS, Linux, or Windows, or start the local web dashboard with <code>npx crewbase</code>. Run <code>npx crewbase demo</code> to try it with no CLI installed.
+    <main id="main">
+      <section class="hero" aria-labelledby="h-hero">
+        <div class="wrap hero-head">
+          <h1 id="h-hero" class="plate" style="--plate:#FFB511">You already pay for the crew.</h1>
+          <div class="hero-sub">
+            <p>Crewbase is a free desktop app that gets the Claude Code, Codex, Gemini CLI or opencode on your computer working as a crew. One plans, one builds, and one tries to pick holes in it.</p>
+            <p class="hero-get">
+              <a class="btn big on-phone" href="#ticket" data-job>Give them a job</a>
+              <a class="btn big" href="https://github.com/Yogeshwar-CM/crewbase/releases/latest" data-download><span data-download-label>Download the app</span></a>
+              <button class="cmd" type="button" data-copy="npx crewbase"><code>npx crewbase</code><span class="copied" aria-live="polite"></span></button>
             </p>
-          </li>
-          <li class="step-card reveal">
-            <span class="step-num mono">02</span>
-            <h3>Create a bot</h3>
-            <p>
-              Pick any installed CLI — Claude Code, Codex, Gemini CLI, or opencode — describe its job, choose a permission sandbox, and assign a workspace directory.
-            </p>
-          </li>
-          <li class="step-card reveal">
-            <span class="step-num mono">03</span>
-            <h3>Give it work</h3>
-            <p>
-              Send prompts from the workbench or terminal, drop multiple bots into a <code>#channel</code> to hand tasks off, or attach a cron routine so they check in on schedule.
-            </p>
-          </li>
-        </ol>
-
-        <div class="terminal-card reveal">
-          <div class="terminal-head">
-            <div class="terminal-title mono">
-              <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="4 17 10 11 4 5" />
-                <line x1="12" y1="19" x2="20" y2="19" />
-              </svg>
-              <span>Terminal — CLI workflow</span>
-            </div>
-            <button
-              class="copy-btn mono"
-              type="button"
-              data-copy='crewbase bot add scout --provider claude --job "Watches my repos and summarizes what changed"&#10;crewbase ask scout "what changed in ~/code/api this week?"&#10;crewbase routine add scout --name "Morning brief" --schedule weekdays --prompt "/daily-brief"'
-              aria-label="Copy CLI commands"
-            >
-              <svg class="icon icon-copy" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-              </svg>
-              <svg class="icon icon-check" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              <span data-copy-label>Copy</span>
-            </button>
-          </div>
-          <pre class="terminal-code mono"><code><span class="t-prompt">$</span> <span class="t-cmd">crewbase bot add</span> scout <span class="t-flag">--provider</span> claude <span class="t-flag">--job</span> <span class="t-str">"Watches my repos and summarizes what changed"</span>
-<span class="t-prompt">$</span> <span class="t-cmd">crewbase ask</span> scout <span class="t-str">"what changed in ~/code/api this week?"</span>
-<span class="t-prompt">$</span> <span class="t-cmd">crewbase routine add</span> scout <span class="t-flag">--name</span> <span class="t-str">"Morning brief"</span> <span class="t-flag">--schedule</span> weekdays <span class="t-flag">--prompt</span> <span class="t-str">"/daily-brief"</span></code></pre>
-        </div>
-      </div>
-    </section>
-
-    <!-- Compare -->
-    <section class="section section-border" id="compare" aria-labelledby="compare-heading">
-      <div class="container">
-        <div class="section-header reveal">
-          <p class="eyebrow">Compare</p>
-          <h2 class="section-title" id="compare-heading">Same workflow, zero extra seat fees.</h2>
-          <p class="section-desc">
-            Hosted AI-teammate tools run in a vendor cloud for a recurring per-seat fee. crewbase keeps the same persistent-crew workflow local on the subscriptions you already pay for.
-          </p>
-        </div>
-
-        <div class="compare-table-wrap reveal">
-          <table class="compare-table">
-            <caption class="sr-only">Comparison between hosted AI teammates and crewbase</caption>
-            <thead>
-              <tr>
-                <th scope="col">Dimension</th>
-                <th scope="col">Hosted AI teammates</th>
-                <th scope="col" class="col-crewbase">
-                  <span class="col-crewbase-label">
-                    <span class="orb orb-xs" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 214;" aria-hidden="true">
-                      <span class="orb-glow"></span>
-                      <span class="orb-sphere">
-                        <span class="orb-conic"></span>
-                        <span class="orb-highlight"></span>
-                      </span>
-                    </span>
-                    <span>crewbase</span>
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Price</th>
-                <td>Monthly subscription per seat</td>
-                <td class="col-crewbase"><strong>Free</strong> — uses your existing Claude, ChatGPT, or Gemini plans</td>
-              </tr>
-              <tr>
-                <th scope="row">Models</th>
-                <td>One vendor</td>
-                <td class="col-crewbase"><strong>Claude Code, Codex, Gemini CLI, opencode</strong> — mix them in one crew</td>
-              </tr>
-              <tr>
-                <th scope="row">Where it runs</th>
-                <td>Their cloud</td>
-                <td class="col-crewbase"><strong>Your machine</strong> — native desktop app or <code>127.0.0.1</code> server</td>
-              </tr>
-              <tr>
-                <th scope="row">Memory &amp; skills</th>
-                <td>Locked in their app</td>
-                <td class="col-crewbase"><strong>Plain Markdown files</strong> you can read, edit, and version</td>
-              </tr>
-              <tr>
-                <th scope="row">Tools</th>
-                <td>What they integrate</td>
-                <td class="col-crewbase"><strong>Everything your CLI can do</strong> — shell, repos, MCP servers, skills</td>
-              </tr>
-              <tr>
-                <th scope="row">Source</th>
-                <td>Closed</td>
-                <td class="col-crewbase"><strong>MIT</strong> open source</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- Safety and Privacy -->
-    <section class="section section-border" id="safety" aria-labelledby="safety-heading">
-      <div class="container">
-        <div class="section-header reveal">
-          <p class="eyebrow">Safety &amp; privacy</p>
-          <h2 class="section-title" id="safety-heading">Local by default. Nothing leaves your machine.</h2>
-          <p class="section-desc">
-            No cloud relay, no telemetry, no extra API keys to rotate. crewbase inherits the exact credentials and sandbox controls of the CLIs you already trust.
-          </p>
-        </div>
-
-        <div class="safety-grid">
-          <div class="safety-card reveal">
-            <div class="safety-icon" aria-hidden="true">
-              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-            </div>
-            <h3>Localhost only</h3>
-            <p>The server binds exclusively to <code>127.0.0.1</code> and rejects foreign <code>Origin</code> or <code>Host</code> headers to block drive-by browser requests.</p>
-          </div>
-
-          <div class="safety-card reveal">
-            <div class="safety-icon" aria-hidden="true">
-              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4" />
-                <path d="m21 2-9.6 9.6" />
-                <circle cx="7.5" cy="15.5" r="5.5" />
-              </svg>
-            </div>
-            <h3>Per-install auth token</h3>
-            <p>Every local API request requires a random per-install token generated automatically when crewbase initializes.</p>
-          </div>
-
-          <div class="safety-card reveal">
-            <div class="safety-icon" aria-hidden="true">
-              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-              </svg>
-            </div>
-            <h3>CLI-native sandboxes</h3>
-            <p>Each bot's permission level (<code>read-only</code>, <code>workspace</code>, or <code>full</code>) maps directly to the underlying CLI's native sandbox flags.</p>
-          </div>
-
-          <div class="safety-card reveal">
-            <div class="safety-icon" aria-hidden="true">
-              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <ellipse cx="12" cy="5" rx="9" ry="3" />
-                <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-                <path d="M3 12a9 3 0 0 0 18 0" />
-              </svg>
-            </div>
-            <h3>One SQLite file</h3>
-            <p>Conversations, runs, and routine logs are stored in a single SQLite file under <code>~/.crewbase</code> alongside plain Markdown memory and skills.</p>
           </div>
         </div>
 
-        <div class="sandbox-table-wrap reveal">
-          <div class="sandbox-caption mono">Permission level mapping</div>
-          <div class="table-scroll">
-            <table class="sandbox-table mono">
-              <caption class="sr-only">How crewbase permission levels map to each CLI sandbox flag</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Level</th>
-                  <th scope="col">Claude Code</th>
-                  <th scope="col">Codex</th>
-                  <th scope="col">Gemini CLI</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><span class="perm-badge">read-only</span></td>
-                  <td>--permission-mode plan</td>
-                  <td>-c sandbox_mode="read-only"</td>
-                  <td>--approval-mode plan</td>
-                </tr>
-                <tr>
-                  <td><span class="perm-badge perm-default">workspace</span></td>
-                  <td>--permission-mode acceptEdits</td>
-                  <td>-c sandbox_mode="workspace-write"</td>
-                  <td>--approval-mode auto_edit</td>
-                </tr>
-                <tr>
-                  <td><span class="perm-badge perm-full">full</span></td>
-                  <td>--dangerously-skip-permissions</td>
-                  <td>--dangerously-bypass-approvals-and-sandbox</td>
-                  <td>--yolo</td>
-                </tr>
+        <div class="stage" id="stage">
+          <canvas id="shop" role="img" aria-label="Atlas, Forge and Lens, three round cartoon bots, stand behind a print shop table with a blank sheet of paper on it."></canvas>
+          <p class="bubble" id="bubble" hidden></p>
+        </div>
+
+        <div class="bench">
+          <div class="wrap bench-in" id="bench">
+            <p class="sr" role="status" id="told"></p>
+            <form id="ticket" autocomplete="off">
+              <label for="job">Give them a job</label>
+              <input id="job" name="job" type="text" maxlength="60" value="Fix the login bug by Friday" enterkeyhint="go" />
+              <button class="btn sun" type="submit">Start the crew</button>
+            </form>
+            <div class="ask" id="ask" role="group" aria-labelledby="ask-what" tabindex="-1" hidden>
+              <p id="ask-what"><strong>Forge wants to run</strong> <code id="ask-cmd">npm test</code></p>
+              <div class="ask-btns">
+                <button class="btn sun" type="button" data-answer="allow">Allow once</button>
+                <button class="btn ghost" type="button" data-answer="deny">Deny</button>
+              </div>
+              <p class="fine">Leave it two minutes and it counts as a no. The app does the same.</p>
+            </div>
+            <div class="going" id="going" tabindex="-1" hidden><p id="going-text"></p><button class="link" type="button" id="skip-run">Skip ahead</button><a class="fine" href="#channel">Read along in the channel</a></div>
+            <div class="won" id="won" tabindex="-1" hidden>
+              <p><strong>Printed.</strong> It's yours to keep.</p>
+              <div class="ask-btns">
+                <button class="btn sun" type="button" data-save>Save the poster</button>
+                <button class="btn ghost" type="button" id="again">Give them another job</button>
+              </div>
+            </div>
+            <p class="fine" id="ticket-note">This is a scripted demo in your browser. In the app, your own CLIs do the work. <span class="tries">Or try <button class="link" type="button" data-try="Write the changelog">Write the changelog</button> or <button class="link" type="button" data-try="Find out why the build is slow">Find out why the build is slow</button></span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="flood paper" aria-labelledby="h-log">
+        <div class="wrap log-grid">
+          <div class="log-side">
+            <h2 id="h-log" class="plate" style="--plate:#FF48B0">They talk where you can read it.</h2>
+            <p class="lead">Put bots in a channel and they pass work with an @mention, the way people do. Run Forge on Claude Code and Lens on Codex, and nobody marks their own homework. After four hand-offs in a row they stop and wait for you.</p>
+            <figure class="poster">
+              <canvas id="poster" role="img" aria-label="A printed poster of the job, with the crew on it."></canvas>
+              <figcaption><button class="link" type="button" data-save>Save this poster</button></figcaption>
+            </figure>
+          </div>
+          <section class="channel" id="channel" aria-label="Example channel">
+            <p class="channel-name" id="channel-name">#fix-the-login-bug</p>
+            <ol id="log">
+              <li class="you"><p>Fix the login bug by Friday</p></li>
+              <li data-bot="atlas"><b>Atlas</b><p>Reproduce it first, then fix it, then prove it. <i>@forge</i>, you're up.</p></li>
+              <li data-bot="forge"><b>Forge</b><p>Found the cause. Before I call it fixed I want to run the tests.</p></li>
+              <li class="gate"><p>You allowed <code>npm test</code> once</p></li>
+              <li data-bot="forge"><b>Forge</b><p>Tests pass with the fix in. <i>@lens</i>, have a look?</p></li>
+              <li data-bot="lens"><b>Lens</b><p>It works, but nothing stops it coming back. <i>@forge</i>, add a test for it.</p></li>
+              <li data-bot="forge"><b>Forge</b><p>Added. It fails without the fix. <i>@lens</i>?</p></li>
+              <li data-bot="lens"><b>Lens</b><p>That's the one. Print it.</p></li>
+            </ol>
+          </section>
+        </div>
+        <figure class="shot wrap">
+          <picture><source media="(max-width: 720px)" srcset="assets/screenshot-phone.webp" width="800" height="600" /><img src="assets/screenshot.webp" width="1440" height="856" loading="lazy" decoding="async" alt="The Crewbase app with a #release channel open. Someone asks Atlas to plan a retry fix, Forge to write it and Lens to review it." /></picture>
+          <figcaption>The app itself is darker, with fewer ink splashes. You can hand out each piece yourself, like here, and split the window to keep a diff, a terminal or a pull request next to the chat.</figcaption>
+        </figure>
+      </section>
+
+      <section class="flood sun" aria-labelledby="h-hire">
+        <div class="wrap hire">
+          <div class="hire-row">
+            <div>
+              <h2 id="h-hire" class="plate" style="--plate:#FF48B0">Name one.</h2>
+              <p class="lead">A bot's face comes from its name. Type yours: whoever you see here is who turns up in the app.</p>
+              <div class="hire-name">
+                <label class="sr" for="name">Bot name</label>
+                <span aria-hidden="true">@</span><input id="name" type="text" value="scout" maxlength="14" spellcheck="false" autocapitalize="none" autocomplete="off" />
+              </div>
+            </div>
+            <div class="hire-face" id="hire-face" aria-hidden="true"></div>
+          </div>
+          <div class="hire-set">
+            <label>Runs on
+              <select id="cli"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="gemini">Gemini CLI</option><option value="opencode">opencode</option></select>
+            </label>
+            <label class="grow">Its job
+              <input id="does" type="text" maxlength="80" value="Watches my repos and tells me what changed" />
+            </label>
+          </div>
+          <div class="term"><pre><code id="hire-cmd">npx crewbase bot add scout --provider claude --job "Watches my repos and tells me what changed"</code></pre><button class="btn" type="button" data-copy-from="hire-cmd" aria-describedby="hire-cmd">Copy<span class="copied" aria-live="polite"></span></button></div>
+          <p class="hire-cast"><button class="btn big" type="button" id="cast">Put <span id="cast-name">@scout</span> on the crew</button> <span>It takes over the checking up in the shop, and signs the poster.</span></p>
+        </div>
+      </section>
+
+      <section class="flood aqua" aria-labelledby="h-memory">
+        <div class="wrap memory">
+          <div>
+            <h2 id="h-memory" class="plate" style="--plate:#FFE14A">Its memory is a file. Go on, edit it.</h2>
+            <p class="lead">Each bot keeps one <code>MEMORY.md</code> and reads it before every conversation. It adds to the file as it learns. You can fix it in any text editor, or put it in git.</p>
+            <div class="quiz">
+              <div class="quiz-face" id="quiz-face" aria-hidden="true"></div>
+              <p class="quiz-say" id="quiz-say" aria-live="polite">Change a line, then ask me about it.</p>
+            </div>
+            <div class="quiz-btns">
+              <button class="btn" type="button" data-q="ship">When do we ship?</button>
+              <button class="btn" type="button" data-q="name">What's my name?</button>
+              <button class="btn" type="button" data-q="report">How long should reports be?</button>
+            </div>
+          </div>
+          <div class="file">
+            <label for="memory">~/.crewbase/bots/atlas/MEMORY.md</label>
+            <textarea id="memory" rows="8" spellcheck="false"># Atlas's memory
+
+- Call me Sam.
+- We ship on Thursdays, never on a Friday.
+- Keep reports under five lines.
+- The API lives in ~/code/api.
+- Ask before touching the billing code.</textarea>
+          </div>
+        </div>
+      </section>
+
+      <section class="flood night" aria-labelledby="h-night">
+        <div class="wrap night-head">
+          <h2 id="h-night" class="plate" style="--plate:#FF48B0">Some of them work nights.</h2>
+          <p class="lead">Give a bot a routine and it starts on the clock, does the job and leaves the result in its chat. Drag the night along.</p>
+        </div>
+        <div class="night-stage"><canvas id="night" role="img" aria-label="The crew asleep at the table. Each wakes for its routine and leaves a sheet of paper."></canvas></div>
+        <div class="bench night-bench">
+          <div class="wrap">
+            <div class="dial">
+              <span id="night-clock" class="time" aria-hidden="true">02:20</span>
+              <input id="hour" type="range" min="0" max="780" step="5" value="320" aria-label="Time of night" />
+            </div>
+            <p id="night-say" class="night-say">Forge is up, trying the dependency updates on a branch.</p>
+            <ul class="crons">
+              <li><code>0 2 * * *</code> Forge tries the dependency updates</li>
+              <li><code>30 5 * * *</code> Lens runs <code>/review</code> on yesterday's commits</li>
+              <li><code>0 9 * * 1-5</code> Atlas runs <code>/daily-brief</code></li>
+            </ul>
+            <p class="fine">Routines run while Crewbase is open, so leave the computer awake.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="flood orange" aria-labelledby="h-reach">
+        <div class="wrap reach">
+          <div class="reach-side">
+            <h2 id="h-reach" class="plate" style="--plate:#FFE14A">You set how far each one can go.</h2>
+            <fieldset class="levels">
+              <legend class="sr">Permission level</legend>
+              <label><input type="radio" name="level" value="read-only" /><span>Read only</span></label>
+              <label><input type="radio" name="level" value="workspace" checked /><span>Workspace</span></label>
+              <label><input type="radio" name="level" value="full" /><span>Full</span></label>
+            </fieldset>
+            <p id="level-say" class="lead">The default. It can change files in its own folder. Claude Code and Codex bots stop and ask you before anything riskier.</p>
+          </div>
+          <div class="reach-table">
+            <table>
+              <caption>A Claude Code bot set to <span id="level-name">Workspace</span></caption>
+              <tbody id="reach-rows">
+                <tr><th scope="row">Read files in its folder</th><td><span class="stamp yes">Goes ahead</span></td></tr>
+                <tr><th scope="row">Edit those files</th><td><span class="stamp yes">Goes ahead</span></td></tr>
+                <tr><th scope="row">Run <code>npm test</code></th><td><span class="stamp ask">Asks you</span></td></tr>
+                <tr><th scope="row">Run <code>git push</code></th><td><span class="stamp ask">Asks you</span></td></tr>
               </tbody>
             </table>
+            <dl class="flags">
+              <div><dt>Claude Code</dt><dd><code id="flag-claude">--permission-mode acceptEdits</code></dd></div>
+              <div><dt>Codex</dt><dd><code id="flag-codex">workspace-write sandbox</code></dd></div>
+              <div><dt>Gemini CLI</dt><dd><code id="flag-gemini">--approval-mode auto_edit</code></dd></div>
+            </dl>
+            <p class="fine">These are the CLIs' own controls, so each behaves a little differently. Codex runs commands inside its sandbox and asks to leave it. Gemini CLI can't stop to ask. opencode follows its own settings, whatever you pick here.</p>
+            <p class="fine">Crewbase itself listens on <code>127.0.0.1</code> only and wants a token on every API call, so other machines and random websites can't talk to it.</p>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Open Source CTA -->
-    <section class="section section-border" aria-labelledby="cta-heading">
-      <div class="container">
-        <div class="cta-panel reveal">
-          <div class="cta-orbs" aria-hidden="true">
-            <span class="orb orb-sm orb-running" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 214;">
-              <span class="orb-glow"></span>
-              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
-            </span>
-            <span class="orb orb-sm orb-running orb-delay-1" style="--orb-hue: 54; --orb-hue-low: 28; --orb-hue-high: 84;">
-              <span class="orb-glow"></span>
-              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
-            </span>
-            <span class="orb orb-sm orb-running orb-delay-2" style="--orb-hue: 326; --orb-hue-low: 296; --orb-hue-high: 356;">
-              <span class="orb-glow"></span>
-              <span class="orb-sphere"><span class="orb-conic"></span><span class="orb-highlight"></span></span>
-            </span>
+      <section class="flood mint" id="get" aria-labelledby="h-get">
+        <div class="wrap get">
+          <h2 id="h-get" class="plate" style="--plate:#5EC8E5">Free. Pick your file.</h2>
+          <ul class="files" id="files">
+            <li><a data-re="arm64\.dmg$" href="https://github.com/Yogeshwar-CM/crewbase/releases/download/v0.4.0/Crewbase-0.4.0-arm64.dmg"><b>Mac, Apple silicon</b><span>.dmg</span></a></li>
+            <li><a data-re="^(?!.*arm64).*\.dmg$" href="https://github.com/Yogeshwar-CM/crewbase/releases/download/v0.4.0/Crewbase-0.4.0.dmg"><b>Mac, Intel</b><span>.dmg</span></a></li>
+            <li><a data-re="\.exe$" href="https://github.com/Yogeshwar-CM/crewbase/releases/download/v0.4.0/Crewbase.Setup.0.4.0.exe"><b>Windows</b><span>.exe</span></a></li>
+            <li><a data-re="^(?!.*arm64).*\.AppImage$" href="https://github.com/Yogeshwar-CM/crewbase/releases/download/v0.4.0/Crewbase-0.4.0.AppImage"><b>Linux</b><span>.AppImage</span></a></li>
+            <li><a data-re="amd64\.deb$" href="https://github.com/Yogeshwar-CM/crewbase/releases/download/v0.4.0/crewbase_0.4.0_amd64.deb"><b>Debian and Ubuntu</b><span>.deb</span></a></li>
+          </ul>
+          <p class="fine">Version <span data-version>0.4.0</span>. <a href="https://github.com/Yogeshwar-CM/crewbase/releases/latest">Arm Linux and everything else</a>. The installers aren't signed yet. macOS will probably block the first launch until you allow it under System Settings, Privacy &amp; Security. Windows may ask you to pick More info, then Run anyway. The terminal way below skips all that.</p>
+
+          <div class="cli">
+            <h3>Or stay in the terminal</h3>
+            <div class="term"><pre><code id="c1">npx crewbase</code></pre><button class="btn" type="button" data-copy-from="c1" aria-describedby="c1">Copy<span class="copied" aria-live="polite"></span></button><p>Opens Crewbase in your browser. Needs Node 22.13 and at least one agent CLI, signed in.</p></div>
+            <div class="term"><pre><code id="c2">npx crewbase demo</code></pre><button class="btn" type="button" data-copy-from="c2" aria-describedby="c2">Copy<span class="copied" aria-live="polite"></span></button><p>The same app with a pretend crew. No CLI and no account needed.</p></div>
           </div>
 
-          <h2 class="cta-title" id="cta-heading">Free, local-first, and MIT licensed.</h2>
-          <p class="cta-desc">
-            Star crewbase on GitHub, download the desktop app, or add a new provider adapter in a single TypeScript file.
-          </p>
-
-          <div class="cta-actions">
-            <a
-              class="btn btn-primary btn-lg"
-              href="https://github.com/Yogeshwar-CM/crewbase"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
-              <span>Star on GitHub</span>
-              <span class="star-count-inline" data-github-stars hidden></span>
-            </a>
-
-            <a
-              class="btn btn-secondary btn-lg"
-              href="https://github.com/Yogeshwar-CM/crewbase/blob/main/CONTRIBUTING.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>Contribute</span>
-              <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
-            </a>
-          </div>
+          <dl class="facts">
+            <div><dt>What it costs</dt><dd>Nothing, and the code is MIT. You keep paying Anthropic, OpenAI or Google whatever you pay them now, and your plan's limits still apply.</dd></div>
+            <div><dt>Where your work goes</dt><dd>Chats, memory and skills stay in <code>~/.crewbase</code> on your disk. Prompts go to whichever provider the CLI uses, same as when you run it yourself.</dd></div>
+          </dl>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
 
-  <!-- Footer -->
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand-col">
-        <a class="brand" href="#top">
-          <span class="orb orb-brand" style="--orb-hue: 182; --orb-hue-low: 152; --orb-hue-high: 216;" aria-hidden="true">
-            <span class="orb-glow"></span>
-            <span class="orb-sphere">
-              <span class="orb-conic"></span>
-              <span class="orb-highlight"></span>
-            </span>
-          </span>
-          <span class="brand-name">crewbase</span>
-        </a>
-        <p class="footer-note">
-          MIT License. Not affiliated with Anthropic, OpenAI, Google, xAI, or the opencode project.
-        </p>
+    <footer class="flood violet">
+      <div class="wrap foot">
+        <p class="foot-line">That's everyone. <span id="foot-hire">@scout</span> starts today.</p>
+        <nav aria-label="Footer">
+          <a href="https://github.com/Yogeshwar-CM/crewbase">Source</a>
+          <a href="https://github.com/Yogeshwar-CM/crewbase/issues">Issues</a>
+          <a href="https://github.com/Yogeshwar-CM/crewbase/blob/main/CONTRIBUTING.md">Contributing</a>
+          <a href="https://github.com/Yogeshwar-CM/crewbase/blob/main/LICENSE">MIT licence</a>
+        </nav>
+        <p class="fine">Not affiliated with Anthropic, OpenAI, Google or the opencode project. Crewbase runs their CLIs the way you would.</p>
       </div>
-
-      <nav class="footer-links" aria-label="Footer">
-        <a href="https://github.com/Yogeshwar-CM/crewbase" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/Yogeshwar-CM/crewbase/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/Yogeshwar-CM/crewbase#readme" target="_blank" rel="noopener noreferrer">Docs</a>
-        <a href="https://github.com/Yogeshwar-CM/crewbase/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
-        <a href="https://github.com/Yogeshwar-CM/crewbase/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
-      </nav>
-    </div>
-  </footer>
+      <div class="photo"><canvas id="photo" role="img" aria-label="The whole crew crowded into one photo, your new bot in the middle."></canvas></div>
+    </footer>
+  </div>
 
   <script src="faces.js"></script>
-  <script src="main.js" defer></script>
+  <script src="press.js"></script>
+  <script src="stage.js"></script>
+  <script src="scenes.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>

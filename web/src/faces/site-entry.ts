@@ -5,6 +5,7 @@ import {
   MOUTHS,
   SHAPES,
   blinkDelay,
+  bodyGeometry,
   encodeFace,
   faceFromSeed,
   faceToDom,
@@ -45,5 +46,7 @@ function mount(host: HTMLElement, spec: FaceSpec, opts: { size?: number; state?:
   randomFace,
   resolveFace,
   encodeFace,
+  bodyGeometry,
+  renderFace,
   mount,
 };

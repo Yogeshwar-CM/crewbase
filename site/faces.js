@@ -1,1 +1,510 @@
-"use strict";(()=>{var m=[{name:"Fluorescent pink",hex:"#FF48B0"},{name:"Blue",hex:"#3D6FE0"},{name:"Sunflower",hex:"#FFB511"},{name:"Green",hex:"#00A95C"},{name:"Orange",hex:"#FF6C2F"},{name:"Aqua",hex:"#5EC8E5"},{name:"Purple",hex:"#8F6BD8"},{name:"Bright red",hex:"#F15060"},{name:"Teal",hex:"#00A3A8"},{name:"Yellow",hex:"#FFE14A"},{name:"Mint",hex:"#82D8B5"},{name:"Lilac",hex:"#C9A3F0"}],S=["Pebble","Squircle","Onigiri","Flower","Gear","Tall","Bun","Ghost"],w=["Dots","Big","Ovals","Cyclops","Sleepy","Specs"],B=["Smile","Oh","Flat","Cat","Grin","None"],v=["None","Antenna","Sprout","Horns","Ears","Halo","Tuft"],h="#17181F",M="#FFFFFF";function K(n){let r=(n||"bot").trim().toLowerCase(),e=2166136261;for(let t=0;t<r.length;t++)e=Math.imul(e^r.charCodeAt(t),16777619);return e^=e>>>15,e=Math.imul(e,2246822519),e^=e>>>13,e>>>0}function J(n){let r=n||1;return()=>(r^=r<<13,r^=r>>>17,r^=r<<5,(r>>>0)/4294967296)}function Z(n,r){let e=m.map((c,l)=>l).filter(c=>c!==n),t=e.filter(c=>W(m[c].hex,m[n].hex)>70),a=t.length?t:e;return a[Math.floor(r*a.length)%a.length]}function F(n){let r=Number.parseInt(n.slice(1),16),e=(r>>16&255)/255,t=(r>>8&255)/255,a=(r&255)/255,c=Math.max(e,t,a),l=Math.min(e,t,a),i=c-l;if(i===0)return 0;let $;return c===e?$=(t-a)/i%6:c===t?$=(a-e)/i+2:$=(e-t)/i+4,($*60+360)%360}function W(n,r){let e=Math.abs(F(n)-F(r));return Math.min(e,360-e)}function E(n){let r=J(K(n)),e=Math.floor(r()*m.length);return{shape:Math.floor(r()*S.length),ink:e,inkB:Z(e,r()),eyes:Math.floor(r()*w.length),mouth:Math.floor(r()*B.length),acc:Math.floor(r()*v.length)}}function D(){return E(Math.random().toString(36).slice(2))}function I(n){return`face:${n.shape}.${n.ink}.${n.inkB}.${n.eyes}.${n.mouth}.${n.acc}`}var ee=/^face:(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)$/,te=/^hue:(-?\d+(?:\.\d+)?)$/i;function k(n,r){return(Math.trunc(n)%r+r)%r}function ne(n){return{shape:k(n.shape,S.length),ink:k(n.ink,m.length),inkB:k(n.inkB,m.length),eyes:k(n.eyes,w.length),mouth:k(n.mouth,B.length),acc:k(n.acc,v.length)}}function re(n){let r=0,e=999;return m.forEach((t,a)=>{let c=Math.min(Math.abs(F(t.hex)-n),360-Math.abs(F(t.hex)-n));c<e&&(e=c,r=a)}),r}function z(n,r){let e=r?.trim()??"",t=ee.exec(e);if(t)return ne({shape:Number(t[1]),ink:Number(t[2]),inkB:Number(t[3]),eyes:Number(t[4]),mouth:Number(t[5]),acc:Number(t[6])});let a=E(n),c=te.exec(e);if(c){let l=re(Number.parseFloat(c[1]));return{...a,ink:l,inkB:Z(l,.37)}}return a}var R=[{m:0,n1:2,n2:2,n3:2,sx:1,sy:.93,rot:0},{m:4,n1:4,n2:4,n3:4,sx:.96,sy:.92,rot:0},{m:3,n1:5,n2:11,n3:11,sx:1.02,sy:.98,rot:-Math.PI/2},{m:0,n1:2,n2:2,n3:2,sx:1,sy:1,rot:0,lobes:7,lobeA:.075},{m:0,n1:2,n2:2,n3:2,sx:1,sy:1,rot:0,lobes:11,lobeA:.05,square:!0},{m:4,n1:3,n2:3,n3:3,sx:.74,sy:1,rot:0},{m:0,n1:2,n2:2,n3:2,sx:1,sy:.78,rot:0},{m:0,n1:2,n2:2,n3:2,sx:.9,sy:1,rot:0,wavyBottom:!0}];function oe(n,r){if(r.m===0)return 1;let e=r.m*n/4,t=Math.abs(Math.cos(e))**r.n2,a=Math.abs(Math.sin(e))**r.n3;return(t+a)**(-1/r.n1)}var T=new Map;function ce(n){let r=T.get(n);if(r)return r;let e=R[k(n,R.length)],t=120,a=[];for(let f=0;f<t;f++){let p=f/t*Math.PI*2,g=oe(p+e.rot,e);if(e.lobes&&e.lobeA){let L=Math.cos(e.lobes*p),_=e.square?Math.sign(L)*Math.abs(L)**.35:L;g*=1+e.lobeA*_}e.wavyBottom&&Math.sin(p)>.15&&(g*=1+.055*Math.cos(9*p)*Math.min(1,(Math.sin(p)-.15)*3)),a.push([Math.cos(p)*g,Math.sin(p)*g])}if(e.wavyBottom)for(let f of a)f[1]>0&&(f[1]*=1.18),f[1]<0&&(f[0]*=1-.08*-f[1]);let c=a.map(f=>f[0]),l=a.map(f=>f[1]),i=Math.min(...c),$=Math.max(...c),d=Math.min(...l),u=Math.max(...l),x=74*e.sx,b=74*e.sy,y=50,s=58,G={path:`M${a.map(([f,p])=>[y+((f-i)/($-i)-.5)*x,s+((p-d)/(u-d)-.5)*b]).map(([f,p])=>`${f.toFixed(2)} ${p.toFixed(2)}`).join("L")}Z`,top:s-b/2,bottom:s+b/2,left:y-x/2,right:y+x/2,cx:y,cy:s};return T.set(n,G),G}function o(n,r,...e){return[n,r,...e.filter(Boolean)]}function ae(n,r,e){let t=r.cy-4,a=Math.min(13,(r.right-r.left)*.19),c=r.cx-a,l=r.cx+a,i=e?1.3:1,$=(s,H,O)=>o("circle",{class:"face-pupil",cx:s,cy:H,r:O*i,fill:h}),d=n.eyes,u=[];if(d===0)u.push($(c,t,4.6),$(l,t,4.6));else if(d===1)for(let s of[c,l])u.push(o("ellipse",{cx:s,cy:t,rx:7.4*i,ry:8.6*i,fill:M})),u.push($(s+1,t+1.5,3.9));else if(d===2)for(let s of[c,l])u.push(o("ellipse",{class:"face-pupil",cx:s,cy:t,rx:3.3*i,ry:6*i,fill:h}));else if(d===3)u.push(o("circle",{cx:r.cx,cy:t-1,r:12*Math.min(i,1.15),fill:M})),u.push($(r.cx+1,t,5.6));else if(d===4)for(let s of[c,l])u.push(o("circle",{cx:s,cy:t,r:6.6*i,fill:M})),u.push($(s,t+1.8,3.5)),u.push(o("path",{d:`M${s-7.4*i} ${t-2.6}Q${s} ${t-11*i} ${s+7.4*i} ${t-2.6}Z`,fill:"var(--face-ink)",class:"face-lid"})),u.push(o("path",{d:`M${s-6.6*i} ${t-2.4}Q${s} ${t-3.6} ${s+6.6*i} ${t-2.4}`,stroke:h,"stroke-width":1.8,"stroke-linecap":"round"}));else{for(let s of[c,l])u.push(o("circle",{cx:s,cy:t,r:7.6*i,fill:M,stroke:h,"stroke-width":2.4})),u.push($(s,t+.8,3.2));u.push(o("path",{d:`M${c+7.6*i} ${t-1}Q${r.cx} ${t-4} ${l-7.6*i} ${t-1}`,stroke:h,"stroke-width":2.4,fill:"none","stroke-linecap":"round"}))}let x=o("g",{class:"face-eyes-happy",fill:"none",stroke:h,"stroke-width":3.2*i,"stroke-linecap":"round"},...n.eyes===3?[o("path",{d:`M${r.cx-8} ${t+2}Q${r.cx} ${t-8} ${r.cx+8} ${t+2}`})]:[c,l].map(s=>o("path",{d:`M${s-5} ${t+2}Q${s} ${t-5} ${s+5} ${t+2}`}))),b=o("g",{class:"face-eyes-failed",stroke:h,"stroke-width":3*i,"stroke-linecap":"round"},...[c,l].map(s=>o("path",{d:`M${s-4} ${t-4}L${s+4} ${t+4}M${s+4} ${t-4}L${s-4} ${t+4}`}))),y=o("g",{class:"face-eyes-closed",fill:"none",stroke:h,"stroke-width":2.8*i,"stroke-linecap":"round"},...[c,l].map(s=>o("path",{d:`M${s-5} ${t}Q${s} ${t+4} ${s+5} ${t}`})));return o("g",{class:"face-eyes"},o("g",{class:"face-eyes-open"},o("g",{class:"face-look"},...u)),x,b,y)}function se(n,r){let e=r.cy+10,t=r.cx,a={stroke:h,"stroke-width":2.6,fill:"none","stroke-linecap":"round","stroke-linejoin":"round"},c=null;switch(n.mouth){case 0:c=o("path",{...a,d:`M${t-6} ${e}Q${t} ${e+6} ${t+6} ${e}`});break;case 1:c=o("ellipse",{cx:t,cy:e+1.5,rx:3,ry:3.6,fill:h});break;case 2:c=o("path",{...a,d:`M${t-5} ${e+1.5}H${t+5}`});break;case 3:c=o("path",{...a,d:`M${t-7} ${e}Q${t-3.5} ${e+5} ${t} ${e}Q${t+3.5} ${e+5} ${t+7} ${e}`});break;case 4:c=o("path",{d:`M${t-7} ${e-1}H${t+7}Q${t+7} ${e+8} ${t} ${e+8}Q${t-7} ${e+8} ${t-7} ${e-1}Z`,fill:h});break;default:c=null}let l=o("ellipse",{class:"face-mouth-talk",cx:t,cy:e+2,rx:4.2,ry:4,fill:h});return o("g",{class:"face-mouth"},c?o("g",{class:"face-mouth-rest"},c):null,l)}function ie(n,r){let e=r.top,t=r.cx,a="var(--face-ink-b)",c="var(--face-ink)";switch(n.acc){case 1:return o("g",{class:"face-acc face-acc-antenna"},o("path",{d:`M${t} ${e+3}V${e-10}`,stroke:h,"stroke-width":2.6,"stroke-linecap":"round"}),o("circle",{cx:t,cy:e-13,r:4.6,fill:a}));case 2:return o("g",{class:"face-acc face-acc-sprout"},o("path",{d:`M${t} ${e+3}Q${t-1} ${e-4} ${t+1} ${e-9}`,stroke:h,"stroke-width":2.4,fill:"none","stroke-linecap":"round"}),o("path",{d:`M${t+1} ${e-7}Q${t+13} ${e-17} ${t+15} ${e-6}Q${t+7} ${e-2} ${t+1} ${e-7}Z`,fill:a}),o("path",{d:`M${t} ${e-5}Q${t-10} ${e-13} ${t-12} ${e-4}Q${t-6} ${e-1} ${t} ${e-5}Z`,fill:a}));case 3:return o("g",{class:"face-acc",fill:a},o("path",{d:`M${t-16} ${e+6}L${t-20} ${e-9}L${t-7} ${e+2}Z`}),o("path",{d:`M${t+16} ${e+6}L${t+20} ${e-9}L${t+7} ${e+2}Z`}));case 4:return o("g",{class:"face-acc",fill:c},o("path",{d:`M${t-24} ${e+12}L${t-22} ${e-8}L${t-8} ${e+4}Z`}),o("path",{d:`M${t+24} ${e+12}L${t+22} ${e-8}L${t+8} ${e+4}Z`}),o("path",{d:`M${t-20} ${e+6}L${t-19.5} ${e-2}L${t-13} ${e+3}Z`,fill:a}),o("path",{d:`M${t+20} ${e+6}L${t+19.5} ${e-2}L${t+13} ${e+3}Z`,fill:a}));case 5:return o("ellipse",{class:"face-acc face-acc-halo",cx:t,cy:e-7,rx:15,ry:4.2,fill:"none",stroke:a,"stroke-width":3.4});case 6:return o("g",{class:"face-acc",fill:h},o("path",{d:`M${t-9} ${e+4}Q${t-8} ${e-9} ${t-2} ${e-11}Q${t-4} ${e-3} ${t-1} ${e+3}Z`}),o("path",{d:`M${t-2} ${e+3}Q${t+2} ${e-12} ${t+9} ${e-12}Q${t+5} ${e-4} ${t+7} ${e+4}Z`}));default:return null}}function Y(n,r){let e=ce(n.shape),t=r.size<18,a=r.size<20,c=r.size<32,l=r.size>=48,i=c?3.2:3.6,$=`face-tone-${r.uid}`,d=`face-tonemask-${r.uid}`,u=`face-tonegrad-${r.uid}`,x=`face-clip-${r.uid}`,b=l?o("defs",{},o("clipPath",{id:x},o("path",{d:e.path})),o("pattern",{id:$,width:3.4,height:3.4,patternUnits:"userSpaceOnUse",patternTransform:"rotate(22)"},o("circle",{cx:1.7,cy:1.7,r:.95,fill:h})),o("linearGradient",{id:u,x1:.15,y1:.1,x2:.9,y2:1},o("stop",{offset:.45,"stop-color":"#fff","stop-opacity":0}),o("stop",{offset:1,"stop-color":"#fff","stop-opacity":1})),o("mask",{id:d},o("rect",{x:0,y:0,width:100,height:100,fill:`url(#${u})`}))):null,y=o("g",{class:"face-body"},o("path",{class:"face-plate",d:e.path,fill:"var(--face-ink-b)",transform:`translate(${i} ${i*.8})`}),o("path",{class:"face-fill",d:e.path,fill:"var(--face-ink)"}),l?o("g",{"clip-path":`url(#${x})`},o("rect",{x:0,y:0,width:100,height:100,fill:`url(#${$})`,mask:`url(#${d})`,opacity:.28}),o("path",{d:`M${e.left+8} ${e.top+16}Q${e.left+12} ${e.top+6} ${e.cx-6} ${e.top+5}`,stroke:"#fff","stroke-opacity":.55,"stroke-width":3,fill:"none","stroke-linecap":"round"})):null,a?null:se(n,e),ae(n,e,c),!c&&(n.mouth===0||n.mouth===3)?o("g",{class:"face-cheeks",fill:"var(--face-ink-b)",opacity:.75},o("ellipse",{cx:e.cx-19,cy:e.cy+7,rx:4.2,ry:2.6}),o("ellipse",{cx:e.cx+19,cy:e.cy+7,rx:4.2,ry:2.6})):null),s=c?null:o("g",{class:"face-thought",fill:h},o("circle",{cx:e.right-2,cy:e.top+2,r:2.2}),o("circle",{cx:e.right+5,cy:e.top-5,r:3}),o("circle",{cx:e.right+13,cy:e.top-13,r:4}));return o("svg",{class:`face${t?" face-tiny":""}${c?" face-small":""}`,viewBox:a?"9 17 86 86":c?"-1 1 102 102":"-6 -12 112 112","aria-hidden":"true",focusable:"false"},b,o("g",{class:"face-rig"},c?null:ie(n,e),y,s))}function Q(n,r=document){let[e,t,...a]=n,c=r.createElementNS("http://www.w3.org/2000/svg",e);for(let[l,i]of Object.entries(t))c.setAttribute(l,String(i));for(let l of a)c.appendChild(Q(l,r));return c}function j(n){return{"--face-ink":m[n.ink].hex,"--face-ink-b":m[n.inkB].hex}}function q(n){return`${(n.shape*7+n.ink*13+n.eyes*5+n.acc*3)%23/23*5}s`}var A=new Set,C=-1,V=-1,P=0,N=!1;function le(){if(P=0,!(C<0))for(let n of A){let r=n.getBoundingClientRect();if(r.width===0||r.bottom<0||r.top>window.innerHeight)continue;let e=r.left+r.width/2,t=r.top+r.height*.5,a=C-e,c=V-t,l=Math.hypot(a,c)||1,i=Math.min(1,l/240);n.style.setProperty("--lx",(a/l*3.2*i).toFixed(2)),n.style.setProperty("--ly",(c/l*2.6*i).toFixed(2))}}function U(n){C=n.clientX,V=n.clientY,P||(P=requestAnimationFrame(le))}function X(n){return typeof window>"u"?()=>{}:window.matchMedia("(prefers-reduced-motion: reduce)").matches?()=>{}:(A.add(n),N||(window.addEventListener("pointermove",U,{passive:!0}),N=!0),()=>{A.delete(n),A.size===0&&N&&(window.removeEventListener("pointermove",U),N=!1)})}var ue=0;function fe(n,r,e={}){let t=e.size??(n.getBoundingClientRect().width||64);n.classList.add("face-host"),n.style.width=`${t}px`,n.style.height=`${t}px`,n.style.setProperty("--blink-delay",q(r));for(let[a,c]of Object.entries(j(r)))n.style.setProperty(a,c);n.dataset.state=e.state??n.dataset.state??"idle",n.replaceChildren(Q(Y(r,{size:t,uid:`s${ue++}`}))),(e.look??t>=32)&&!n.dataset.lookBound&&(n.dataset.lookBound="1",X(n))}window.CrewFaces={INKS:m,SHAPES:S,EYES:w,MOUTHS:B,ACCESSORIES:v,faceFromSeed:E,randomFace:D,resolveFace:z,encodeFace:I,mount:fe};})();
+(() => {
+"use strict";
+/**
+ * Ink crew faces: deterministic, riso-print style characters for bots.
+ *
+ * A face is a small spec (shape, two inks, eyes, mouth, accessory) that is
+ * stored in `bot.emoji` as `face:<shape>.<ink>.<inkB>.<eyes>.<mouth>.<acc>`.
+ * The renderer returns a framework-free element tree so the same code draws
+ * faces in the React app and on the static landing page.
+ */
+/** Riso drum colors. Body ink comes from here; the offset plate uses a second ink. */
+const INKS = [
+    { name: "Fluorescent pink", hex: "#FF48B0" },
+    { name: "Blue", hex: "#3D6FE0" },
+    { name: "Sunflower", hex: "#FFB511" },
+    { name: "Green", hex: "#00A95C" },
+    { name: "Orange", hex: "#FF6C2F" },
+    { name: "Aqua", hex: "#5EC8E5" },
+    { name: "Purple", hex: "#8F6BD8" },
+    { name: "Bright red", hex: "#F15060" },
+    { name: "Teal", hex: "#00A3A8" },
+    { name: "Yellow", hex: "#FFE14A" },
+    { name: "Mint", hex: "#82D8B5" },
+    { name: "Lilac", hex: "#C9A3F0" },
+];
+const SHAPES = ["Pebble", "Squircle", "Onigiri", "Flower", "Gear", "Tall", "Bun", "Ghost"];
+const EYES = ["Dots", "Big", "Ovals", "Cyclops", "Sleepy", "Specs"];
+const MOUTHS = ["Smile", "Oh", "Flat", "Cat", "Grin", "None"];
+const ACCESSORIES = ["None", "Antenna", "Sprout", "Horns", "Ears", "Halo", "Tuft"];
+const KEY = "#17181F";
+const PAPER = "#FFFFFF";
+// ---------------------------------------------------------------------------
+// Seeding and encoding
+// ---------------------------------------------------------------------------
+function hash(seed) {
+    const clean = (seed || "bot").trim().toLowerCase();
+    let h = 2166136261;
+    for (let i = 0; i < clean.length; i++) {
+        h = Math.imul(h ^ clean.charCodeAt(i), 16777619);
+    }
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822519);
+    h ^= h >>> 13;
+    return h >>> 0;
+}
+function rng(seed) {
+    let s = seed || 1;
+    return () => {
+        s ^= s << 13;
+        s ^= s >>> 17;
+        s ^= s << 5;
+        return (s >>> 0) / 4294967296;
+    };
+}
+/** Pick an offset ink that reads well against the body ink. */
+function partnerInk(ink, roll) {
+    const candidates = INKS.map((_, i) => i).filter((i) => i !== ink);
+    const preferred = candidates.filter((i) => hueDistance(INKS[i].hex, INKS[ink].hex) > 70);
+    const pool = preferred.length ? preferred : candidates;
+    return pool[Math.floor(roll * pool.length) % pool.length];
+}
+function hueOf(hex) {
+    const n = Number.parseInt(hex.slice(1), 16);
+    const r = ((n >> 16) & 255) / 255;
+    const g = ((n >> 8) & 255) / 255;
+    const b = (n & 255) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    if (d === 0)
+        return 0;
+    let h;
+    if (max === r)
+        h = ((g - b) / d) % 6;
+    else if (max === g)
+        h = (b - r) / d + 2;
+    else
+        h = (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+}
+function hueDistance(a, b) {
+    const d = Math.abs(hueOf(a) - hueOf(b));
+    return Math.min(d, 360 - d);
+}
+function faceFromSeed(seed) {
+    const r = rng(hash(seed));
+    const ink = Math.floor(r() * INKS.length);
+    return {
+        shape: Math.floor(r() * SHAPES.length),
+        ink,
+        inkB: partnerInk(ink, r()),
+        eyes: Math.floor(r() * EYES.length),
+        mouth: Math.floor(r() * MOUTHS.length),
+        acc: Math.floor(r() * ACCESSORIES.length),
+    };
+}
+function randomFace() {
+    return faceFromSeed(Math.random().toString(36).slice(2));
+}
+function encodeFace(spec) {
+    return `face:${spec.shape}.${spec.ink}.${spec.inkB}.${spec.eyes}.${spec.mouth}.${spec.acc}`;
+}
+const FACE_RE = /^face:(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)$/;
+const HUE_RE = /^hue:(-?\d+(?:\.\d+)?)$/i;
+function clampIndex(value, length) {
+    return ((Math.trunc(value) % length) + length) % length;
+}
+function normalizeFace(spec) {
+    return {
+        shape: clampIndex(spec.shape, SHAPES.length),
+        ink: clampIndex(spec.ink, INKS.length),
+        inkB: clampIndex(spec.inkB, INKS.length),
+        eyes: clampIndex(spec.eyes, EYES.length),
+        mouth: clampIndex(spec.mouth, MOUTHS.length),
+        acc: clampIndex(spec.acc, ACCESSORIES.length),
+    };
+}
+/** Nearest ink for an old `hue:NNN` value so existing bots keep their color family. */
+function inkForHue(deg) {
+    let best = 0;
+    let bestD = 999;
+    INKS.forEach((ink, i) => {
+        const d = Math.min(Math.abs(hueOf(ink.hex) - deg), 360 - Math.abs(hueOf(ink.hex) - deg));
+        if (d < bestD) {
+            bestD = d;
+            best = i;
+        }
+    });
+    return best;
+}
+/** Resolve a bot's face from its stored `emoji` value, falling back to its handle. */
+function resolveFace(handle, stored) {
+    const raw = stored?.trim() ?? "";
+    const m = FACE_RE.exec(raw);
+    if (m) {
+        return normalizeFace({
+            shape: Number(m[1]),
+            ink: Number(m[2]),
+            inkB: Number(m[3]),
+            eyes: Number(m[4]),
+            mouth: Number(m[5]),
+            acc: Number(m[6]),
+        });
+    }
+    const base = faceFromSeed(handle);
+    const hue = HUE_RE.exec(raw);
+    if (hue) {
+        const ink = inkForHue(Number.parseFloat(hue[1]));
+        return { ...base, ink, inkB: partnerInk(ink, 0.37) };
+    }
+    return base;
+}
+function inkHex(spec) {
+    return INKS[spec.ink].hex;
+}
+const SHAPE_PARAMS = [
+    { m: 0, n1: 2, n2: 2, n3: 2, sx: 1, sy: 0.93, rot: 0 },
+    { m: 4, n1: 4, n2: 4, n3: 4, sx: 0.96, sy: 0.92, rot: 0 },
+    { m: 3, n1: 5, n2: 11, n3: 11, sx: 1.02, sy: 0.98, rot: -Math.PI / 2 },
+    { m: 0, n1: 2, n2: 2, n3: 2, sx: 1, sy: 1, rot: 0, lobes: 7, lobeA: 0.075 },
+    { m: 0, n1: 2, n2: 2, n3: 2, sx: 1, sy: 1, rot: 0, lobes: 11, lobeA: 0.05, square: true },
+    { m: 4, n1: 3, n2: 3, n3: 3, sx: 0.74, sy: 1, rot: 0 },
+    { m: 0, n1: 2, n2: 2, n3: 2, sx: 1, sy: 0.78, rot: 0 },
+    { m: 0, n1: 2, n2: 2, n3: 2, sx: 0.9, sy: 1, rot: 0, wavyBottom: true },
+];
+/** Gielis superformula radius. */
+function superformula(theta, p) {
+    if (p.m === 0)
+        return 1;
+    const t = (p.m * theta) / 4;
+    const a = Math.abs(Math.cos(t)) ** p.n2;
+    const b = Math.abs(Math.sin(t)) ** p.n3;
+    return (a + b) ** (-1 / p.n1);
+}
+const geometryCache = new Map();
+function bodyGeometry(shape) {
+    const cached = geometryCache.get(shape);
+    if (cached)
+        return cached;
+    const p = SHAPE_PARAMS[clampIndex(shape, SHAPE_PARAMS.length)];
+    const steps = 120;
+    const raw = [];
+    for (let i = 0; i < steps; i++) {
+        const theta = (i / steps) * Math.PI * 2;
+        let r = superformula(theta + p.rot, p);
+        if (p.lobes && p.lobeA) {
+            const wave = Math.cos(p.lobes * theta);
+            const shaped = p.square ? Math.sign(wave) * Math.abs(wave) ** 0.35 : wave;
+            r *= 1 + p.lobeA * shaped;
+        }
+        if (p.wavyBottom && Math.sin(theta) > 0.15) {
+            r *= 1 + 0.055 * Math.cos(9 * theta) * Math.min(1, (Math.sin(theta) - 0.15) * 3);
+        }
+        raw.push([Math.cos(theta) * r, Math.sin(theta) * r]);
+    }
+    if (p.wavyBottom) {
+        for (const pt of raw) {
+            if (pt[1] > 0)
+                pt[1] *= 1.18;
+            if (pt[1] < 0)
+                pt[0] *= 1 - 0.08 * -pt[1];
+        }
+    }
+    const xs = raw.map((q) => q[0]);
+    const ys = raw.map((q) => q[1]);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const w = 74 * p.sx;
+    const h = 74 * p.sy;
+    const cx = 50;
+    const cy = 58;
+    const pts = raw.map(([x, y]) => [
+        cx + ((x - minX) / (maxX - minX) - 0.5) * w,
+        cy + ((y - minY) / (maxY - minY) - 0.5) * h,
+    ]);
+    const path = `M${pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")}Z`;
+    const geo = {
+        path,
+        top: cy - h / 2,
+        bottom: cy + h / 2,
+        left: cx - w / 2,
+        right: cx + w / 2,
+        cx,
+        cy,
+    };
+    geometryCache.set(shape, geo);
+    return geo;
+}
+function el(tag, attrs, ...children) {
+    return [tag, attrs, ...children.filter(Boolean)];
+}
+function eyesNode(spec, geo, small) {
+    const ey = geo.cy - 4;
+    const spread = Math.min(13, (geo.right - geo.left) * 0.19);
+    const lx = geo.cx - spread;
+    const rx = geo.cx + spread;
+    const k = small ? 1.3 : 1;
+    const pupil = (x, y, r) => el("circle", { class: "face-pupil", cx: x, cy: y, r: r * k, fill: KEY });
+    const style = spec.eyes;
+    const parts = [];
+    if (style === 0) {
+        parts.push(pupil(lx, ey, 4.6), pupil(rx, ey, 4.6));
+    }
+    else if (style === 1) {
+        for (const x of [lx, rx]) {
+            parts.push(el("ellipse", { cx: x, cy: ey, rx: 7.4 * k, ry: 8.6 * k, fill: PAPER }));
+            parts.push(pupil(x + 1, ey + 1.5, 3.9));
+        }
+    }
+    else if (style === 2) {
+        for (const x of [lx, rx]) {
+            parts.push(el("ellipse", { class: "face-pupil", cx: x, cy: ey, rx: 3.3 * k, ry: 6 * k, fill: KEY }));
+        }
+    }
+    else if (style === 3) {
+        parts.push(el("circle", { cx: geo.cx, cy: ey - 1, r: 12 * Math.min(k, 1.15), fill: PAPER }));
+        parts.push(pupil(geo.cx + 1, ey, 5.6));
+    }
+    else if (style === 4) {
+        for (const x of [lx, rx]) {
+            parts.push(el("circle", { cx: x, cy: ey, r: 6.6 * k, fill: PAPER }));
+            parts.push(pupil(x, ey + 1.8, 3.5));
+            parts.push(el("path", {
+                d: `M${x - 7.4 * k} ${ey - 2.6}Q${x} ${ey - 11 * k} ${x + 7.4 * k} ${ey - 2.6}Z`,
+                fill: "var(--face-ink)",
+                class: "face-lid",
+            }));
+            parts.push(el("path", {
+                d: `M${x - 6.6 * k} ${ey - 2.4}Q${x} ${ey - 3.6} ${x + 6.6 * k} ${ey - 2.4}`,
+                stroke: KEY,
+                "stroke-width": 1.8,
+                "stroke-linecap": "round",
+            }));
+        }
+    }
+    else {
+        for (const x of [lx, rx]) {
+            parts.push(el("circle", { cx: x, cy: ey, r: 7.6 * k, fill: PAPER, stroke: KEY, "stroke-width": 2.4 }));
+            parts.push(pupil(x, ey + 0.8, 3.2));
+        }
+        parts.push(el("path", {
+            d: `M${lx + 7.6 * k} ${ey - 1}Q${geo.cx} ${ey - 4} ${rx - 7.6 * k} ${ey - 1}`,
+            stroke: KEY,
+            "stroke-width": 2.4,
+            fill: "none",
+            "stroke-linecap": "round",
+        }));
+    }
+    const happy = el("g", { class: "face-eyes-happy", fill: "none", stroke: KEY, "stroke-width": 3.2 * k, "stroke-linecap": "round" }, ...(spec.eyes === 3
+        ? [el("path", { d: `M${geo.cx - 8} ${ey + 2}Q${geo.cx} ${ey - 8} ${geo.cx + 8} ${ey + 2}` })]
+        : [lx, rx].map((x) => el("path", { d: `M${x - 5} ${ey + 2}Q${x} ${ey - 5} ${x + 5} ${ey + 2}` }))));
+    const failed = el("g", { class: "face-eyes-failed", stroke: KEY, "stroke-width": 3 * k, "stroke-linecap": "round" }, ...[lx, rx].map((x) => el("path", { d: `M${x - 4} ${ey - 4}L${x + 4} ${ey + 4}M${x + 4} ${ey - 4}L${x - 4} ${ey + 4}` })));
+    const closed = el("g", { class: "face-eyes-closed", fill: "none", stroke: KEY, "stroke-width": 2.8 * k, "stroke-linecap": "round" }, ...[lx, rx].map((x) => el("path", { d: `M${x - 5} ${ey}Q${x} ${ey + 4} ${x + 5} ${ey}` })));
+    return el("g", { class: "face-eyes" }, el("g", { class: "face-eyes-open" }, el("g", { class: "face-look" }, ...parts)), happy, failed, closed);
+}
+function mouthNode(spec, geo) {
+    const my = geo.cy + 10;
+    const x = geo.cx;
+    const s = { stroke: KEY, "stroke-width": 2.6, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" };
+    let shape = null;
+    switch (spec.mouth) {
+        case 0:
+            shape = el("path", { ...s, d: `M${x - 6} ${my}Q${x} ${my + 6} ${x + 6} ${my}` });
+            break;
+        case 1:
+            shape = el("ellipse", { cx: x, cy: my + 1.5, rx: 3, ry: 3.6, fill: KEY });
+            break;
+        case 2:
+            shape = el("path", { ...s, d: `M${x - 5} ${my + 1.5}H${x + 5}` });
+            break;
+        case 3:
+            shape = el("path", { ...s, d: `M${x - 7} ${my}Q${x - 3.5} ${my + 5} ${x} ${my}Q${x + 3.5} ${my + 5} ${x + 7} ${my}` });
+            break;
+        case 4:
+            shape = el("path", { d: `M${x - 7} ${my - 1}H${x + 7}Q${x + 7} ${my + 8} ${x} ${my + 8}Q${x - 7} ${my + 8} ${x - 7} ${my - 1}Z`, fill: KEY });
+            break;
+        default:
+            shape = null;
+    }
+    const talk = el("ellipse", { class: "face-mouth-talk", cx: x, cy: my + 2, rx: 4.2, ry: 4, fill: KEY });
+    return el("g", { class: "face-mouth" }, shape ? el("g", { class: "face-mouth-rest" }, shape) : null, talk);
+}
+function accessoryNode(spec, geo) {
+    const top = geo.top;
+    const x = geo.cx;
+    const b = "var(--face-ink-b)";
+    const a = "var(--face-ink)";
+    switch (spec.acc) {
+        case 1:
+            return el("g", { class: "face-acc face-acc-antenna" }, el("path", { d: `M${x} ${top + 3}V${top - 10}`, stroke: KEY, "stroke-width": 2.6, "stroke-linecap": "round" }), el("circle", { cx: x, cy: top - 13, r: 4.6, fill: b }));
+        case 2:
+            return el("g", { class: "face-acc face-acc-sprout" }, el("path", { d: `M${x} ${top + 3}Q${x - 1} ${top - 4} ${x + 1} ${top - 9}`, stroke: KEY, "stroke-width": 2.4, fill: "none", "stroke-linecap": "round" }), el("path", { d: `M${x + 1} ${top - 7}Q${x + 13} ${top - 17} ${x + 15} ${top - 6}Q${x + 7} ${top - 2} ${x + 1} ${top - 7}Z`, fill: b }), el("path", { d: `M${x} ${top - 5}Q${x - 10} ${top - 13} ${x - 12} ${top - 4}Q${x - 6} ${top - 1} ${x} ${top - 5}Z`, fill: b }));
+        case 3:
+            return el("g", { class: "face-acc", fill: b }, el("path", { d: `M${x - 16} ${top + 6}L${x - 20} ${top - 9}L${x - 7} ${top + 2}Z` }), el("path", { d: `M${x + 16} ${top + 6}L${x + 20} ${top - 9}L${x + 7} ${top + 2}Z` }));
+        case 4:
+            return el("g", { class: "face-acc", fill: a }, el("path", { d: `M${x - 24} ${top + 12}L${x - 22} ${top - 8}L${x - 8} ${top + 4}Z` }), el("path", { d: `M${x + 24} ${top + 12}L${x + 22} ${top - 8}L${x + 8} ${top + 4}Z` }), el("path", { d: `M${x - 20} ${top + 6}L${x - 19.5} ${top - 2}L${x - 13} ${top + 3}Z`, fill: b }), el("path", { d: `M${x + 20} ${top + 6}L${x + 19.5} ${top - 2}L${x + 13} ${top + 3}Z`, fill: b }));
+        case 5:
+            return el("ellipse", {
+                class: "face-acc face-acc-halo",
+                cx: x,
+                cy: top - 7,
+                rx: 15,
+                ry: 4.2,
+                fill: "none",
+                stroke: b,
+                "stroke-width": 3.4,
+            });
+        case 6:
+            return el("g", { class: "face-acc", fill: KEY }, el("path", { d: `M${x - 9} ${top + 4}Q${x - 8} ${top - 9} ${x - 2} ${top - 11}Q${x - 4} ${top - 3} ${x - 1} ${top + 3}Z` }), el("path", { d: `M${x - 2} ${top + 3}Q${x + 2} ${top - 12} ${x + 9} ${top - 12}Q${x + 5} ${top - 4} ${x + 7} ${top + 4}Z` }));
+        default:
+            return null;
+    }
+}
+/**
+ * Build the SVG tree for a face. Detail scales with size:
+ * under 20px is body and eyes, 20px adds the mouth, 32px adds the accessory.
+ */
+function renderFace(spec, opts) {
+    const geo = bodyGeometry(spec.shape);
+    const tiny = opts.size < 18;
+    const compact = opts.size < 20;
+    const small = opts.size < 32;
+    const hi = opts.size >= 48;
+    const offset = small ? 3.2 : 3.6;
+    const tone = `face-tone-${opts.uid}`;
+    const toneMask = `face-tonemask-${opts.uid}`;
+    const toneGrad = `face-tonegrad-${opts.uid}`;
+    const clip = `face-clip-${opts.uid}`;
+    const defs = hi
+        ? el("defs", {}, el("clipPath", { id: clip }, el("path", { d: geo.path })), el("pattern", { id: tone, width: 3.4, height: 3.4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(22)" }, el("circle", { cx: 1.7, cy: 1.7, r: 0.95, fill: KEY })), el("linearGradient", { id: toneGrad, x1: 0.15, y1: 0.1, x2: 0.9, y2: 1 }, el("stop", { offset: 0.45, "stop-color": "#fff", "stop-opacity": 0 }), el("stop", { offset: 1, "stop-color": "#fff", "stop-opacity": 1 })), el("mask", { id: toneMask }, el("rect", { x: 0, y: 0, width: 100, height: 100, fill: `url(#${toneGrad})` })))
+        : null;
+    const body = el("g", { class: "face-body" }, el("path", { class: "face-plate", d: geo.path, fill: "var(--face-ink-b)", transform: `translate(${offset} ${offset * 0.8})` }), el("path", { class: "face-fill", d: geo.path, fill: "var(--face-ink)" }), hi
+        ? el("g", { "clip-path": `url(#${clip})` }, el("rect", { x: 0, y: 0, width: 100, height: 100, fill: `url(#${tone})`, mask: `url(#${toneMask})`, opacity: 0.28 }), el("path", {
+            d: `M${geo.left + 8} ${geo.top + 16}Q${geo.left + 12} ${geo.top + 6} ${geo.cx - 6} ${geo.top + 5}`,
+            stroke: "#fff",
+            "stroke-opacity": 0.55,
+            "stroke-width": 3,
+            fill: "none",
+            "stroke-linecap": "round",
+        }))
+        : null, compact ? null : mouthNode(spec, geo), eyesNode(spec, geo, small), !small && (spec.mouth === 0 || spec.mouth === 3)
+        ? el("g", { class: "face-cheeks", fill: "var(--face-ink-b)", opacity: 0.75 }, el("ellipse", { cx: geo.cx - 19, cy: geo.cy + 7, rx: 4.2, ry: 2.6 }), el("ellipse", { cx: geo.cx + 19, cy: geo.cy + 7, rx: 4.2, ry: 2.6 }))
+        : null);
+    const thinking = small
+        ? null
+        : el("g", { class: "face-thought", fill: KEY }, el("circle", { cx: geo.right - 2, cy: geo.top + 2, r: 2.2 }), el("circle", { cx: geo.right + 5, cy: geo.top - 5, r: 3 }), el("circle", { cx: geo.right + 13, cy: geo.top - 13, r: 4 }));
+    return el("svg", {
+        class: `face${tiny ? " face-tiny" : ""}${small ? " face-small" : ""}`,
+        viewBox: compact ? "9 17 86 86" : small ? "-1 1 102 102" : "-6 -12 112 112",
+        "aria-hidden": "true",
+        focusable: "false",
+    }, defs, el("g", { class: "face-rig" }, small ? null : accessoryNode(spec, geo), body, thinking));
+}
+/** Serialize a face tree to an SVG string (used by the static site and exports). */
+function faceToSvgString(node) {
+    const [tag, attrs, ...children] = node;
+    const attrText = Object.entries(attrs)
+        .map(([k, v]) => ` ${k}="${String(v).replace(/"/g, "&quot;")}"`)
+        .join("");
+    return `<${tag}${attrText}>${children.map(faceToSvgString).join("")}</${tag}>`;
+}
+/** Build a DOM node from a face tree (no framework). */
+function faceToDom(node, doc = document) {
+    const [tag, attrs, ...children] = node;
+    const elem = doc.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs))
+        elem.setAttribute(k, String(v));
+    for (const child of children)
+        elem.appendChild(faceToDom(child, doc));
+    return elem;
+}
+/** Inline CSS variables for a spec. */
+function faceVars(spec) {
+    return {
+        "--face-ink": INKS[spec.ink].hex,
+        "--face-ink-b": INKS[spec.inkB].hex,
+    };
+}
+/** Stable small per-face delay so a row of faces never blinks in unison. */
+function blinkDelay(spec) {
+    const n = (spec.shape * 7 + spec.ink * 13 + spec.eyes * 5 + spec.acc * 3) % 23;
+    return `${(n / 23) * 5}s`;
+}
+
+/**
+ * Shared pointer tracking: faces marked with `data-look` turn their pupils
+ * toward the cursor. One listener and one rAF for the whole page.
+ */
+const tracked = new Set();
+let pointerX = -1;
+let pointerY = -1;
+let frame = 0;
+let listening = false;
+function update() {
+    frame = 0;
+    if (pointerX < 0)
+        return;
+    for (const host of tracked) {
+        const rect = host.getBoundingClientRect();
+        if (rect.width === 0 || rect.bottom < 0 || rect.top > window.innerHeight)
+            continue;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height * 0.5;
+        const dx = pointerX - cx;
+        const dy = pointerY - cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const reach = Math.min(1, dist / 240);
+        host.style.setProperty("--lx", ((dx / dist) * 3.2 * reach).toFixed(2));
+        host.style.setProperty("--ly", ((dy / dist) * 2.6 * reach).toFixed(2));
+    }
+}
+function onMove(event) {
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    if (!frame)
+        frame = requestAnimationFrame(update);
+}
+function trackLook(host) {
+    if (typeof window === "undefined")
+        return () => { };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        return () => { };
+    tracked.add(host);
+    if (!listening) {
+        window.addEventListener("pointermove", onMove, { passive: true });
+        listening = true;
+    }
+    return () => {
+        tracked.delete(host);
+        if (tracked.size === 0 && listening) {
+            window.removeEventListener("pointermove", onMove);
+            listening = false;
+        }
+    };
+}
+
+let counter = 0;
+/** Replace the contents of `host` with a live face. */
+function mount(host, spec, opts = {}) {
+    const size = opts.size ?? (host.getBoundingClientRect().width || 64);
+    host.classList.add("face-host");
+    host.style.width = `${size}px`;
+    host.style.height = `${size}px`;
+    host.style.setProperty("--blink-delay", blinkDelay(spec));
+    for (const [k, v] of Object.entries(faceVars(spec)))
+        host.style.setProperty(k, v);
+    host.dataset.state = opts.state ?? host.dataset.state ?? "idle";
+    host.replaceChildren(faceToDom(renderFace(spec, { size, uid: `s${counter++}` })));
+    if ((opts.look ?? size >= 32) && !host.dataset.lookBound) {
+        host.dataset.lookBound = "1";
+        trackLook(host);
+    }
+}
+window.CrewFaces = {
+    INKS,
+    SHAPES,
+    EYES,
+    MOUTHS,
+    ACCESSORIES,
+    faceFromSeed,
+    randomFace,
+    resolveFace,
+    encodeFace,
+    bodyGeometry,
+    renderFace,
+    mount,
+};
+})();
