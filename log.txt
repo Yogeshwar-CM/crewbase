@@ -1,0 +1,22 @@
+chrome: google-chrome
+saved 01-first-run-agent.png
+saved 02-first-run-folder.png
+saved 03-first-run-job.png
+saved 10-channel-graphite.png
+saved 11-dm-failed-run-graphite.png
+saved 12-dm-graphite.png
+saved 10-channel-paper.png
+saved 11-dm-failed-run-paper.png
+saved 12-dm-paper.png
+saved 20-search-palette.png
+saved 30-usage.png
+saved 31-library.png
+saved 32-routines.png
+saved 33-skills.png
+saved 34-settings.png
+saved 35-bot-settings-drawer.png
+saved 40-whats-new.png
+saved 50-narrow-home.png
+saved 51-narrow-sidebar.png
+saved 52-wide-channel.png
+0 console errors or missed clicks (see errors.txt)
