@@ -1,0 +1,23 @@
+shot 01-shop-morning
+shot 02-room-gathers
+shot 03-handoff
+shot 04-lean-in-terminal
+shot 05-approval-slip
+shot 05b-stamped
+shot 06-handoff-to-lens
+shot 07-day-sheet
+shot 07b-day-done
+day fps {"fps":60,"worstFrameMs":17}
+shot 08-focus-view
+shot 09-hire-sheet
+shot 10-new-hire-walks
+shot 11-new-hire-desk
+shot 12-search
+shot 13-night-approval
+shot 13b-night-shop
+shot 14-narrow-shop
+shot 15-narrow-lean
+shot 16-narrow-focus
+shot 16b-narrow-crew-list
+twenty bots fps {"fps":60,"worstFrameMs":17}
+shot 17-twenty-bots
