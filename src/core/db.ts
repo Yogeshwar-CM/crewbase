@@ -208,6 +208,9 @@ export class Store {
     if (!threadCols.some((c) => c.name === "worktree_branch")) {
       this.db.exec("alter table threads add column worktree_branch text");
     }
+    if (!runCols.some((c) => c.name === "provider")) this.db.exec("alter table runs add column provider text");
+    if (!runCols.some((c) => c.name === "model")) this.db.exec("alter table runs add column model text");
+    this.db.exec("create index if not exists runs_started on runs(started_at)");
     if (file !== ":memory:") {
       for (const candidate of [file, `${file}-wal`, `${file}-shm`]) {
         if (!existsSync(candidate)) continue;
@@ -483,6 +486,11 @@ export class Store {
         runId,
       );
     return next;
+  }
+
+  /** Records which engine a run used, so usage stays right after a bot switches provider or model. */
+  setRunEngine(runId: string, provider: string, model: string | null): void {
+    this.db.prepare("update runs set provider = ?, model = ? where id = ?").run(provider, model, runId);
   }
 
   failOrphanedRuns(): number {
