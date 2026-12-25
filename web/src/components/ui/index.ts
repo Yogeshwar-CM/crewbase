@@ -5,7 +5,7 @@ export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { Input, Select, Textarea, type InputProps, type SelectOption, type SelectProps, type TextareaProps } from "./Input";
 export { Kbd, type KbdProps } from "./Kbd";
 export { Menu, type MenuEntry, type MenuLabel, type MenuOption, type MenuProps, type MenuSeparator } from "./Menu";
-export { cn, DURATIONS, EASE_OUT, isMacPlatform, SPRING_LAYOUT, useReducedMotion } from "./motion";
+export { cn, DURATIONS, EASE_OUT, isMacPlatform, SPRING_LAYOUT, usePresence, useReducedMotion } from "./motion";
 export { Popover, type PopoverAlign, type PopoverProps, type PopoverSide } from "./Popover";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./SegmentedControl";
 export { Spinner, type SpinnerProps } from "./Spinner";

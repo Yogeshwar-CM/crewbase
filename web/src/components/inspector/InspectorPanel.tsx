@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { motion } from "motion/react";
 import { X } from "lucide-react";
 import type { Bot } from "../../types";
@@ -5,6 +6,10 @@ import { DURATIONS, EASE_OUT, IconButton, useReducedMotion } from "../ui";
 import { InspectorContent } from "./InspectorContent";
 
 export const INSPECTOR_WIDTH = 320;
+
+// The inspector that is already open when the app loads appears in place;
+// every later open slides in.
+let shownOnce = false;
 
 export interface InspectorPanelProps {
   open: boolean;
@@ -20,10 +25,14 @@ export function InspectorPanel({
   onOpenBotSettings,
 }: InspectorPanelProps) {
   const reduced = useReducedMotion();
+  const animateIn = shownOnce;
+  useEffect(() => {
+    shownOnce = true;
+  }, []);
 
   return (
     <motion.div
-      initial={false}
+      initial={animateIn ? { width: 0 } : false}
       animate={{ width: open ? INSPECTOR_WIDTH : 0 }}
       transition={{
         duration: reduced ? DURATIONS.reducedFade : DURATIONS.panel,
@@ -50,12 +59,8 @@ export function InspectorPanel({
           />
         </div>
         <div className="flex-1 min-h-0 overflow-hidden">
-          {open && (
-            <InspectorContent
-              threadId={threadId}
-              onOpenBotSettings={onOpenBotSettings}
-            />
-          )}
+          {/* Kept while closing so the panel slides out with its content. */}
+          <InspectorContent threadId={threadId} onOpenBotSettings={onOpenBotSettings} />
         </div>
       </aside>
     </motion.div>

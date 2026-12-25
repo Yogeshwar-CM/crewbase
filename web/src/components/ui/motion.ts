@@ -1,4 +1,22 @@
+import { useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
+
+/**
+ * Keeps something mounted for `exitMs` after `open` turns false, so its closing animation can
+ * play before React removes it. Mount it while this returns true and pass `open` through.
+ */
+export function usePresence(open: boolean, exitMs = 220): boolean {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    const timer = setTimeout(() => setMounted(false), exitMs);
+    return () => clearTimeout(timer);
+  }, [open, exitMs]);
+  return open || mounted;
+}
 
 export const EASE_OUT = [0.2, 0.8, 0.2, 1] as const;
 

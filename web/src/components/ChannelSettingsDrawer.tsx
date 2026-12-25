@@ -8,6 +8,7 @@ import { ProviderBadge } from "./ProviderBadge";
 
 interface ChannelSettingsDrawerProps {
   thread: Thread | null;
+  open?: boolean;
   bots: Bot[];
   onClose: () => void;
   onDeleted: (threadId: string) => void;
@@ -15,6 +16,7 @@ interface ChannelSettingsDrawerProps {
 
 export function ChannelSettingsDrawer({
   thread,
+  open,
   bots,
   onClose,
   onDeleted,
@@ -68,7 +70,7 @@ export function ChannelSettingsDrawer({
 
   return (
     <Drawer
-      open={Boolean(thread)}
+      open={open ?? Boolean(thread)}
       onClose={onClose}
       title={`#${thread.name}`}
       subtitle="Manage channel name and member bots."

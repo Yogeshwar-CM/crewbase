@@ -831,3 +831,59 @@ html.theme-switching *::after {
 @media (prefers-reduced-motion: reduce) {
   .pill-in { animation: none !important; }
 }
+
+/* Overlays: dialogs and drawers fade and settle in, then ease out on close. */
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialog-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+@keyframes drawer-in {
+  from { opacity: 0.4; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes drawer-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(24px); }
+}
+.overlay-motion[data-state="open"] { animation: overlay-in 160ms ease-out both; }
+.overlay-motion[data-state="closed"] { animation: overlay-out 160ms ease-in both; pointer-events: none; }
+.dialog-motion[data-state="open"] { animation: dialog-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.dialog-motion[data-state="closed"] { animation: dialog-out 150ms ease-in both; }
+.drawer-motion[data-state="open"] { animation: drawer-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.drawer-motion[data-state="closed"] { animation: drawer-out 190ms ease-in both; }
+
+/* New chat messages rise in gently; history loads without motion. */
+@keyframes message-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.message-in { animation: message-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes listbox-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.listbox-in { animation: listbox-in 140ms ease-out both; }
+
+@keyframes skeleton-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.8; } }
+.skeleton { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); border-radius: 6px; animation: skeleton-pulse 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-motion[data-state],
+  .dialog-motion[data-state],
+  .drawer-motion[data-state],
+  .message-in,
+  .listbox-in,
+  .skeleton {
+    animation: none !important;
+  }
+}
+
+/* A just-arrived message that is also a search target still glows. */
+.message-in.message-flash { animation: message-flash 1.8s ease-out both; }

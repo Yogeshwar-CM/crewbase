@@ -8,7 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { CornerDownRight, ListPlus, Square, X } from "lucide-react";
+import { Check, Copy, CornerDownRight, ListPlus, Square, X } from "lucide-react";
 import {
   AlertIcon,
   ArrowDownIcon,
@@ -152,6 +152,21 @@ const MessageRow = memo(function MessageRow({
   onMeasure,
 }: MessageRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
+  // Only messages that just arrived animate in; history appears at once.
+  const [fresh] = useState(() => isFreshMessage(msg.createdAt));
+  const enterClass = fresh ? " message-in" : "";
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1400);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copyText = () => {
+    void navigator.clipboard?.writeText(msg.text).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  };
 
   useLayoutEffect(() => {
     if (!onMeasure || !rowRef.current) return;
@@ -161,7 +176,7 @@ const MessageRow = memo(function MessageRow({
 
   if (msg.role === "system") {
     return (
-      <div ref={rowRef} data-message-id={msg.id} data-message-role="system" className="flex justify-center py-1">
+      <div ref={rowRef} data-message-id={msg.id} data-message-role="system" className={`flex justify-center py-1${enterClass}`}>
         <span className="px-3 py-1 rounded-full bg-elevated/80 border border-border-subtle text-[11.5px] text-fg-muted text-center">
           {msg.text}
         </span>
@@ -171,7 +186,7 @@ const MessageRow = memo(function MessageRow({
 
   if (msg.role === "user") {
     return (
-      <div ref={rowRef} data-message-id={msg.id} data-message-role="user" className="flex justify-end">
+      <div ref={rowRef} data-message-id={msg.id} data-message-role="user" className={`flex justify-end${enterClass}`}>
         <div className="max-w-[82%] space-y-1">
           <div className="px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-bubble-user border border-border-subtle text-fg">
             <Markdown text={msg.text} />
@@ -194,7 +209,7 @@ const MessageRow = memo(function MessageRow({
       ref={rowRef}
       data-message-id={msg.id}
       data-message-role="bot"
-      className="flex items-start gap-3 group"
+      className={`flex items-start gap-3 group${enterClass}`}
       style={botHueStyle(hue)}
     >
       <button
@@ -230,6 +245,19 @@ const MessageRow = memo(function MessageRow({
               {formatTokens(run.inputTokens)} in · {formatTokens(run.outputTokens)} out
               {run.costUsd != null && run.costUsd > 0 ? ` · ${formatCost(run.costUsd)}` : ""}
             </span>
+          )}
+          {!isActive && msg.text && (
+            <button
+              type="button"
+              onClick={copyText}
+              title={copied ? "Copied" : "Copy message"}
+              aria-label={copied ? "Copied" : "Copy message"}
+              className={`${
+                run && (run.inputTokens != null || run.costUsd != null) ? "" : "ml-auto "
+              }inline-flex items-center justify-center w-6 h-6 rounded-md text-fg-muted hover:text-fg hover:bg-hover opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity`}
+            >
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
           )}
         </div>
 
@@ -274,6 +302,12 @@ const MessageRow = memo(function MessageRow({
     </div>
   );
 });
+
+const FRESH_MESSAGE_MS = 4000;
+function isFreshMessage(createdAt: string): boolean {
+  const t = Date.parse(createdAt);
+  return Number.isFinite(t) && Date.now() - t < FRESH_MESSAGE_MS;
+}
 
 function formatElapsed(startedAt: string, nowMs: number): string {
   const start = Date.parse(startedAt);
@@ -906,7 +940,18 @@ export const ThreadView = memo(function ThreadView({
         >
           <div className="max-w-3xl mx-auto">
             {loading && messages.length === 0 ? (
-              <div className="py-12 text-center text-xs text-fg-muted">Loading messages…</div>
+              <div className="py-6 space-y-6" aria-busy="true" aria-label="Loading messages">
+                {[0.72, 0.5, 0.64].map((w, i) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <div className="skeleton w-8 h-8 shrink-0 rounded-lg" />
+                    <div className="flex-1 space-y-2 pt-1">
+                      <div className="skeleton h-3 w-28" />
+                      <div className="skeleton h-3" style={{ width: `${w * 100}%` }} />
+                      <div className="skeleton h-3" style={{ width: `${w * 70}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : messages.length === 0 && orphanActiveRuns.length === 0 && pendingApprovals.length === 0 ? (
               <div className="py-14 text-center space-y-2">
                 {dmBot ? (
@@ -1107,7 +1152,7 @@ export const ThreadView = memo(function ThreadView({
             <div
               role="listbox"
               aria-label={autocomplete.kind === "mention" ? "Mention a bot" : "Use a skill"}
-              className="absolute bottom-full left-0 mb-2 w-full max-w-sm rounded-xl bg-surface border border-border-default py-1 overflow-hidden z-20"
+              className="listbox-in absolute bottom-full left-0 mb-2 w-full max-w-sm rounded-xl bg-surface border border-border-default py-1 overflow-hidden z-20"
               style={{ boxShadow: "var(--shadow-modal)" }}
             >
               <div className="px-3 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-fg-muted border-b border-border-subtle">
