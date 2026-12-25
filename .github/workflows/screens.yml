@@ -1,0 +1,42 @@
+name: Screens
+
+# Opens the app on a demo crew in headless Chrome and uploads a picture of each
+# screen. Run it from the Actions tab, or push to a branch named screens/*.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["screens/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/capture-pro.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens/
+          if-no-files-found: warn
+      # Also keep the pictures on a scratch branch, so they can be fetched with git.
+      - name: Save pictures to the screens/pro-pictures branch
+        if: always()
+        run: |
+          cd screens
+          git init -q -b screens/pro-pictures
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screens from ${GITHUB_SHA::7} (${GITHUB_REF_NAME})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/screens/pro-pictures
+
