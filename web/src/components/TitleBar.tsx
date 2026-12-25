@@ -220,7 +220,7 @@ export function TitleBar({
     <header
       className={cn(
         "h-[38px] shrink-0 border-b border-subtle bg-sidebar/95 select-none app-drag",
-        "grid grid-cols-[1fr_minmax(150px,340px)_1fr] items-center gap-2 pr-2.5",
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(150px,340px)_1fr] items-center gap-2 pr-2.5",
         isMacDesktop ? "pl-[78px]" : "pl-2.5",
       )}
     >
@@ -246,8 +246,8 @@ export function TitleBar({
           />
         </span>
 
-        <span className="w-px h-3.5 bg-subtle shrink-0" aria-hidden="true" />
-        <div className="min-w-0 flex-1 overflow-hidden">{renderBreadcrumb()}</div>
+        <span className="hidden md:block w-px h-3.5 bg-subtle shrink-0" aria-hidden="true" />
+        <div className="hidden md:block min-w-0 flex-1 overflow-hidden">{renderBreadcrumb()}</div>
       </div>
 
       {/* Center: Command Palette trigger */}
@@ -267,7 +267,7 @@ export function TitleBar({
             <Search size={13} strokeWidth={1.75} className="shrink-0 text-muted" />
             <span className="truncate">Search or run a command…</span>
           </span>
-          <Kbd keys={["mod", "K"]} size="xs" />
+          <span className="hidden sm:inline-flex"><Kbd keys={["mod", "K"]} size="xs" /></span>
         </button>
       </div>
 

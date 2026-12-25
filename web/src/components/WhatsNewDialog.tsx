@@ -38,7 +38,7 @@ export function WhatsNewDialog({
       subtitle={isUpdate ? `You have ${current}. Your bots and chats stay as they are.` : "Thanks for updating."}
       maxWidthClass="max-w-lg"
     >
-      <div className="space-y-4">
+      <div className="p-5 space-y-4">
         <div className="max-h-[50vh] overflow-y-auto rounded-lg bg-elevated/50 border border-border-subtle px-4 py-3 text-sm">
           {notes ? <Markdown text={notes} /> : <p className="m-0 text-fg-muted">No release notes for this version.</p>}
         </div>
