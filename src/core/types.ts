@@ -66,6 +66,8 @@ export interface ApprovalRequest {
   input: unknown;
   status: ApprovalStatus;
   createdAt: string;
+  /** When an unanswered request is denied automatically. */
+  expiresAt?: string;
   resolvedAt: string | null;
 }
 

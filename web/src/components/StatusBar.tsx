@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Clock, Minus, Square } from "lucide-react";
+import { Check, Clock, Minus, ShieldAlert, Square } from "lucide-react";
 import type { SseStatus } from "../api";
 import { crewStore, formatSessionTitle } from "../store";
-import type { Bot, ProviderInfo, RoutineView, Run, Thread, UpdateInfo } from "../types";
+import type { ApprovalRequest, Bot, ProviderInfo, RoutineView, Run, Thread, UpdateInfo } from "../types";
 import { formatRelativeTime } from "../utils";
 import { Orb, botHue } from "./Orb";
 import { ProviderLogo } from "./ProviderBadge";
@@ -15,6 +15,8 @@ export interface StatusBarProps {
   threads: Thread[];
   routines: RoutineView[];
   providers: ProviderInfo[];
+  /** Pending tool approvals across every thread. */
+  approvals?: ApprovalRequest[];
   version: string;
   update?: UpdateInfo | null;
   onOpenUpdate?: () => void;
@@ -39,6 +41,7 @@ export function StatusBar({
   threads,
   routines,
   providers,
+  approvals = [],
   version,
   update,
   onOpenUpdate,
@@ -57,12 +60,23 @@ export function StatusBar({
     [runsById],
   );
 
-  // Tick every 1s while runs popover is open or active runs exist; else every 30s for routine countdown
+  // Tick every 1s while runs popover is open or approvals are counting down; else every 30s for routine countdown
   useEffect(() => {
-    const interval = activeRuns.length > 0 && runsOpen ? 1000 : 30_000;
+    const interval = (activeRuns.length > 0 && runsOpen) || approvals.length > 0 ? 1000 : 30_000;
+    setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), interval);
     return () => window.clearInterval(id);
-  }, [activeRuns.length, runsOpen]);
+  }, [activeRuns.length, runsOpen, approvals.length]);
+
+  // The request that will be denied first, so the countdown shows the most urgent one.
+  const urgentApproval = useMemo(
+    () =>
+      [...approvals].sort((a, b) => (a.expiresAt ?? a.createdAt).localeCompare(b.expiresAt ?? b.createdAt))[0] ?? null,
+    [approvals],
+  );
+  const approvalSecondsLeft = urgentApproval?.expiresAt
+    ? Math.max(0, Math.round((new Date(urgentApproval.expiresAt).getTime() - nowMs) / 1000))
+    : null;
 
   const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
   const threadsById = useMemo(() => new Map(threads.map((t) => [t.id, t])), [threads]);
@@ -196,6 +210,25 @@ export function StatusBar({
             </div>
           )}
         </Popover>
+
+        {urgentApproval && (
+          <>
+            <span className="w-px h-3 bg-subtle shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => onSelectThread(urgentApproval.threadId)}
+              className="callout-in inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[5px] bg-warning-soft border border-warning-border text-warning-text font-medium hover:brightness-110 transition-[filter] duration-[90ms] cursor-pointer"
+              title={`${botsById.get(urgentApproval.botId)?.name ?? "A bot"} wants to: ${urgentApproval.summary}`}
+            >
+              <ShieldAlert size={11} strokeWidth={2} className="shrink-0" />
+              <span>
+                {approvals.length} waiting for your OK
+                {approvalSecondsLeft !== null &&
+                  ` · ${Math.floor(approvalSecondsLeft / 60)}:${String(approvalSecondsLeft % 60).padStart(2, "0")}`}
+              </span>
+            </button>
+          </>
+        )}
 
         {nextRoutine && (
           <>
