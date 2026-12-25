@@ -296,13 +296,6 @@ async function main() {
       }
     }
 
-    // Narrow window and the DM view, graphite.
-    page.setScene("dm");
-    await page.goto(`http://127.0.0.1:4792/`);
-    await page.click("Forge");
-    await sleep(800);
-    await page.shot("pro-dm-forge-graphite");
-
     cdp.close();
     writeFileSync(join(OUT, "errors.txt"), page.errors.length ? page.errors.join("\n") + "\n" : "none\n");
     note(`${page.errors.length} console errors or missed clicks (see errors.txt)`);

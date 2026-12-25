@@ -980,3 +980,7 @@ html.theme-switching *::after {
 .handoff-rule { width: 14px; height: 1px; background: var(--border-strong); }
 .handoff-marks { display: inline-flex; gap: 2px; }
 .approval-card { box-shadow: inset 3px 0 0 var(--warning); }
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent-brand) 55%, var(--border-default));
+  box-shadow: 0 0 0 3px var(--accent-brand-soft);
+}

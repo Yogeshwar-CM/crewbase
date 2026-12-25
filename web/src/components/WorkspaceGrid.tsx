@@ -374,7 +374,7 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
         <div
           className={cn(
             "h-[34px] px-2.5 flex items-center justify-between gap-2 border-b border-subtle shrink-0 select-none relative transition-colors duration-[90ms]",
-            isActive ? "bg-sidebar/75" : "bg-app",
+            isActive && paneCount > 1 ? "bg-sidebar/75" : "bg-app",
           )}
         >
           {/* Focused pane 1px top accent line in bot's hue */}
@@ -382,8 +382,8 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
             aria-hidden="true"
             className={cn(
               "pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] transition-opacity duration-[140ms]",
-              isActive ? "opacity-100" : "opacity-0",
-              paneHue !== null ? "bot-accent-line" : "bg-brand",
+              isActive && paneCount > 1 ? "opacity-100" : "opacity-0",
+              "bg-brand",
             )}
           />
 
@@ -424,9 +424,28 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
                 <>
                   <Hash size={14} strokeWidth={1.75} className="text-muted shrink-0" />
                   <span className="font-medium text-primary truncate">{thread.name}</span>
-                  <span className="text-[11px] text-muted tabular-nums shrink-0">
-                    {thread.botIds.length}
-                  </span>
+                  {(() => {
+                    const members = thread.botIds.map((id) => botsById.get(id)).filter((b): b is Bot => Boolean(b));
+                    const working = members.filter((m) => runningBotIds.has(m.id)).length;
+                    return (
+                      <span className="hidden sm:flex items-center gap-2 pl-2 ml-0.5 border-l border-subtle shrink-0">
+                        <span className="flex items-center -space-x-1">
+                          {members.map((m) => (
+                            <span key={m.id} className="rounded-[6px] ring-2 ring-[var(--bg-app)]" title={m.name}>
+                              <Orb seed={m.handle} hue={botHue(m)} size={18} state={runningBotIds.has(m.id) ? "running" : "idle"} />
+                            </span>
+                          ))}
+                        </span>
+                        <span className="text-[11.5px] text-muted whitespace-nowrap">
+                          {working > 0 ? (
+                            <><span className="text-secondary">{working} of {members.length}</span> working</>
+                          ) : (
+                            `${members.length} ${members.length === 1 ? "bot" : "bots"}`
+                          )}
+                        </span>
+                      </span>
+                    );
+                  })()}
                 </>
               ) : (
                 <>

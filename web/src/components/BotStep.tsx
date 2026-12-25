@@ -42,14 +42,15 @@ export function useBotStep(botId: string): BotStep {
   return { kind: kind as StepKind, text, at: at || null };
 }
 
-/** Seconds since `iso`, re-rendering every second while `live`. */
+/** Seconds since `iso`, re-rendering every second while `live` and every 30 seconds otherwise. */
 export function useElapsed(iso: string | null, live: boolean): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!live) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    setNow(Date.now());
+    if (!iso) return;
+    const id = window.setInterval(() => setNow(Date.now()), live ? 1000 : 30000);
     return () => window.clearInterval(id);
-  }, [live]);
+  }, [live, iso]);
   return iso ? Math.max(0, Math.round((now - Date.parse(iso)) / 1000)) : 0;
 }
 
@@ -69,7 +70,7 @@ export function BotStepLine({ botId, className = "" }: { botId: string; classNam
   if (step.kind === "idle") return null;
   const tone =
     step.kind === "waiting" ? "text-warning-text" : step.kind === "failed" ? "text-danger-text" : live ? "step-live" : "text-muted";
-  const time = step.at ? (live ? formatAgo(secs) : `${formatAgo(secs)} ago`) : "";
+  const time = !step.at ? "" : live ? formatAgo(secs) : secs < 45 ? "just now" : `${formatAgo(secs)} ago`;
   return (
     <span className={`step-text flex items-center gap-1.5 min-w-0 ${tone} ${className}`}>
       <span className="truncate">{step.text}</span>

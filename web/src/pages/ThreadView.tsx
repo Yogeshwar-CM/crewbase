@@ -1239,7 +1239,7 @@ export const ThreadView = memo(function ThreadView({
             </div>
           )}
 
-          <div className="flex items-end gap-2 rounded-xl bg-surface border border-border-default focus-within:border-accent px-3 py-2 transition-colors">
+          <div className="flex items-end gap-2 composer rounded-xl bg-surface border border-border-default px-3 py-2 transition-[border-color,box-shadow]">
             <textarea
               ref={textareaRef}
               rows={1}

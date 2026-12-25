@@ -3,7 +3,7 @@
  *
  * Set CREWBASE_MOCK_SCRIPT to a JSON file with an array of turns:
  *   { "bot": "forge", "when": "pricing table", "steps": [ ... ], "reply": "Done." }
- * A turn plays when the bot's prompt names it ("(@forge)") and the latest request contains `when`.
+ * A turn plays when it is that bot's run (CREWBASE_MOCK_BOT, taken from the system prompt) and the latest request contains `when`.
  * Steps: { "tool": "Bash", "input": {...}, "output": "...", "ms": 600 } runs a tool;
  * { "approval": { "tool": "Bash", "summary": "npm install x", "input": {...} }, "denied": "reply if denied" }
  * asks the person first; { "think": 900 } pauses. Plain JavaScript, inlined into the mock scripts.
@@ -17,7 +17,7 @@ function loadMockScript() {
 function pickMockEntry(prompt, lastRequest) {
   const req = String(lastRequest || "").toLowerCase();
   return loadMockScript().find((e) =>
-    (!e.bot || prompt.includes("(@" + e.bot + ")")) && req.includes(String(e.when || "").toLowerCase())
+    (!e.bot || e.bot === process.env.CREWBASE_MOCK_BOT || prompt.includes("(@" + e.bot + ")")) && req.includes(String(e.when || "").toLowerCase())
   ) || null;
 }
 async function playMockEntry(entry, prompt, io) {

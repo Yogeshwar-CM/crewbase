@@ -188,6 +188,8 @@ export class MockWarmSession implements WarmSession {
     this.sessionId = spec.sessionId;
     const env: Record<string, string> = spec.sessionId ? { CREWBASE_MOCK_SESSION: spec.sessionId } : {};
     if (spec.model) env.CREWBASE_MOCK_MODEL = spec.model;
+    const who = spec.systemPrompt?.match(/\(@([a-z0-9_-]+)\)/i)?.[1];
+    if (who) env.CREWBASE_MOCK_BOT = who.toLowerCase();
 
     this.child = spawnDetached(process.execPath, ["-e", WARM_MOCK_SCRIPT], {
       cwd: spec.cwd,
