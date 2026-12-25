@@ -218,6 +218,11 @@ export function createApp(paths: Paths, token: string, options: AppOptions = {})
     });
   });
   app.post("/api/runs/:id/cancel", (c) => c.json({ ok: crew.cancelRun(c.req.param("id")) }));
+  app.post("/api/runs/:id/retry", (c) => {
+    const { run, done } = crew.retryRun(c.req.param("id"));
+    done.catch((e) => console.error("run failed", e));
+    return c.json({ run }, 201);
+  });
   app.post("/api/runs/:id/steer", async (c) => {
     const { text } = await body(c);
     if (typeof text !== "string") throw new UserError("text must be a string");

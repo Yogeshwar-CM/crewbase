@@ -31,6 +31,7 @@ import type {
   Bot,
   CrewEvent,
   Message,
+  ProviderInfo,
   Run,
   Skill,
   Thread,
@@ -59,9 +60,75 @@ const ROW_GAP = 16;
 const OVERSCAN = 10;
 const TAIL_WINDOW = 32;
 
+/** A failed run, explained in words the user can act on, with the fix and a Retry. */
+function FailedRunCallout({ run, provider, onRetry }: { run: Run; provider?: ProviderInfo; onRetry: (runId: string) => void }) {
+  const [copied, setCopied] = useState(false);
+  const label = provider?.label ?? "This agent CLI";
+  const kind = run.errorKind ?? "other";
+  const title =
+    kind === "auth"
+      ? `${label} needs you to sign in again`
+      : kind === "limit"
+        ? `${label} hit a usage or rate limit`
+        : kind === "missing"
+          ? `${label} isn't installed on this computer`
+          : "Run failed";
+  const command = kind === "auth" ? provider?.signInCommand : kind === "missing" ? provider?.installCommand : undefined;
+  const steps = kind === "auth" ? provider?.signInSteps : kind === "missing" ? "Run it in a terminal, then retry." : undefined;
+  const copy = () => {
+    if (!command) return;
+    void navigator.clipboard?.writeText(command).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <div
+      role="alert"
+      className="mt-2 px-3 py-2.5 rounded-lg bg-danger-soft border border-danger-border text-xs text-danger-text callout-in"
+    >
+      <div className="flex items-start gap-2">
+        <AlertIcon className="w-4 h-4 shrink-0 mt-0.5" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="font-semibold">{title}</div>
+          {command && (
+            <div className="flex items-center gap-2">
+              <code className="px-2 py-1 rounded-md bg-code-bg border border-border-subtle font-mono text-[11.5px] text-fg select-all">
+                {command}
+              </code>
+              <button
+                type="button"
+                onClick={copy}
+                className="px-2 py-1 rounded-md bg-elevated hover:bg-hover border border-border-default text-[11px] text-fg-secondary transition-colors"
+              >
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          )}
+          {steps && <div className="text-fg-secondary">{steps}</div>}
+          <details className="text-fg-muted">
+            <summary className="cursor-pointer select-none hover:text-fg-secondary">What the CLI said</summary>
+            <div className="mt-1 font-mono text-[11px] whitespace-pre-wrap break-words">{run.error || "Unknown error"}</div>
+          </details>
+        </div>
+        <button
+          type="button"
+          onClick={() => onRetry(run.id)}
+          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-elevated hover:bg-hover text-fg border border-border-default text-[11px] font-medium transition-colors"
+        >
+          <ResetIcon className="w-3 h-3" />
+          <span>Retry</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface MessageRowProps {
   msg: Message;
   bot?: Bot;
+  provider?: ProviderInfo;
+  onRetryRun: (runId: string) => void;
   run?: Run;
   events?: CrewEvent[];
   fetchedRunDetail: boolean;
@@ -74,6 +141,8 @@ interface MessageRowProps {
 const MessageRow = memo(function MessageRow({
   msg,
   bot,
+  provider,
+  onRetryRun,
   run,
   events,
   fetchedRunDetail,
@@ -190,18 +259,7 @@ const MessageRow = memo(function MessageRow({
         )}
 
         {/* Failed run callout */}
-        {isFailed && (
-          <div
-            role="alert"
-            className="mt-2 flex items-start gap-2 px-3 py-2 rounded-lg bg-danger-soft border border-danger-border text-xs text-danger-text"
-          >
-            <AlertIcon className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="min-w-0 break-words">
-              <span className="font-semibold">Run failed: </span>
-              <span>{run?.error || "Unknown error"}</span>
-            </div>
-          </div>
-        )}
+        {isFailed && run && <FailedRunCallout run={run} provider={provider} onRetry={onRetryRun} />}
 
         {/* Completed tool calls collapsed */}
         {!isActive && msg.runId && (
@@ -239,6 +297,7 @@ export const ThreadView = memo(function ThreadView({
   // Fine-grained store subscription: only updates when THIS thread's data changes.
   const messages = useCrewSelector((s) => s.messagesByThread[threadId] ?? EMPTY_MESSAGES);
   const loading = useCrewSelector((s) => Boolean(s.loadingThreads[threadId]));
+  const providers = useCrewSelector((s) => s.providers);
   const threadRuns = useCrewSelector((s) => {
     const out: Record<string, Run> = {};
     for (const r of Object.values(s.runsById)) {
@@ -486,6 +545,9 @@ export const ThreadView = memo(function ThreadView({
   // Stable callbacks for MessageRow memoization
   const handleCancelRun = useCallback((runId: string) => {
     void crewStore.cancelRun(runId);
+  }, []);
+  const handleRetryRun = useCallback((runId: string) => {
+    void crewStore.retryRun(runId);
   }, []);
   const handleEnsureRunLoaded = useCallback((runId: string) => {
     void crewStore.fetchRunDetail(runId);
@@ -829,6 +891,8 @@ export const ThreadView = memo(function ThreadView({
                       key={msg.id}
                       msg={msg}
                       bot={msg.botId ? botsById.get(msg.botId) : undefined}
+                      provider={providers.find((p) => p.id === (msg.botId ? botsById.get(msg.botId)?.provider : undefined))}
+                      onRetryRun={handleRetryRun}
                       run={msg.runId ? threadRuns[msg.runId] : undefined}
                       events={msg.runId ? threadEvents[msg.runId] : undefined}
                       fetchedRunDetail={Boolean(msg.runId && threadFetched[msg.runId])}

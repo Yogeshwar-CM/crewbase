@@ -1,3 +1,4 @@
+import { classifyFailure } from "../providers/setup.js";
 import { randomUUID } from "node:crypto";
 import { chmodSync, closeSync, existsSync, openSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -149,6 +150,7 @@ function toRun(r: Row): Run {
     startedAt: r.started_at as string,
     endedAt: (r.ended_at as string | null) ?? null,
     viaBackup: Boolean(r.via_backup),
+    errorKind: r.error ? classifyFailure(r.error as string) : null,
   };
 }
 
@@ -415,6 +417,7 @@ export class Store {
     const current = this.getRun(runId);
     if (!current) return undefined;
     const next = { ...current, ...patch };
+    next.errorKind = next.error ? classifyFailure(next.error) : null;
     this.db
       .prepare(
         "update runs set status = ?, session_id = ?, error = ?, input_tokens = ?, output_tokens = ?, cost_usd = ?, ended_at = ?, message_id = ?, via_backup = ? where id = ?",

@@ -5,6 +5,7 @@ import { codex } from "./codex.js";
 import { gemini } from "./gemini.js";
 import { mock } from "./mock.js";
 import { opencode } from "./opencode.js";
+import { authStatus, SETUP } from "./setup.js";
 import type { Provider, ProviderInfo } from "./types.js";
 
 export const PROVIDERS: Record<ProviderId, Provider> = { claude, codex, gemini, opencode, mock };
@@ -32,9 +33,22 @@ export async function detectProviders(includeMock = true): Promise<ProviderInfo[
     ids.map(async (id) => {
       const p = PROVIDERS[id];
       const v = id === "mock" ? "built-in" : await version(p.binary, p.versionArgs);
-      return { id, label: p.label, installed: v !== null, version: v, binary: p.binary, hint: p.installHint };
+      const setup = id === "mock" ? undefined : SETUP[id];
+      return {
+        id,
+        label: p.label,
+        installed: v !== null,
+        version: v,
+        binary: p.binary,
+        hint: p.installHint,
+        auth: v === null ? "signed-out" : authStatus(id),
+        installCommand: setup?.installCommand,
+        signInCommand: setup?.signInCommand,
+        signInSteps: setup?.signInSteps,
+      };
     }),
   );
 }
 
 export type { Provider, ProviderInfo, RunSpec } from "./types.js";
+export { authStatus, classifyFailure, SETUP, type AuthStatus, type FailureKind } from "./setup.js";

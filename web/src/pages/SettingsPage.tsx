@@ -93,19 +93,35 @@ export function SettingsPage({
                       <ProviderBadge provider={p.id} compact />
                     </div>
                     <div className="text-xs font-mono text-fg-muted truncate pl-4">
-                      {p.installed
-                        ? `${p.binary} · ${p.version ?? "installed"}`
-                        : `Not found — ${p.hint}`}
+                      {p.installed ? `${p.binary} · ${p.version ?? "installed"}` : "Not installed on this computer"}
                     </div>
+                    {(!p.installed ? p.installCommand : p.auth === "signed-out" ? p.signInCommand : undefined) && (
+                      <div className="pl-4 pt-1 flex items-center gap-2 text-xs text-fg-secondary">
+                        <span>{p.installed ? "Sign in:" : "Install:"}</span>
+                        <code className="px-1.5 py-0.5 rounded bg-code-bg border border-border-subtle font-mono text-[11.5px] text-fg select-all">
+                          {p.installed ? p.signInCommand : p.installCommand}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => void navigator.clipboard?.writeText((p.installed ? p.signInCommand : p.installCommand) ?? "")}
+                          className="px-1.5 py-0.5 rounded bg-elevated hover:bg-hover border border-border-subtle text-[11px] transition-colors"
+                        >
+                          Copy
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
-                      p.installed
-                        ? "bg-success-soft text-success-text"
-                        : "bg-elevated text-fg-muted"
+                      !p.installed
+                        ? "bg-elevated text-fg-muted"
+                        : p.auth === "signed-out"
+                          ? "bg-warning-soft text-warning-text"
+                          : "bg-success-soft text-success-text"
                     }`}
+                    title={p.auth === "unknown" ? "This CLI keeps its login where Crewbase can't see it" : undefined}
                   >
-                    {p.installed ? "Installed" : "Not installed"}
+                    {!p.installed ? "Not installed" : p.auth === "signed-out" ? "Needs sign-in" : p.auth === "signed-in" ? "Ready" : "Installed"}
                   </span>
                 </div>
               ))}

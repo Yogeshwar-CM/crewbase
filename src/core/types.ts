@@ -85,6 +85,8 @@ export interface Run {
   endedAt: string | null;
   /** True when this run answered on the bot's backup engine after the main one hit a limit. */
   viaBackup?: boolean;
+  /** What kind of failure `error` is, so the UI can offer sign-in help or a retry. */
+  errorKind?: "auth" | "limit" | "missing" | "other" | null;
   /** Runtime hint: true while this run can accept mid-turn steering. */
   canSteer?: boolean;
 }

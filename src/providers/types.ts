@@ -23,6 +23,12 @@ export interface ProviderInfo {
   version: string | null;
   binary: string;
   hint: string;
+  /** Best guess from files and env vars; "unknown" when the CLI keeps its login somewhere we can't see. */
+  auth: "signed-in" | "signed-out" | "unknown";
+  /** Shell commands for the user's own terminal. Absent for the built-in demo agent. */
+  installCommand?: string;
+  signInCommand?: string;
+  signInSteps?: string;
 }
 
 /**

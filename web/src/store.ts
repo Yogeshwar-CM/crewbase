@@ -436,13 +436,25 @@ class CrewStore {
     this.refreshTimers.set(key, timer);
   }
 
+  private providersCheckedAt = 0;
+
   async refreshProviders(): Promise<void> {
+    this.providersCheckedAt = Date.now();
     try {
       const providers = await api.getProviders();
       this.setState({ providers });
     } catch (err) {
       this.handleError(err);
     }
+  }
+
+  /**
+   * Re-checks installed CLIs and sign-ins when the user comes back to the app, at most once a
+   * minute, so signing in from a terminal shows up without pressing Re-detect.
+   */
+  refreshProvidersIfStale(): void {
+    if (Date.now() - this.providersCheckedAt < 60_000) return;
+    void this.refreshProviders();
   }
 
   async refreshBots(): Promise<void> {
@@ -908,6 +920,15 @@ class CrewStore {
       this.pushToast("Context reset", "info");
     } catch (err) {
       this.handleError(err, "Failed to reset context");
+    }
+  }
+
+  async retryRun(runId: string): Promise<void> {
+    try {
+      const { run } = await api.retryRun(runId);
+      this.setState((prev) => ({ ...prev, runsById: { ...prev.runsById, [run.id]: run } }));
+    } catch (err) {
+      this.handleError(err, "Couldn't retry that run");
     }
   }
 
