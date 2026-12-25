@@ -488,6 +488,67 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ---- Round two: more of a place ------------------------------------------ */
+.wall { grid-template-columns: auto auto auto auto 1fr auto auto; }
+.window { position: relative; width: 92px; height: 70px; border-radius: 6px; background: var(--aqua); box-shadow: inset 0 0 0 3px var(--key), 4px 4px 0 var(--mint); overflow: hidden; margin-bottom: 10px; transition: background-color 1.2s; }
+.window .sun { position: absolute; width: 26px; height: 26px; border-radius: 50%; right: 14px; top: 12px; background: var(--yellow); box-shadow: 0 0 0 3px var(--key); transition: background-color 1.2s, transform 1.2s; }
+.window .pane-bar { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--key); }
+.window .pane-bar::after { content: ""; position: absolute; left: -46px; right: -46px; top: 50%; height: 3px; background: var(--key); }
+.window[data-sky="dusk"] { background: var(--orange); }
+.window[data-sky="night"] { background: var(--night); }
+.window[data-sky="night"] .sun { background: var(--paper); transform: translate(-30px, 4px) scale(.8); }
+.pinned { align-self: center; max-width: 170px; padding: 8px 10px 9px; background: var(--card); color: var(--ink); border-radius: 2px; rotate: -2deg; box-shadow: 0 0 0 1px var(--line), 3px 3px 0 var(--sun); position: relative; margin-bottom: 8px; }
+.pinned::before { content: ""; position: absolute; left: 50%; top: -7px; width: 38px; height: 12px; margin-left: -19px; background: color-mix(in srgb, var(--mint) 80%, transparent); rotate: 3deg; }
+.pinned b { display: block; font: 400 14px/1.1 var(--head); }
+.pinned small { display: block; margin-top: 4px; font-size: 11px; color: var(--ink-3); }
+.pinned.new { animation: land .6s cubic-bezier(.2,.9,.3,1.35) both; }
+
+.desks { grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 22px 18px; }
+.desk-top { grid-template-columns: 84px minmax(0, 1fr); min-height: 132px; }
+.chair { width: 84px; height: 84px; }
+.monitor { height: 108px; }
+.visit { position: absolute; right: -26px; bottom: -6px; width: 64px; height: 64px; }
+.plank { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 16px; }
+.keys { display: flex; gap: 2px; transform: translateY(-7px); margin-left: 70px; }
+.keys i { width: 9px; height: 5px; border-radius: 1.5px; background: var(--desk); box-shadow: 0 0 0 1px var(--bg); }
+.desk.clacking .keys i { animation: clack .22s ease-in-out infinite alternate; }
+.desk.clacking .keys i:nth-child(2n) { animation-delay: .11s; }
+.desk.clacking .keys i:nth-child(3n) { animation-delay: .05s; }
+@keyframes clack { to { transform: translateY(2px); } }
+.papers { position: relative; display: block; width: 26px; height: 0; transform: translateY(-1px); }
+.papers i { position: absolute; left: 0; bottom: 0; width: 26px; height: 4px; border-radius: 1px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+.papers i:nth-child(1) { bottom: 0; } .papers i:nth-child(2) { bottom: 4px; left: 2px; } .papers i:nth-child(3) { bottom: 8px; left: -1px; }
+.papers i:nth-child(4) { bottom: 12px; left: 1px; } .papers i:nth-child(5) { bottom: 16px; } .papers i:nth-child(6) { bottom: 20px; left: 2px; }
+.free-desk { opacity: .7; }
+.free-desk .monitor { box-shadow: none; border: 1.5px dashed var(--line); background: transparent; }
+.free-desk .chair { border: 2px dashed var(--line); border-radius: 50%; }
+.free-desk .plank { background: color-mix(in srgb, var(--desk) 30%, transparent); }
+.free-desk:hover { opacity: 1; }
+.tag { left: 102px !important; }
+
+.ticket.carried { left: 46px; top: -26px; width: 150px; transform: rotate(-5deg); transition: none; animation: pop .25s cubic-bezier(.2,.9,.3,1.35); }
+.ticket.handed { left: -60px; top: -40px; transform: rotate(4deg); }
+.ticket.gone { opacity: 0; transition: opacity .35s; }
+.floor { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.4px); background-size: 14px 14px; }
+.table-top { background: var(--card); }
+.room .seat { width: 64px; height: 64px; }
+
+:root[data-theme="night"] .monitor { box-shadow: 0 0 0 1.5px rgba(226, 218, 255, .22); }
+:root[data-theme="night"] .keys i { box-shadow: 0 0 0 1px var(--bg); }
+.slip .icon-btn { color: var(--key); text-decoration: underline; }
+.slip .icon-btn:hover { background: rgba(23,24,31,.08); }
+
+@media (max-width: 860px) {
+  .wall { grid-template-columns: auto auto 1fr auto; }
+  .window, .pinned { display: none; }
+  .search kbd { display: none; }
+  .table { height: 112px; }
+  .table-top { top: 40px; height: 36px; }
+  .room-roll { max-height: 150px; }
+  .desks { grid-template-columns: minmax(0, 1fr); }
+  .intro { position: fixed; top: auto; bottom: 128px; right: 12px; left: 12px; width: auto; }
+}
 </style>
 </head>
 <body>
@@ -515,6 +576,8 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
             <svg width="40" height="56" viewBox="0 0 40 56" aria-hidden="true"><rect x="9" y="7" width="26" height="46" rx="5" fill="var(--aqua)"/><rect x="6" y="4" width="26" height="46" rx="5" fill="var(--card)" stroke="var(--key)" stroke-width="3"/><rect id="meterFill" class="meter-fill" x="10" y="12" width="18" height="34" rx="2" fill="var(--blue)"/></svg>
             <small id="meterLabel">Ink 0%</small>
           </button>
+          <div class="window" id="window" data-sky="day" role="img" aria-label="Window: the shop's time of day"><span class="sun"></span><span class="pane-bar"></span></div>
+          <div class="pinned" id="pinned" hidden><b></b><small></small></div>
           <div class="shelf" id="shelf" role="list" aria-label="Shelf: finished work (Library)"><span class="shelf-label">Shelf</span></div>
           <button class="fixture phone" id="phoneFx" aria-label="Phone: Telegram">
             <svg width="44" height="54" viewBox="0 0 44 54" aria-hidden="true"><rect x="9" y="7" width="30" height="44" rx="7" fill="var(--mint)"/><rect x="6" y="4" width="30" height="44" rx="7" fill="var(--card)" stroke="var(--key)" stroke-width="3"/><rect x="12" y="10" width="18" height="22" rx="2" fill="var(--key)"/><circle cx="21" cy="40" r="3" fill="var(--key)"/></svg>
@@ -1088,7 +1151,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------------------------------------------------------------- state
 const AGENTS = { claude: "Claude Code", codex: "Codex", gemini: "Gemini CLI", opencode: "opencode" };
-const STATUS_TEXT = { idle: "Idle", thinking: "Thinking", reading: "Reading", typing: "Typing", working: "Running", waiting: "Waiting for you", stuck: "Stuck", done: "Done", asleep: "Asleep", away: "In #launch", talking: "Talking" };
+const STATUS_TEXT = { idle: "Idle", thinking: "Thinking", reading: "Reading", typing: "Typing", working: "Running", waiting: "Needs you", stuck: "Stuck", done: "Done", asleep: "Asleep", away: "In #launch", talking: "Talking" };
 const FACE_FOR = { idle: "idle", thinking: "thinking", reading: "working", typing: "working", working: "working", waiting: "talking", stuck: "failed", done: "happy", asleep: "offline", talking: "talking", away: "idle" };
 
 const bots = [];
@@ -1124,6 +1187,7 @@ setInterval(() => { if (!paused && started) { simMin += 1; drawClock(); } }, 140
 function hhmm(m) { const hh = Math.floor(m / 60) % 24, mm = m % 60; return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; }
 function drawClock() {
   $("#simClock").textContent = hhmm(simMin);
+  $("#window").dataset.sky = simMin % 1440 >= 19 * 60 || simMin % 1440 < 6 * 60 ? "night" : simMin % 1440 >= 17 * 60 ? "dusk" : "day";
   const m = simMin % 60, hr = (simMin / 60) % 12;
   $("#minHand").setAttribute("transform", `rotate(${m * 6} 27 27)`);
   $("#hourHand").setAttribute("transform", `rotate(${hr * 30} 27 27)`);
@@ -1148,16 +1212,19 @@ function deskLabel(bot) { return `${bot.name}, ${bot.job}: ${STATUS_TEXT[bot.sta
 function buildDesk(bot, i) {
   const chair = h("span", { class: "chair" });
   const monitor = h("div", { class: "monitor", "aria-hidden": "true" });
+  const visit = h("span", { class: "visit" });
+  const keys = h("span", { class: "keys", "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"), h("i"));
+  const papers = h("span", { class: "papers", "aria-hidden": "true" });
   const tag = h("span", { class: "tag", "data-s": bot.status }, h("i"), h("span", {}, ""));
   const desk = h("button", { class: "desk", role: "listitem", onclick: () => openBot(bot) },
-    h("div", { class: "desk-top" }, chair, monitor),
-    h("div", { class: "plank" }),
+    h("div", { class: "desk-top" }, chair, monitor, visit),
+    h("div", { class: "plank" }, keys, papers),
     h("div", { class: "desk-foot" },
       h("span", {}, h("span", { class: "nameplate plate", "data-t": bot.name }, bot.name), h("br"), h("span", { class: "job" }, `${bot.job} · ${AGENTS[bot.agent]}`)),
       h("span", { class: "hint" }, i < 9 ? h("kbd", {}, String(i + 1)) : "")),
     tag);
   tag.style.cssText = "position:absolute;left:92px;top:2px;max-width:calc(100% - 100px)";
-  bot.el = { desk, chair, monitor, tag };
+  bot.el = { desk, chair, monitor, tag, visit, papers };
   desksEl.append(desk);
   renderDesk(bot);
 }
@@ -1171,6 +1238,9 @@ function renderDesk(bot) {
   desk.classList.toggle("lamp", ["reading", "typing", "working", "thinking"].includes(bot.status) && bot.where === "desk");
   desk.classList.toggle("selected", open?.kind === "bot" && open.bot === bot);
   monitor.classList.toggle("off", bot.status === "asleep");
+  desk.classList.toggle("clacking", bot.status === "typing" && bot.where === "desk");
+  const n = Math.min(6, bot.files.length + bot.diff.filter((l) => l[0] === "@").length);
+  if (bot.el.papers.childElementCount !== n) bot.el.papers.replaceChildren(...Array.from({ length: n }, () => h("i")));
   const lines = bot.status === "asleep" ? [{ t: "z z z", c: "dim" }] : bot.term.slice(-6);
   monitor.innerHTML = lines.map((l) => `<div class="ln ${l.c || ""}">${esc(l.t)}</div>`).join("") + (bot.status === "typing" || bot.status === "working" ? '<span class="caret"></span>' : "");
 }
@@ -1230,6 +1300,7 @@ function buildActor(bot) {
 function anchorOf(bot) {
   if (bot.where === "room") return room.seats[room.members.indexOf(bot.handle) % room.seats.length];
   if (bot.where === "door") return $("#doorFx");
+  if (bot.where?.visit) return bot.where.visit.el.visit;
   return bot.el.chair;
 }
 function rel(el) { const a = el.getBoundingClientRect(), b = shopIn.getBoundingClientRect(); return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2 }; }
@@ -1241,7 +1312,7 @@ function place(bot, animate = true) {
   if (!animate) { void r.offsetWidth; r.style.transition = ""; }
 }
 async function walk(bot, where) {
-  bot.where = where; renderDesk(bot);
+  bot.where = where; renderDesk(bot); if (where?.visit) renderDesk(where.visit);
   const r = bot.actor.root; r.classList.add("walking"); place(bot, true);
   await sleep(reduced ? 50 : 900); r.classList.remove("walking");
 }
@@ -1253,19 +1324,22 @@ function say(bot, text, ms = 2200) {
 let relayout = 0;
 new ResizeObserver(() => { cancelAnimationFrame(relayout); relayout = requestAnimationFrame(() => bots.forEach((b) => place(b, false))); }).observe(shopIn);
 
-// Hand-off: a job ticket travels from one desk to the other.
+// Hand-off: the giver walks the job ticket over to the other desk and leaves it there.
 async function handoff(from, to, text) {
-  const t = h("div", { class: "ticket", role: "img", "aria-label": `Job ticket from ${from.name} to ${to.name}: ${text}` }, h("b", {}, `JOB · ${from.name.toUpperCase()} → ${to.name.toUpperCase()}`), text);
-  shopIn.append(t);
-  const a = rel(from.actor.root), b = rel(to.actor.root.querySelector(".bob"));
-  t.style.transition = "none"; t.style.transform = `translate(${a.x - 40}px, ${a.y - 30}px) rotate(-6deg)`; void t.offsetWidth; t.style.transition = "";
-  say(from, `Over to ${to.name}`);
-  announce(`${from.name} hands a job to ${to.name}: ${text}`);
-  await sleep(120);
-  t.style.transform = `translate(${b.x - 30}px, ${b.y - 70}px) rotate(3deg)`;
-  await sleep(reduced ? 60 : 1150);
-  say(to, "Got it");
-  await sleep(500); t.style.opacity = "0"; t.style.transition = "opacity .3s"; setTimeout(() => t.remove(), 320);
+  const t = h("div", { class: "ticket carried", role: "img", "aria-label": `Job ticket from ${from.name} to ${to.name}: ${text}` }, h("b", {}, `JOB · ${from.name.toUpperCase()} → ${to.name.toUpperCase()}`), text);
+  from.actor.root.append(t);
+  announce(`${from.name} takes a job to ${to.name}: ${text}`);
+  const back = from.where;
+  if (to.where === "desk" && !(from.where === "room" && to.where === "room")) {
+    await walk(from, { visit: to });
+  }
+  say(from, `For you, ${to.name}`);
+  await sleep(700);
+  t.classList.add("handed"); say(to, "Got it");
+  to.actor.root.append(t);
+  await sleep(900);
+  t.classList.add("gone"); setTimeout(() => t.remove(), 400);
+  if (back !== from.where) await walk(from, back);
 }
 
 // ---------------------------------------------------------------- wall
@@ -1280,6 +1354,10 @@ function addPrint(bot, file) {
   p.style.setProperty("--pp", inks[shelf.length % inks.length]);
   shelf.push({ bot, file }); $("#shelf").append(p);
   if (!bot.files.includes(file)) bot.files.push(file);
+}
+function pin(text, who) {
+  const p = $("#pinned"); p.hidden = false; p.querySelector("b").textContent = text; p.querySelector("small").textContent = `pinned by ${byHandle.get(who)?.name} in #launch`;
+  p.classList.remove("new"); void p.offsetWidth; p.classList.add("new");
 }
 function ring(on, label = "Telegram") { $("#phoneFx").classList.toggle("ringing", on); $("#phoneLabel").textContent = label; }
 
@@ -1427,7 +1505,7 @@ async function hire(name, job, agent, seed) {
   const handle = name.toLowerCase().replace(/[^a-z0-9]/g, "") || "new";
   if (byHandle.has(handle)) { toast(`${name} already works here`); return; }
   const bot = addBot({ handle, seed, name, job, agent });
-  buildDesk(bot, bots.length - 1);
+  buildDesk(bot, bots.length - 1); freeDesks();
   bot.where = "door"; buildActor(bot);
   setStatus(bot, "idle", "New here");
   await sleep(250); say(bot, "Hi, I'm new!");
@@ -1514,6 +1592,7 @@ async function day() {
   setStatus(atlas, "thinking", "Reading launch-plan.md"); term(atlas, "read docs/launch-plan.md", "dim"); spend(atlas, 6200);
   await sleep(1400);
   setStatus(atlas, "talking", "Planning Friday");
+  pin("Friday: pricing page", "atlas");
   roll("atlas", "Here's the plan for Friday:\n**1.** Pricing table with a monthly / yearly toggle\n**2.** FAQ on refunds and seats\n**3.** Review before we ship\n@forge can you build the table and the FAQ today?");
   atlas.chat.push({ who: "atlas", text: "Plan posted in #launch. Forge has the build." }); spend(atlas, 3400);
   await sleep(900);
@@ -1534,7 +1613,7 @@ async function day() {
   await sleep(900);
   setStatus(forge, "working", "Adding Stripe checkout");
   term(forge, "The checkout button needs the Stripe client library.", "");
-  setStatus(forge, "waiting", "Needs your signature");
+  setStatus(forge, "waiting", "Needs you");
   const ok = await askApproval(forge, "npm install @stripe/stripe-js", "add the checkout button");
   if (ok) {
     setStatus(forge, "working", "Installing");
@@ -1656,6 +1735,14 @@ document.addEventListener("keydown", (e) => {
 
 buildRoom();
 bots.forEach(buildDesk);
+function freeDesks() {
+  desksEl.querySelectorAll(".free-desk").forEach((d) => d.remove());
+  const want = Math.max(1, 4 - bots.length);
+  for (let i = 0; i < want; i++) desksEl.append(h("button", { class: "desk free-desk", role: "listitem", "aria-label": "Free desk. Hire a bot.", onclick: openHire },
+    h("div", { class: "desk-top" }, h("span", { class: "chair" }), h("div", { class: "monitor off" }, h("div", { class: "ln dim" }, "free desk"))),
+    h("div", { class: "plank" }), h("div", { class: "desk-foot" }, h("span", { class: "job" }, "Free desk · hire someone"))));
+}
+freeDesks();
 seedScreens();
 bots.forEach((b) => b.el.desk && renderDesk(b));
 requestAnimationFrame(() => { bots.forEach(buildActor); });
