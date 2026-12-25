@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  Activity,
   BookOpen,
   ChevronRight,
   Clock,
   Columns2,
   Hash,
+  Library,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -84,7 +86,7 @@ export interface SidebarProps {
   onOpenNewChannel: () => void;
   onOpenBotSettings: (bot: Bot) => void;
   onOpenChannelSettings: (thread: Thread) => void;
-  onSelectNav: (kind: "routines" | "skills" | "settings") => void;
+  onSelectNav: (kind: "routines" | "skills" | "settings" | "usage" | "library") => void;
 }
 
 type ContextTarget =
@@ -757,6 +759,18 @@ export function Sidebar({
               label: "Skills",
               Icon: BookOpen,
               count: skills.length,
+            },
+            {
+              kind: "library" as const,
+              label: "Library",
+              Icon: Library,
+              count: 0,
+            },
+            {
+              kind: "usage" as const,
+              label: "Usage",
+              Icon: Activity,
+              count: 0,
             },
             {
               kind: "settings" as const,

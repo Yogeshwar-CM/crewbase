@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import {
+  Activity,
   BookOpen,
   ChevronRight,
   Clock,
@@ -9,6 +10,7 @@ import {
   GitPullRequest,
   Hash,
   LayoutGrid,
+  Library,
   MessageSquare,
   PanelLeft,
   PanelRight,
@@ -136,6 +138,15 @@ export function TitleBar({
         <div className="flex items-center gap-1.5 min-w-0 text-[12.5px] font-medium text-primary">
           <BookOpen size={14} strokeWidth={1.75} className="text-muted shrink-0" />
           <span className="truncate">Skills</span>
+        </div>
+      );
+    }
+    if (activeView.kind === "usage" || activeView.kind === "library") {
+      const Icon = activeView.kind === "usage" ? Activity : Library;
+      return (
+        <div className="flex items-center gap-1.5 min-w-0 text-[12.5px] font-medium text-primary">
+          <Icon size={14} strokeWidth={1.75} className="text-muted shrink-0" />
+          <span className="truncate">{activeView.kind === "usage" ? "Usage" : "Library"}</span>
         </div>
       );
     }

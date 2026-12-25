@@ -58,6 +58,8 @@ const RoutinesPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
+const UsagePage = lazy(() => import("./pages/UsagePage").then((m) => ({ default: m.UsagePage })));
+const LibraryPage = lazy(() => import("./pages/LibraryPage").then((m) => ({ default: m.LibraryPage })));
 const SkillsPage = lazy(() =>
   import("./pages/SkillsPage").then((m) => ({ default: m.SkillsPage })),
 );
@@ -794,6 +796,18 @@ export function App() {
                 <SkillsPage
                   skills={state.skills}
                   onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                />
+              </Suspense>
+            ) : activeView.kind === "usage" ? (
+              <Suspense fallback={<ViewFallback />}>
+                <UsagePage onOpenMobileSidebar={() => setMobileSidebarOpen(true)} />
+              </Suspense>
+            ) : activeView.kind === "library" ? (
+              <Suspense fallback={<ViewFallback />}>
+                <LibraryPage
+                  bots={state.bots}
+                  onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+                  onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
                 />
               </Suspense>
             ) : activeView.kind === "settings" ? (
