@@ -113,7 +113,7 @@ export function RoutinesPage({
           >
             <MenuIcon className="w-4 h-4" />
           </button>
-          <h1 className="text-[14.5px] font-semibold text-fg m-0">Routines</h1>
+          <h1 className="page-title plate text-fg m-0" data-t="Routines">Routines</h1>
           <span className="text-xs text-fg-muted hidden sm:inline">
             Scheduled runs while crewbase is running
           </span>
@@ -123,7 +123,7 @@ export function RoutinesPage({
           type="button"
           disabled={bots.length === 0}
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium transition-colors"
         >
           <PlusIcon className="w-3.5 h-3.5" />
           <span>{showForm ? "Close form" : "New routine"}</span>
@@ -291,7 +291,7 @@ export function RoutinesPage({
                 <button
                   type="submit"
                   disabled={submitting || !name.trim() || !prompt.trim() || !botId}
-                  className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium"
+                  className="px-4 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium"
                 >
                   {submitting ? "Creating…" : "Create routine"}
                 </button>
@@ -311,7 +311,7 @@ export function RoutinesPage({
                 <button
                   type="button"
                   onClick={() => setShowForm(true)}
-                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-xs font-medium"
+                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover text-accent-fg text-xs font-medium"
                 >
                   <PlusIcon className="w-3.5 h-3.5" />
                   <span>Create your first routine</span>

@@ -67,7 +67,41 @@ interface PaletteItem {
   icon: ReactNode;
   shortcut?: string | string[];
   active?: boolean;
+  /** Words to mark in the title (message hits). */
+  highlight?: string;
   onSelect: () => void;
+}
+
+/** A message snippet as people read it: no Markdown marks, one line. */
+export function plainSnippet(text: string): string {
+  return text
+    .replace(/```[a-z0-9_+-]*\s*/gi, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/`/g, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s).,!?:;]|$)/g, "$1$2")
+    .replace(/(^|\s)#{1,6}\s+/g, "$1")
+    .replace(/(^|\s)(?:[-*+]|\d+\.)\s+(?=\S)/g, "$1")
+    .replace(/(^|\s)>\s+/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function Highlighted({ text, query }: { text: string; query?: string }) {
+  const q = query?.trim();
+  if (!q) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const needle = q.toLowerCase();
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (let at = lower.indexOf(needle); at !== -1 && parts.length < 12; at = lower.indexOf(needle, from)) {
+    if (at > from) parts.push(text.slice(from, at));
+    parts.push(<mark key={at} className="hit">{text.slice(at, at + needle.length)}</mark>);
+    from = at + needle.length;
+  }
+  parts.push(text.slice(from));
+  return <>{parts}</>;
 }
 
 export interface CommandPaletteProps {
@@ -634,7 +668,8 @@ export function CommandPalette({
         items: messageHits.map((hit) => ({
           id: `message:${hit.messageId}`,
           group: "Messages" as const,
-          title: hit.snippet,
+          title: plainSnippet(hit.snippet),
+          highlight: query.trim(),
           subtitle: `${hit.threadKind === "channel" ? `#${hit.threadName}` : hit.threadName} · ${
             hit.role === "user" ? "you" : (hit.botId && botNames.get(hit.botId)) || "bot"
           } · ${new Date(hit.createdAt).toLocaleDateString()}`,
@@ -845,8 +880,10 @@ export function CommandPalette({
                               <span className="w-4 h-4 inline-flex items-center justify-center shrink-0">
                                 {item.icon}
                               </span>
-                              <span className="text-[13px] font-medium truncate shrink-0 max-w-[65%]">
-                                {item.title}
+                              <span
+                                className={`text-[13px] truncate shrink-0 max-w-[65%] ${item.highlight ? "font-normal" : "font-medium"}`}
+                              >
+                                <Highlighted text={item.title} query={item.highlight} />
                               </span>
                               {item.subtitle && (
                                 <span className="text-[11.5px] text-muted truncate min-w-0">

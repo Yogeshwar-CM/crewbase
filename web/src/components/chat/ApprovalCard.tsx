@@ -101,7 +101,7 @@ export const ApprovalCard = memo(function ApprovalCard({
             type="button"
             disabled={submitting !== null}
             onClick={() => void handle("allow")}
-            className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-fg text-[12px] font-medium transition-colors disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[6px] btn-plate bg-accent hover:bg-accent-hover text-accent-fg text-[12px] font-medium transition-colors disabled:opacity-45 cursor-pointer"
           >
             <Check size={13} strokeWidth={2} />
             <span>{submitting === "allow" ? "Allowing…" : "Allow once"}</span>

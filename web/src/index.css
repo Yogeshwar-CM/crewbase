@@ -1,6 +1,26 @@
 @import "tailwindcss";
 @import "./faces/faces.css";
 
+/* Print-shop type, shared with the website. SIL Open Font License, see ./fonts. */
+@font-face { font-family: "Dela Gothic One"; src: url(./fonts/dela-gothic-one.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url(./fonts/atkinson-hyperlegible-next.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url(./fonts/atkinson-hyperlegible-mono.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+
+/* Defaults every theme can override: headline type and the riso "second plate". */
+:root {
+  --font-head: var(--font-sans);
+  --head-weight: 600;
+  --head-tracking: -0.01em;
+  --page-title-size: 14.5px;
+  --plate-ink: transparent;   /* colour of the misregistered second print */
+  --slip-ink: transparent;    /* plate that slips out from under a primary button */
+  --bubble-user-fg: var(--text-primary);
+  --bubble-user-border: var(--border-subtle);
+  --bubble-user-radius: 12px 12px 12px 12px;
+  --chart-ink: var(--accent-brand);
+  --chart-fail: var(--danger);
+}
+
 /* ==========================================================================
    crewbase Design Tokens — "The crew is the color"
    Five themes (Graphite, Paper, Midnight, Ember, Fjord) + System
@@ -313,6 +333,230 @@
   --orb-ring: rgba(236, 239, 244, 0.18);
   --bot-tint-l: 0.78;
   --bot-tint-c: 0.115;
+}
+
+/* ==========================================================================
+   Riso — the website's print shop, toned down for a working day.
+   Paper, key ink and the crew's riso inks. Headlines print twice.
+   ========================================================================== */
+[data-theme="riso"] {
+  color-scheme: light;
+
+  --bg-app: #f7f6f2;
+  --bg-sidebar: #efede6;
+  --bg-surface: #fffefa;
+  --bg-elevated: #ebe8df;
+  --bg-hover: #e4e0d4;
+  --bg-active: #bfe9d5;
+  --bg-overlay: rgba(23, 24, 31, 0.4);
+  --code-bg: #f0eee7;
+  --bubble-user: #17181f;
+  --bubble-user-fg: #f7f6f2;
+  --bubble-user-border: transparent;
+  --bubble-user-radius: 16px 16px 4px 16px;
+
+  --border-subtle: rgba(23, 24, 31, 0.09);
+  --border-default: rgba(23, 24, 31, 0.16);
+  --border-strong: rgba(23, 24, 31, 0.3);
+
+  --text-primary: #17181f;
+  --text-secondary: #4a4b55;
+  --text-muted: #6d6e78;
+
+  --accent: #17181f;
+  --accent-hover: #000000;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(23, 24, 31, 0.06);
+  --accent-text: #17181f;
+
+  --accent-brand: #ff48b0;
+  --accent-brand-soft: rgba(255, 72, 176, 0.14);
+  --accent-brand-fg: #b3166f;
+
+  --success: #1d9a67;
+  --success-soft: rgba(130, 216, 181, 0.32);
+  --success-border: rgba(29, 154, 103, 0.34);
+  --success-text: #11704a;
+
+  --warning: #ffb511;
+  --warning-soft: rgba(255, 181, 17, 0.2);
+  --warning-border: rgba(214, 145, 0, 0.42);
+  --warning-text: #7a4d00;
+
+  --danger: #f0441e;
+  --danger-soft: rgba(255, 108, 47, 0.13);
+  --danger-border: rgba(240, 68, 30, 0.36);
+  --danger-text: #b52d0c;
+
+  --shadow-menu: 0 12px 28px rgba(23, 24, 31, 0.14), 0 2px 6px rgba(23, 24, 31, 0.08);
+  --shadow-modal: 0 24px 60px rgba(23, 24, 31, 0.22), 0 4px 16px rgba(23, 24, 31, 0.1);
+
+  --orb-l-core: 0.65;
+  --orb-l-mid: 0.53;
+  --orb-l-deep: 0.41;
+  --orb-chroma: 0.155;
+  --orb-glow-alpha: 0.22;
+  --orb-ring: rgba(23, 24, 31, 0.14);
+  --bot-tint-l: 0.5;
+  --bot-tint-c: 0.15;
+
+  --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-head: "Dela Gothic One", "Arial Black", sans-serif;
+  --head-weight: 400;
+  --head-tracking: -0.005em;
+  --page-title-size: 19px;
+  --plate-ink: #ff48b0;
+  --slip-ink: #ffe14a;
+  --chart-ink: #3d6fe0;
+  --chart-fail: #ff6c2f;
+}
+
+[data-theme="riso-night"] {
+  color-scheme: dark;
+
+  --bg-app: #16112c;
+  --bg-sidebar: #120e25;
+  --bg-surface: #1c1636;
+  --bg-elevated: #251d44;
+  --bg-hover: #2d2452;
+  --bg-active: #3d1f9b;
+  --bg-overlay: rgba(8, 5, 20, 0.7);
+  --code-bg: #100c22;
+  --bubble-user: #f7f6f2;
+  --bubble-user-fg: #17181f;
+  --bubble-user-border: transparent;
+  --bubble-user-radius: 16px 16px 4px 16px;
+
+  --border-subtle: rgba(226, 218, 255, 0.085);
+  --border-default: rgba(226, 218, 255, 0.15);
+  --border-strong: rgba(226, 218, 255, 0.27);
+
+  --text-primary: #f6f3ff;
+  --text-secondary: #c3bbe3;
+  --text-muted: #948bbd;
+
+  --accent: #ffe14a;
+  --accent-hover: #fff07f;
+  --accent-fg: #17181f;
+  --accent-soft: rgba(255, 225, 74, 0.1);
+  --accent-text: #fff3a6;
+
+  --accent-brand: #ff48b0;
+  --accent-brand-soft: rgba(255, 72, 176, 0.18);
+  --accent-brand-fg: #ff9ad3;
+
+  --success: #82d8b5;
+  --success-soft: rgba(130, 216, 181, 0.14);
+  --success-border: rgba(130, 216, 181, 0.32);
+  --success-text: #a9e8cd;
+
+  --warning: #ffb511;
+  --warning-soft: rgba(255, 181, 17, 0.14);
+  --warning-border: rgba(255, 181, 17, 0.34);
+  --warning-text: #ffd27a;
+
+  --danger: #ff6c2f;
+  --danger-soft: rgba(255, 108, 47, 0.15);
+  --danger-border: rgba(255, 108, 47, 0.38);
+  --danger-text: #ffab88;
+
+  --shadow-menu: 0 12px 32px rgba(6, 3, 18, 0.6), 0 2px 6px rgba(6, 3, 18, 0.36);
+  --shadow-modal: 0 24px 64px rgba(6, 3, 18, 0.74), 0 4px 16px rgba(6, 3, 18, 0.42);
+
+  --orb-l-core: 0.76;
+  --orb-l-mid: 0.6;
+  --orb-l-deep: 0.4;
+  --orb-chroma: 0.16;
+  --orb-glow-alpha: 0.36;
+  --orb-ring: rgba(240, 235, 255, 0.18);
+  --bot-tint-l: 0.8;
+  --bot-tint-c: 0.12;
+
+  --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-head: "Dela Gothic One", "Arial Black", sans-serif;
+  --head-weight: 400;
+  --head-tracking: -0.005em;
+  --page-title-size: 19px;
+  --plate-ink: #ff48b0;
+  --slip-ink: #ff48b0;
+  --chart-ink: #5ec8e5;
+  --chart-fail: #ff6c2f;
+}
+
+[data-theme="riso"] :focus-visible { outline: 2.5px solid #17181f; outline-offset: 2px; }
+[data-theme="riso-night"] :focus-visible { outline: 2.5px solid #ffe14a; outline-offset: 2px; }
+[data-theme="riso"] a { color: #b3166f; }
+[data-theme="riso-night"] a { color: #ff9ad3; }
+[data-theme^="riso"] body { font-size: 13.5px; }
+[data-theme^="riso"] .text-chat { font-size: 15px; line-height: 1.58; }
+
+/* Headlines print twice; the second plate is never quite in register. */
+@layer components {
+  .page-title {
+    font-family: var(--font-head);
+    font-weight: var(--head-weight);
+    letter-spacing: var(--head-tracking);
+    font-size: var(--page-title-size);
+    line-height: 1.15;
+  }
+}
+[data-theme^="riso"] .text-empty-title { font-family: var(--font-head); font-weight: 400; font-size: 19px; letter-spacing: -0.005em; line-height: 1.15; }
+[data-theme^="riso"] .intro-title { font-size: 30px; }
+
+/* The crew stands in a row, a little overlapped, and hops in once. */
+.crew-lineup { display: inline-flex; margin-inline: -6px; animation: crew-hop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.35) both; }
+@keyframes crew-hop { from { transform: translateY(14px) scale(0.86); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .crew-lineup { animation: none; } }
+.plate { position: relative; isolation: isolate; }
+.plate[data-t]::before {
+  content: attr(data-t);
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  color: var(--plate-ink);
+  transform: translate(0.07em, 0.065em);
+  transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.plate[data-t]:hover::before { transform: translate(-0.05em, 0.08em); }
+
+/* Primary buttons: flat key ink; on hover a second plate slips out from under. */
+[data-theme^="riso"] .btn-plate {
+  position: relative; isolation: isolate;
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.3), background-color 90ms;
+}
+[data-theme^="riso"] .btn-plate::before,
+[data-theme^="riso"] .btn-plate::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+[data-theme^="riso"] .btn-plate::before { z-index: -1; background: inherit; }
+[data-theme^="riso"] .btn-plate::after { z-index: -2; background: var(--slip-ink); }
+[data-theme^="riso"] .btn-plate:hover { transform: translate(-1px, -1px); }
+[data-theme^="riso"] .btn-plate:hover::after { transform: translate(3px, 3px); }
+[data-theme^="riso"] .btn-plate:active { transform: translate(1px, 1px); }
+[data-theme^="riso"] .btn-plate:active::after { transform: none; }
+
+/* Your own messages: key ink on paper, like the site's channel. */
+.bubble-user {
+  background: var(--bubble-user);
+  color: var(--bubble-user-fg);
+  border: 1px solid var(--bubble-user-border);
+  border-radius: var(--bubble-user-radius);
+}
+[data-theme^="riso"] .bubble-user :not(pre) > code {
+  background: color-mix(in srgb, var(--bubble-user-fg) 14%, transparent);
+  border-color: transparent;
+  color: inherit;
+}
+[data-theme^="riso"] .bubble-user a { color: inherit; text-decoration: underline; }
+
+/* Search hits: a highlighter stroke, not a box. */
+.hit { background: color-mix(in srgb, var(--warning) 38%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+[data-theme="riso"] .hit { background: #ffe14a; }
+[data-theme="riso-night"] .hit { background: rgba(255, 225, 74, 0.32); }
+
+@media (prefers-reduced-motion: reduce) {
+  .plate[data-t]::before, [data-theme^="riso"] .btn-plate, [data-theme^="riso"] .btn-plate::after { transition: none; }
 }
 
 /* ==========================================================================

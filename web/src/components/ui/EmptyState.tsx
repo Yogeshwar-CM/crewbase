@@ -27,7 +27,10 @@ export function EmptyState({
       )}
     >
       {icon && <div className="mb-1 text-muted">{icon}</div>}
-      <h3 className={cn("m-0 text-primary", compact ? "text-ui font-semibold" : "text-empty-title")}>
+      <h3
+        className={cn("m-0 text-primary", compact ? "text-ui font-semibold" : "text-empty-title plate")}
+        data-t={!compact && typeof title === "string" ? title : undefined}
+      >
         {title}
       </h3>
       {description && (

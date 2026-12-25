@@ -70,7 +70,7 @@ export function UnauthorizedScreen({
               <button
                 type="submit"
                 disabled={!tokenInput.trim()}
-                className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
+                className="px-3.5 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
               >
                 Connect
               </button>

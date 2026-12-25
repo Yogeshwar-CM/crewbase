@@ -349,7 +349,7 @@ export function NewBotDialog({
           <button
             type="submit"
             disabled={!handle.trim() || !job.trim() || submitting}
-            className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
+            className="px-4 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
           >
             {submitting ? "Creating…" : "Create bot"}
           </button>

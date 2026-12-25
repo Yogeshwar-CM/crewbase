@@ -121,7 +121,7 @@ export function NewChannelDialog({ open, onClose, bots, onCreate }: NewChannelDi
           <button
             type="submit"
             disabled={!name.trim() || selectedIds.length === 0 || submitting}
-            className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
+            className="px-4 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
           >
             {submitting ? "Creating…" : "Create channel"}
           </button>

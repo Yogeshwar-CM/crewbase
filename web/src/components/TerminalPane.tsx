@@ -20,7 +20,7 @@ interface CmdLineChunk extends TerminalChunk {
 export function TerminalPane({ cwd, onCwdChange }: TerminalPaneProps) {
   const { resolvedTheme } = useCrewStore();
   const reduced = useReducedMotion();
-  const isLight = resolvedTheme === "paper";
+  const isLight = resolvedTheme === "paper" || resolvedTheme === "riso";
 
   const [termId, setTermId] = useState<string | null>(null);
   const [currentCwd, setCurrentCwd] = useState(cwd);

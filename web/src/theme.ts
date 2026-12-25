@@ -1,4 +1,4 @@
-export type ThemeId = "graphite" | "paper" | "midnight" | "ember" | "fjord";
+export type ThemeId = "riso" | "riso-night" | "graphite" | "paper" | "midnight" | "ember" | "fjord";
 export type ThemePreference = ThemeId | "system";
 
 export interface ThemeMeta {
@@ -11,6 +11,20 @@ export interface ThemeMeta {
 }
 
 export const THEMES: ThemeMeta[] = [
+  {
+    id: "riso",
+    label: "Riso",
+    description: "The print shop: paper, key ink, the crew's riso inks",
+    mode: "light",
+    swatch: ["#f7f6f2", "#ffe14a", "#ff48b0"],
+  },
+  {
+    id: "riso-night",
+    label: "Riso Night",
+    description: "Night ink with yellow controls and pink plates",
+    mode: "dark",
+    swatch: ["#16112c", "#ffe14a", "#ff48b0"],
+  },
   {
     id: "graphite",
     label: "Graphite",
@@ -54,7 +68,7 @@ export const THEME_PREFERENCES: { id: ThemePreference; label: string }[] = [
 ];
 
 const THEME_STORAGE_KEY = "crewbase.theme";
-const VALID_PREFS = new Set<string>(["system", "graphite", "paper", "midnight", "ember", "fjord"]);
+const VALID_PREFS = new Set<string>(["system", "riso", "riso-night", "graphite", "paper", "midnight", "ember", "fjord"]);
 
 export function loadThemePreference(): ThemePreference {
   try {
@@ -78,9 +92,9 @@ export function saveThemePreference(pref: ThemePreference): void {
 
 export function getSystemTheme(): ThemeId {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return "graphite";
+    return "riso";
   }
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "paper" : "graphite";
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "riso" : "riso-night";
 }
 
 export function resolveTheme(pref: ThemePreference): ThemeId {
@@ -124,7 +138,7 @@ export function subscribeSystemTheme(onChange: (theme: ThemeId) => void): () => 
     return () => {};
   }
   const mq = window.matchMedia("(prefers-color-scheme: light)");
-  const handler = () => onChange(mq.matches ? "paper" : "graphite");
+  const handler = () => onChange(mq.matches ? "riso" : "riso-night");
   if (typeof mq.addEventListener === "function") {
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);

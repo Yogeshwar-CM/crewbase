@@ -79,10 +79,10 @@ function EmptySession({
         className="flex flex-col items-center justify-center text-center py-16 px-4"
       >
         <div className="mb-5">
-          <Orb seed={dmBot.handle} hue={hue} size={72} state="running" />
+          <Orb seed={dmBot.handle} hue={hue} size={112} state="idle" />
         </div>
 
-        <h2 className="m-0 text-empty-title text-primary">{dmBot.name}</h2>
+        <h2 className="m-0 text-empty-title intro-title plate text-primary" data-t={dmBot.name}>{dmBot.name}</h2>
 
         <div className="mt-1.5 flex items-center justify-center gap-2">
           <span className="text-[12px] font-mono text-muted">@{dmBot.handle}</span>
@@ -126,16 +126,11 @@ function EmptySession({
   return (
     <div className="flex flex-col items-center justify-center text-center py-16 px-4">
       {members.length > 0 ? (
-        <div className="mb-5 flex items-center justify-center gap-3">
-          {members.slice(0, 5).map((m) => (
-            <Orb
-              key={m.id}
-              seed={m.handle}
-              hue={botHue(m)}
-              size={38}
-              state="idle"
-              title={`${m.name} (@${m.handle})`}
-            />
+        <div className="mb-5 flex items-end justify-center">
+          {members.slice(0, 5).map((m, i) => (
+            <span key={m.id} className="crew-lineup" style={{ zIndex: 5 - i, animationDelay: `${i * 70}ms` }}>
+              <Orb seed={m.handle} hue={botHue(m)} size={76} state="idle" title={`${m.name} (@${m.handle})`} />
+            </span>
           ))}
         </div>
       ) : (
@@ -144,7 +139,7 @@ function EmptySession({
         </div>
       )}
 
-      <h2 className="m-0 text-empty-title text-primary">#{thread.name}</h2>
+      <h2 className="m-0 text-empty-title intro-title plate text-primary" data-t={`#${thread.name}`}>#{thread.name}</h2>
 
       <p className="mt-2.5 mb-0 max-w-md text-[13.5px] leading-relaxed text-secondary">
         Mention bots with{" "}

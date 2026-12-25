@@ -68,7 +68,7 @@ export function SettingsPage({
           >
             <MenuIcon className="w-4 h-4" />
           </button>
-          <h1 className="text-[14.5px] font-semibold text-fg m-0">Settings</h1>
+          <h1 className="page-title plate text-fg m-0" data-t="Settings">Settings</h1>
         </div>
       </header>
 

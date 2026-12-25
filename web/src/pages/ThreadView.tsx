@@ -192,7 +192,7 @@ const MessageRow = memo(function MessageRow({
     return (
       <div ref={rowRef} data-message-id={msg.id} data-message-role="user" className={`flex justify-end${enterClass}`}>
         <div className="max-w-[82%] space-y-1">
-          <div className="px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-bubble-user border border-border-subtle text-fg">
+          <div className="bubble-user px-3.5 py-2.5">
             <Markdown text={msg.text} />
           </div>
           <div className="text-[10.5px] text-fg-muted text-right pr-1">
@@ -1214,7 +1214,7 @@ export const ThreadView = memo(function ThreadView({
                       onClick={() => void handleSteer()}
                       disabled={sending}
                       title={`Send into the currently running turn (${STEER_KEYS})`}
-                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-35 text-accent-fg text-[12px] font-medium transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-35 text-accent-fg text-[12px] font-medium transition-colors cursor-pointer"
                     >
                       <CornerDownRight size={13} strokeWidth={2} />
                       <span>Steer</span>
@@ -1228,7 +1228,7 @@ export const ThreadView = memo(function ThreadView({
                     className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-35 cursor-pointer ${
                       steerableRun
                         ? "bg-elevated hover:bg-hover text-fg border border-border-default"
-                        : "bg-accent hover:bg-accent-hover text-accent-fg"
+                        : "btn-plate bg-accent hover:bg-accent-hover text-accent-fg"
                     }`}
                   >
                     <ListPlus size={13} strokeWidth={2} />
@@ -1251,7 +1251,7 @@ export const ThreadView = memo(function ThreadView({
                   onClick={() => void handleSend()}
                   disabled={!draft.trim() || sending}
                   aria-label="Send message"
-                  className="w-7 h-7 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-35 text-accent-fg flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                  className="w-7 h-7 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-35 text-accent-fg flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                 >
                   <SendIcon className="w-3.5 h-3.5" />
                 </button>

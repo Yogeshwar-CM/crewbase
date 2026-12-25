@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { api } from "../api";
 import { ChatIcon, FileIcon, FolderIcon, MenuIcon, RefreshIcon } from "../components/Icons";
 import { useReducedMotion } from "../components/ui";
+import { Orb } from "../components/Orb";
 import { crewStore } from "../store";
 import type { Bot, LibraryItem, LibraryKind, LibraryListing } from "../types";
 import { formatRelativeTime } from "../utils";
@@ -166,7 +167,7 @@ export function LibraryPage({
           >
             <MenuIcon className="w-4 h-4" />
           </button>
-          <h1 className="text-[14.5px] font-semibold text-fg m-0">Library</h1>
+          <h1 className="page-title plate text-fg m-0" data-t="Library">Library</h1>
           {listing && <span className="text-xs text-fg-muted tabular-nums">{listing.counts.total} files</span>}
         </div>
         <div className="flex items-center gap-2">
@@ -214,7 +215,10 @@ export function LibraryPage({
               </button>
               {bots.map((b) => (
                 <button key={b.id} type="button" onClick={() => setBotId(b.id)} className={filterButton(botId === b.id)}>
-                  <span className="truncate">{b.name}</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Orb seed={b.handle} size={22} />
+                    <span className="truncate">{b.name}</span>
+                  </span>
                   <span className="text-[11px] text-fg-muted tabular-nums">{listing?.counts.bots[b.id] ?? 0}</span>
                 </button>
               ))}
@@ -237,6 +241,15 @@ export function LibraryPage({
             </div>
           ) : items.length === 0 && listing ? (
             <div className="py-16 text-center space-y-1">
+              {bots.length > 0 && (
+                <div className="flex items-end justify-center pb-4" aria-hidden="true">
+                  {bots.slice(0, 4).map((b, i) => (
+                    <span key={b.id} className="crew-lineup" style={{ zIndex: 4 - i, animationDelay: `${i * 70}ms` }}>
+                      <Orb seed={b.handle} size={64} state={i === 0 ? "thinking" : "idle"} />
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="text-sm font-medium text-fg">
                 {debounced || kind || botId ? "No files match" : "No files yet"}
               </div>

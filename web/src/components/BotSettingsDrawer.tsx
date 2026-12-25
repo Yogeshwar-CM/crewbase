@@ -301,12 +301,14 @@ export function BotSettingsDrawer({
                         ? "bg-accent-soft/70 border-accent"
                         : selectable
                           ? "bg-elevated/50 border-border-subtle hover:bg-hover"
-                          : "bg-elevated/25 border-border-subtle opacity-45 cursor-not-allowed"
+                          : "bg-transparent border-dashed border-border-default cursor-not-allowed"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-medium text-fg">{p.label}</span>
-                      <ProviderBadge provider={p.id} compact />
+                      <span className={`text-xs font-medium ${selectable ? "text-fg" : "text-fg-secondary"}`}>{p.label}</span>
+                      <span className={selectable ? undefined : "opacity-60 grayscale"}>
+                        <ProviderBadge provider={p.id} compact />
+                      </span>
                     </div>
                     <div className="text-[11px] text-fg-muted mt-0.5 truncate font-mono">
                       {p.installed ? p.version ?? "installed" : "Not installed"}
@@ -417,7 +419,7 @@ export function BotSettingsDrawer({
             <button
               type="submit"
               disabled={savingGeneral || !job.trim()}
-              className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
+              className="px-4 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-sm font-medium transition-colors"
             >
               {savingGeneral ? "Saving…" : "Save changes"}
             </button>
@@ -487,7 +489,7 @@ export function BotSettingsDrawer({
               type="button"
               onClick={handleSaveMemory}
               disabled={savingMemory || loadingMemory || !memoryDirty}
-              className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium transition-colors shrink-0"
+              className="px-3.5 py-1.5 rounded-lg btn-plate bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-fg text-xs font-medium transition-colors shrink-0"
             >
               {savingMemory ? "Saving…" : memoryDirty ? "Save" : "Saved"}
             </button>

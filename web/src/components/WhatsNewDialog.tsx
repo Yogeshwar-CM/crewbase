@@ -5,6 +5,17 @@ import { Modal } from "./Modal";
 
 const NPM_UPDATE = "npm i -g crewbase@latest";
 
+const GH = String.raw`https://github\.com/[\w.-]+/[\w.-]+`;
+
+/** GitHub's generated notes, made readable: short #12 links instead of long URLs. */
+export function tidyNotes(md: string): string {
+  return md
+    .replace(new RegExp(String.raw` by @[\w-]+ in (${GH}/pull/(\d+))`, "g"), " ([#$2]($1))")
+    .replace(new RegExp(String.raw`(^|[^(\[])(${GH}/(?:pull|issues)/(\d+))`, "g"), "$1[#$3]($2)")
+    .replace(new RegExp(String.raw`(^|[^(\[])(${GH}/compare/\S+)`, "g"), "$1[every change]($2)")
+    .replace(/^\*\*Full Changelog\*\*: /m, "**Full list:** ");
+}
+
 /** "Update ready" before updating, and "What's new" once after. */
 export function WhatsNewDialog({
   whatsNew,
@@ -18,7 +29,7 @@ export function WhatsNewDialog({
   const [copied, setCopied] = useState(false);
   const isDesktop = Boolean(window.crewbaseDesktop?.isDesktop);
   const isUpdate = whatsNew.mode === "update";
-  const notes = whatsNew.notes.trim();
+  const notes = tidyNotes(whatsNew.notes.trim());
 
   useEffect(() => {
     if (!copied) return;
@@ -75,7 +86,7 @@ export function WhatsNewDialog({
                   target="_blank"
                   rel="noreferrer noopener"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors"
+                  className="px-4 py-2 rounded-lg btn-plate bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors"
                 >
                   {isDesktop ? "Download the update" : "Open release page"}
                 </a>
@@ -85,7 +96,7 @@ export function WhatsNewDialog({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors"
+              className="px-4 py-2 rounded-lg btn-plate bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors"
             >
               Got it
             </button>

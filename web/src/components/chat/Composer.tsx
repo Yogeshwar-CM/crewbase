@@ -809,7 +809,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                     "transition-colors duration-[90ms] disabled:opacity-35 disabled:pointer-events-none",
                     showStopButton
                       ? "bg-danger-soft hover:bg-danger/20 text-danger-text border border-danger-border"
-                      : "bg-accent hover:bg-accent-hover text-accent-fg border border-transparent",
+                      : "btn-plate bg-accent hover:bg-accent-hover text-accent-fg border border-transparent",
                   )}
                 >
                   <AnimatePresence mode="wait" initial={false}>

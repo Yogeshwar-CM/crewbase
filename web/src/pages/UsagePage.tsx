@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { api } from "../api";
 import { MenuIcon, RefreshIcon } from "../components/Icons";
 import { ProviderBadge } from "../components/ProviderBadge";
+import { Orb } from "../components/Orb";
 import { useReducedMotion } from "../components/ui";
 import type { ProviderId, UsageCounts, UsageSummary } from "../types";
 import { formatCost, formatTokens } from "../utils";
@@ -76,8 +77,8 @@ function DailyChart({ summary, metric }: { summary: UsageSummary; metric: Metric
                 x={x}
                 width={bw}
                 rx={Math.min(3, bw / 2)}
-                fill="var(--accent)"
-                opacity={hover === null || hover === i ? 0.9 : 0.45}
+                fill="var(--chart-ink)"
+                opacity={hover === null || hover === i ? 1 : 0.5}
                 initial={reduced ? false : { y: H, height: 0 }}
                 animate={{ y: H - h, height: h }}
                 transition={reduced ? { duration: 0 } : { duration: 0.4, delay: Math.min(i * 0.008, 0.3), ease: [0.16, 1, 0.3, 1] }}
@@ -86,8 +87,8 @@ function DailyChart({ summary, metric }: { summary: UsageSummary; metric: Metric
                 <motion.rect
                   x={x}
                   width={bw}
-                  fill="var(--danger)"
-                  opacity={0.85}
+                  fill="var(--chart-fail)"
+                  opacity={1}
                   initial={reduced ? false : { y: H - h, height: 0 }}
                   animate={{ y: H - h, height: failedH }}
                   transition={reduced ? { duration: 0 } : { duration: 0.4, delay: Math.min(i * 0.008, 0.3) }}
@@ -162,7 +163,7 @@ export function UsagePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
           >
             <MenuIcon className="w-4 h-4" />
           </button>
-          <h1 className="text-[14.5px] font-semibold text-fg m-0">Usage</h1>
+          <h1 className="page-title plate text-fg m-0" data-t="Usage">Usage</h1>
         </div>
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-lg border border-border-default p-0.5" aria-label="Range">
@@ -262,8 +263,13 @@ export function UsagePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => 
                           {summary.byBot.map((b) => (
                             <tr key={b.botId} className="border-b border-border-subtle last:border-0 hover:bg-hover/50">
                               <td className="px-4 py-2">
-                                <span className="text-fg font-medium">{b.name}</span>{" "}
-                                <span className="font-mono text-fg-muted">@{b.handle}</span>
+                                <span className="inline-flex items-center gap-2.5">
+                                  <Orb seed={b.handle} size={30} />
+                                  <span>
+                                    <span className="text-fg font-medium">{b.name}</span>{" "}
+                                    <span className="font-mono text-fg-muted">@{b.handle}</span>
+                                  </span>
+                                </span>
                               </td>
                               <td className="text-right px-2 tabular-nums">{b.runs}</td>
                               <td className="text-right px-2 tabular-nums">{formatTokens(b.inputTokens + b.outputTokens)}</td>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Bot, CreateBotPayload, PermissionLevel, ProviderId, ProviderInfo, Thread } from "../types";
-import { encodeFace, faceFromSeed } from "../faces/core";
+import { encodeFace, faceFromSeed, type FaceState } from "../faces/core";
+import { Face } from "../faces/Face";
 import { crewStore } from "../store";
 import { CheckIcon, ChevronRightIcon, FolderIcon, RefreshIcon } from "./Icons";
 import { ProviderBadge } from "./ProviderBadge";
@@ -129,6 +130,9 @@ export function FirstRun({
     setStarter(template ? template.starter : CUSTOM_STARTER);
   }, [template, starterTouched]);
 
+  const heroHandle = template?.handle ?? "helper";
+  const heroState: FaceState = creating ? "working" : step === 0 ? "idle" : step === 1 ? "thinking" : "talking";
+
   const canPickFolder = typeof window !== "undefined" && Boolean(window.crewbaseDesktop?.pickFolder);
   const selected = providers.find((p) => p.id === provider) ?? null;
 
@@ -188,7 +192,22 @@ export function FirstRun({
     <div className="flex-1 flex items-start sm:items-center justify-center p-6 overflow-y-auto">
       <div className="w-full max-w-xl space-y-4">
         <div className="space-y-1.5 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-fg m-0">Set up your first bot</h1>
+          <div className="flex justify-center pb-1" aria-hidden="true">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div
+                key={heroHandle}
+                initial={{ y: 18, scale: 0.82, opacity: 0 }}
+                animate={{ y: 0, scale: 1, opacity: 1 }}
+                exit={{ y: -10, scale: 0.9, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 420, damping: 24 }}
+              >
+                <Face spec={faceFromSeed(heroHandle)} size={128} state={heroState} />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <h1 className="page-title plate text-[30px] sm:text-[34px] text-fg m-0" data-t="Set up your first bot">
+            Set up your first bot
+          </h1>
           <p className="text-sm text-fg-secondary m-0">
             Three quick steps. Bots run on the agent CLIs you already use, on this computer.
           </p>
@@ -341,7 +360,7 @@ export function FirstRun({
                       type="button"
                       onClick={() => go(1)}
                       disabled={!provider}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg btn-plate bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Continue
                       <ChevronRightIcon className="w-3.5 h-3.5" />
@@ -396,7 +415,7 @@ export function FirstRun({
                     <button
                       type="button"
                       onClick={() => go(2)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg btn-plate bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors"
                     >
                       {workspace.trim() ? "Continue" : "Use its own folder"}
                       <ChevronRightIcon className="w-3.5 h-3.5" />
@@ -431,8 +450,13 @@ export function FirstRun({
                             on ? "border-accent bg-accent-soft/40" : "border-border-subtle hover:border-border-default hover:bg-hover"
                           }`}
                         >
-                          <span className="block text-sm font-medium text-fg">{t.title}</span>
-                          <span className="block text-[11.5px] text-fg-muted mt-0.5">{t.blurb}</span>
+                          <span className="flex items-center gap-2.5">
+                            <Face spec={faceFromSeed(t.handle)} size={40} state={on ? "happy" : "idle"} look={false} />
+                            <span className="min-w-0">
+                              <span className="block text-sm font-medium text-fg">{t.title}</span>
+                              <span className="block text-[11.5px] text-fg-muted mt-0.5">{t.blurb}</span>
+                            </span>
+                          </span>
                         </button>
                       );
                     })}
@@ -474,7 +498,7 @@ export function FirstRun({
                       type="button"
                       onClick={() => void finish()}
                       disabled={!canFinish || creating}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg btn-plate bg-accent hover:bg-accent-hover text-accent-fg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {creating && <Spinner size={13} />}
                       {creating ? "Creating…" : `Create ${template?.name ?? "Helper"} and say hello`}
