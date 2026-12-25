@@ -635,6 +635,19 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
   .fixture small { font-size: 10.5px; }
   .fixture svg { transform: scale(.85); }
 }
+[hidden] { display: none !important; }
+.pinned.is-empty { visibility: hidden; }
+.shelf { padding-top: 20px; }
+.desk:not(.free-desk) .chair::before { left: 14px; right: 14px; top: 34px; bottom: -12px; border-radius: 12px 12px 3px 3px; background: color-mix(in srgb, var(--mint) 55%, var(--bg)); box-shadow: inset 0 0 0 2.5px var(--desk); }
+@media (max-width: 860px) {
+  .wall { grid-template-columns: auto auto minmax(0, 1fr) auto auto; gap: 4px; padding: 8px 8px 0; }
+  .pinned, .pinned.is-empty, .window { display: none; }
+  .shelf-empty { font-size: 11px; }
+  .top { gap: 6px; padding: 8px 10px; }
+  .logo { font-size: 17px; }
+  .table { height: 92px; }
+  .table-top { top: 34px; height: 24px; }
+}
 </style>
 </head>
 <body>
@@ -647,7 +660,7 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
     <button class="icon-btn hide-narrow" id="playBtn" aria-pressed="false" title="Pause or play the day (P)">Pause</button>
     <span class="simclock" id="simClock" aria-label="Shop time">09:00</span>
     <button class="search" id="searchBtn" aria-label="Search (Ctrl K)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search the shop</span><kbd>Ctrl K</kbd></button>
-    <button class="icon-btn" id="focusBtn" aria-pressed="false" title="Plain focus view (F)">Focus <kbd>F</kbd></button>
+    <button class="icon-btn" id="focusBtn" aria-pressed="false" title="Plain focus view (F)">Focus <kbd class="hide-narrow">F</kbd></button>
     <button class="icon-btn" id="themeBtn" title="Day or night (T)" aria-label="Switch day or night">☾</button>
   </header>
 
@@ -664,7 +677,7 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
             <small id="meterLabel">Ink 0%</small>
           </button>
           <div class="window" id="window" data-sky="day" role="img" aria-label="Window: the shop's time of day"><span class="sun"></span><span class="pane-bar"></span></div>
-          <div class="pinned" id="pinned" hidden><b></b><small></small></div>
+          <div class="pinned is-empty" id="pinned" aria-hidden="true"><b></b><small></small></div>
           <div class="shelf" id="shelf" role="list" aria-label="Shelf: finished work (Library)"><span class="shelf-label">Shelf</span><span class="shelf-empty">Finished work lands here</span></div>
           <button class="fixture phone" id="phoneFx" aria-label="Phone: Telegram">
             <svg width="44" height="54" viewBox="0 0 44 54" aria-hidden="true"><rect x="9" y="7" width="30" height="44" rx="7" fill="var(--mint)"/><rect x="6" y="4" width="30" height="44" rx="7" fill="var(--card)" stroke="var(--key)" stroke-width="3"/><rect x="12" y="10" width="18" height="22" rx="2" fill="var(--key)"/><circle cx="21" cy="40" r="3" fill="var(--key)"/></svg>
@@ -1455,7 +1468,7 @@ function pinJob(bot, text) {
 }
 function clearJob(bot) { bot.el.desk.querySelector(".job-pin")?.classList.add("done-pin"); setTimeout(() => bot.el.desk.querySelector(".done-pin")?.remove(), 900); }
 function pin(text, who) {
-  const p = $("#pinned"); p.hidden = false; p.querySelector("b").textContent = text; p.querySelector("small").textContent = `pinned by ${byHandle.get(who)?.name} in #launch`;
+  const p = $("#pinned"); p.classList.remove("is-empty"); p.removeAttribute("aria-hidden"); p.querySelector("b").textContent = text; p.querySelector("small").textContent = `pinned by ${byHandle.get(who)?.name} in #launch`;
   p.classList.remove("new"); void p.offsetWidth; p.classList.add("new");
 }
 function ring(on, label = "Telegram") { $("#phoneFx").classList.toggle("ringing", on); $("#phoneLabel").textContent = label; }
