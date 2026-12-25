@@ -1,0 +1,12 @@
+chrome: google-chrome
+saved pro-channel-settled-graphite.png
+saved pro-channel-working-graphite.png
+saved pro-channel-after-approval-graphite.png
+saved pro-channel-done-graphite.png
+saved pro-channel-settled-paper.png
+saved pro-channel-working-paper.png
+saved pro-channel-after-approval-paper.png
+saved pro-channel-done-paper.png
+0 console errors or missed clicks (see errors.txt)
+835 clip frames
+ffmpeg failed: undefined
