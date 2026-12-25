@@ -36,6 +36,31 @@ export type RoutineView = Routine & { nextRunAt: string | null };
 
 export type RunDetail = Run & { events: CrewEvent[] };
 
+export interface MessageSearchHit {
+  messageId: string;
+  threadId: string;
+  threadName: string;
+  threadKind: "dm" | "channel";
+  role: "user" | "bot";
+  botId: string | null;
+  snippet: string;
+  createdAt: string;
+}
+
+/** A file whose name matched, inside a bot's folder. */
+export interface FileSearchHit {
+  root: string;
+  path: string;
+  name: string;
+  botId: string;
+  botName: string;
+}
+
+export interface MoreSearchResults {
+  routines: RoutineView[];
+  files: FileSearchHit[];
+}
+
 export interface MemoryResponse {
   path: string;
   text: string;

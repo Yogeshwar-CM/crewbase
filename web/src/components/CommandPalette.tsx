@@ -5,12 +5,14 @@ import {
   BookOpen,
   Clock,
   Columns2,
+  FileText,
   FolderTree,
   GitCompareArrows,
   GitPullRequest,
   Hash,
   LayoutGrid,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Monitor,
   PanelLeft,
@@ -24,16 +26,29 @@ import {
   X,
 } from "lucide-react";
 import type { BuiltinPresetId, PaneKind, SavedLayoutPreset } from "../layout";
-import { formatSessionTitle, getBotSessions } from "../store";
+import { crewStore, formatSessionTitle, getBotSessions } from "../store";
 import { THEMES, type ThemePreference } from "../theme";
-import type { Bot, RoutineView, Thread } from "../types";
+import { api } from "../api";
+import type { Bot, MessageSearchHit, MoreSearchResults, RoutineView, Thread } from "../types";
 import { Orb, botHue } from "./Orb";
 import { cn, DURATIONS, EASE_OUT, Kbd, SPRING_LAYOUT, useReducedMotion } from "./ui";
 
-export type PaletteGroup = "Go to" | "Open view" | "Layout" | "Create" | "Run" | "Toggle";
+export type PaletteGroup =
+  | "Go to"
+  | "Messages"
+  | "Files"
+  | "Routines"
+  | "Open view"
+  | "Layout"
+  | "Create"
+  | "Run"
+  | "Toggle";
 
 const GROUP_ORDER: PaletteGroup[] = [
   "Go to",
+  "Messages",
+  "Files",
+  "Routines",
   "Open view",
   "Layout",
   "Create",
@@ -160,6 +175,41 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [messageHits, setMessageHits] = useState<MessageSearchHit[]>([]);
+  const [moreHits, setMoreHits] = useState<MoreSearchResults>({ routines: [], files: [] });
+
+  // Search message text on the server once the query is long enough, a moment after typing stops.
+  useEffect(() => {
+    const q = query.trim();
+    if (!open || q.length < 2) {
+      setMessageHits([]);
+      setMoreHits({ routines: [], files: [] });
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .searchMessages(q)
+        .then((hits) => {
+          if (!cancelled) setMessageHits(hits);
+        })
+        .catch(() => {
+          if (!cancelled) setMessageHits([]);
+        });
+      api
+        .searchMore(q)
+        .then((more) => {
+          if (!cancelled) setMoreHits(more);
+        })
+        .catch(() => {
+          if (!cancelled) setMoreHits({ routines: [], files: [] });
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, open]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
   const itemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -554,10 +604,61 @@ export function CommandPalette({
       }
     }
 
-    return Array.from(map.entries())
+    const sections = Array.from(map.entries())
       .sort((a, b) => b[1].topScore - a[1].topScore)
       .map(([group, data]) => ({ group, items: data.items }));
-  }, [allItems, query]);
+    if (messageHits.length) {
+      const botNames = new Map(bots.map((b) => [b.id, b.name]));
+      sections.push({
+        group: "Messages",
+        items: messageHits.map((hit) => ({
+          id: `message:${hit.messageId}`,
+          group: "Messages" as const,
+          title: hit.snippet,
+          subtitle: `${hit.threadKind === "channel" ? `#${hit.threadName}` : hit.threadName} · ${
+            hit.role === "user" ? "you" : (hit.botId && botNames.get(hit.botId)) || "bot"
+          } · ${new Date(hit.createdAt).toLocaleDateString()}`,
+          icon: <MessageSquare size={14} strokeWidth={1.75} />,
+          onSelect: () => {
+            onSelectThread(hit.threadId, false);
+            crewStore.focusMessage(hit.threadId, hit.messageId);
+          },
+        })),
+      });
+    }
+    if (moreHits.files.length) {
+      sections.push({
+        group: "Files",
+        items: moreHits.files.map((hit) => ({
+          id: `file:${hit.root}:${hit.path}`,
+          group: "Files" as const,
+          title: hit.name,
+          subtitle: `${hit.path} · ${hit.botName}`,
+          icon: <FileText size={14} strokeWidth={1.75} />,
+          onSelect: () =>
+            crewStore.requestSplitPane({ direction: "horizontal", kind: "files", cwd: hit.root, focusPath: hit.path }),
+        })),
+      });
+    }
+    // Routines whose name already matched are listed above; add the ones found by their prompt.
+    const listed = new Set(sections.flatMap((sec) => sec.items.map((i) => i.id)));
+    const routineHits = moreHits.routines.filter((r) => !listed.has(`run-routine-${r.id}`));
+    if (routineHits.length) {
+      const botNames = new Map(bots.map((b) => [b.id, b.name]));
+      sections.push({
+        group: "Routines",
+        items: routineHits.map((r) => ({
+          id: `routine-hit:${r.id}`,
+          group: "Routines" as const,
+          title: r.name,
+          subtitle: `${botNames.get(r.botId) ?? "bot"} · ${r.prompt.replace(/\s+/g, " ").slice(0, 80)}`,
+          icon: <Clock size={14} strokeWidth={1.75} />,
+          onSelect: () => onSelectNav("routines"),
+        })),
+      });
+    }
+    return sections;
+  }, [allItems, query, messageHits, moreHits, bots, onSelectThread, onSelectNav]);
 
   const flatItems = useMemo(() => grouped.flatMap((s) => s.items), [grouped]);
 

@@ -169,6 +169,17 @@ function toRoutine(r: Row): Routine {
 }
 
 export type NewBot = Omit<Bot, "id" | "createdAt">;
+
+export interface MessageSearchHit {
+  messageId: string;
+  threadId: string;
+  threadName: string;
+  threadKind: "dm" | "channel";
+  role: "user" | "bot";
+  botId: string | null;
+  snippet: string;
+  createdAt: string;
+}
 export type NewRoutine = Omit<Routine, "id" | "createdAt" | "lastRunAt">;
 
 export class Store {
@@ -343,6 +354,43 @@ export class Store {
       .prepare("select * from (select *, rowid as rn from messages where thread_id = ? order by created_at desc, rowid desc limit ?) order by created_at, rn")
       .all(threadId, limit)
       .map((r) => toMessage(r as Row));
+  }
+
+  /**
+   * Case-insensitive text search across every thread's messages, newest first, with a short
+   * snippet around the first match. Plain LIKE is plenty for a single user's local history.
+   */
+  searchMessages(query: string, limit = 30): MessageSearchHit[] {
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = this.db
+      .prepare(
+        `select m.id, m.thread_id, m.role, m.bot_id, m.text, m.created_at, t.name as thread_name, t.kind as thread_kind
+           from messages m join threads t on t.id = m.thread_id
+          where m.role != 'system' and m.text like ? escape '\\'
+          order by m.created_at desc, m.rowid desc
+          limit ?`,
+      )
+      .all(pattern, Math.min(Math.max(limit, 1), 100)) as Array<Record<string, string | null>>;
+    const lower = q.toLowerCase();
+    return rows.map((r) => {
+      const text = String(r.text ?? "");
+      const at = Math.max(0, text.toLowerCase().indexOf(lower));
+      const start = Math.max(0, at - 50);
+      const end = Math.min(text.length, at + q.length + 70);
+      const snippet = `${start > 0 ? "…" : ""}${text.slice(start, end).replace(/\s+/g, " ").trim()}${end < text.length ? "…" : ""}`;
+      return {
+        messageId: String(r.id),
+        threadId: String(r.thread_id),
+        threadName: String(r.thread_name),
+        threadKind: r.thread_kind === "channel" ? "channel" : "dm",
+        role: r.role === "user" ? "user" : "bot",
+        botId: r.bot_id ?? null,
+        snippet,
+        createdAt: String(r.created_at),
+      };
+    });
   }
 
   getMessage(messageId: string): Message | undefined {

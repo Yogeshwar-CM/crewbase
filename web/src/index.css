@@ -811,3 +811,13 @@ html.theme-switching *::after {
 .ink-chip.is-on {
   box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 3.5px var(--text-primary);
 }
+
+/* A message reached from search glows briefly. */
+@keyframes message-flash {
+  0%, 30% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); }
+  100% { background: transparent; box-shadow: 0 0 0 6px transparent; }
+}
+.message-flash { border-radius: 10px; animation: message-flash 1.8s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .message-flash { animation: none; outline: 2px solid var(--accent-soft); outline-offset: 4px; }
+}

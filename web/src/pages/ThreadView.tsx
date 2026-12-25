@@ -161,7 +161,7 @@ const MessageRow = memo(function MessageRow({
 
   if (msg.role === "system") {
     return (
-      <div ref={rowRef} data-message-role="system" className="flex justify-center py-1">
+      <div ref={rowRef} data-message-id={msg.id} data-message-role="system" className="flex justify-center py-1">
         <span className="px-3 py-1 rounded-full bg-elevated/80 border border-border-subtle text-[11.5px] text-fg-muted text-center">
           {msg.text}
         </span>
@@ -171,7 +171,7 @@ const MessageRow = memo(function MessageRow({
 
   if (msg.role === "user") {
     return (
-      <div ref={rowRef} data-message-role="user" className="flex justify-end">
+      <div ref={rowRef} data-message-id={msg.id} data-message-role="user" className="flex justify-end">
         <div className="max-w-[82%] space-y-1">
           <div className="px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-bubble-user border border-border-subtle text-fg">
             <Markdown text={msg.text} />
@@ -192,6 +192,7 @@ const MessageRow = memo(function MessageRow({
   return (
     <div
       ref={rowRef}
+      data-message-id={msg.id}
       data-message-role="bot"
       className="flex items-start gap-3 group"
       style={botHueStyle(hue)}
@@ -298,6 +299,10 @@ export const ThreadView = memo(function ThreadView({
   const messages = useCrewSelector((s) => s.messagesByThread[threadId] ?? EMPTY_MESSAGES);
   const loading = useCrewSelector((s) => Boolean(s.loadingThreads[threadId]));
   const providers = useCrewSelector((s) => s.providers);
+  const messageFocus = useCrewSelector((s) =>
+    s.messageFocus && s.messageFocus.threadId === threadId ? s.messageFocus : null,
+  );
+  const threadLoaded = useCrewSelector((s) => Boolean(s.loadedThreads[threadId]));
   const threadRuns = useCrewSelector((s) => {
     const out: Record<string, Run> = {};
     for (const r of Object.values(s.runsById)) {
@@ -487,6 +492,68 @@ export const ThreadView = memo(function ThreadView({
       if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
     };
   }, []);
+
+  // Jump to a message picked in search: scroll the list near it (so the window
+  // renders it), then center it and flash it briefly.
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const focusIdx = messageFocus ? messages.findIndex((m) => m.id === messageFocus.messageId) : -1;
+  const focusFound = focusIdx >= 0;
+  useEffect(() => {
+    if (!messageFocus) return;
+    const seq = messageFocus.seq;
+    // A pick that never reached an open chat shouldn't fire much later.
+    if (Date.now() - messageFocus.at > 8000) {
+      crewStore.clearMessageFocus(seq);
+      return;
+    }
+    if (!focusFound) {
+      // Only give up once this thread has finished loading from the server.
+      if (threadLoaded && !loading) {
+        crewStore.clearMessageFocus(seq);
+        crewStore.pushToast("That message is older than this chat has loaded.", "info");
+      }
+      return;
+    }
+    let raf1 = 0;
+    let raf2 = 0;
+    let timer = 0;
+    // Wait two frames so the "scroll to bottom" on opening a thread runs first.
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const el = scrollRef.current;
+        const list = messagesRef.current;
+        const idx = list.findIndex((m) => m.id === messageFocus.messageId);
+        if (!el || idx < 0) return;
+        isNearBottomRef.current = false;
+        if (useWindowing) {
+          let y = 0;
+          for (let i = 0; i < idx; i++) y += heightsRef.current.get(list[i].id) ?? ESTIMATED_ROW_HEIGHT;
+          const top = Math.max(0, y - el.clientHeight / 3);
+          el.scrollTop = top;
+          setViewport({ scrollTop: top, clientHeight: el.clientHeight || 720, pinned: false });
+        }
+        timer = window.setTimeout(() => {
+          const row = el.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(messageFocus.messageId)}"]`);
+          if (row) {
+            row.scrollIntoView({ block: "center", behavior: "smooth" });
+            row.classList.remove("message-flash");
+            void row.offsetWidth;
+            row.classList.add("message-flash");
+            window.setTimeout(() => row.classList.remove("message-flash"), 2000);
+          }
+          crewStore.clearMessageFocus(seq);
+        }, useWindowing ? 60 : 0);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      window.clearTimeout(timer);
+    };
+    // Keyed on the pick, not on every streamed message, so live output can't restart the jump.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messageFocus?.seq, focusFound, threadLoaded, loading, useWindowing]);
 
   // Compute windowed slice for long threads
   const windowSlice = useMemo(() => {

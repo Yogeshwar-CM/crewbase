@@ -4,6 +4,8 @@ export interface PaneConfig {
   kind: PaneKind;
   threadId?: string | null;
   cwd?: string;
+  /** Files pane: a file to open when the pane appears. */
+  focusPath?: string;
 }
 
 export interface LeafNode {

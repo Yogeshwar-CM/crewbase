@@ -423,6 +423,7 @@ export function App() {
       threadId:
         req.threadId ?? focusedLeaf.pane.threadId ?? state.threads[0]?.id ?? null,
       cwd: req.cwd || focusedCwd,
+      ...(req.focusPath ? { focusPath: req.focusPath } : {}),
     };
     const res = splitPane(layout, focusedLeaf.id, req.direction, newPane);
     crewStore.setMaximizedPaneId(null);

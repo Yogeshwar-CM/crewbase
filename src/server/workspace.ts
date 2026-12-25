@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, opendirSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { UserError } from "../engine/crew.js";
@@ -472,4 +472,82 @@ export async function getPullRequestDetail(rawCwd: string, prNumber: number): Pr
     })),
     diff: diffOut.length > MAX_DIFF_BYTES ? diffOut.slice(0, MAX_DIFF_BYTES) : diffOut,
   };
+}
+
+export interface FileSearchHit {
+  /** Absolute workspace folder the file is in. */
+  root: string;
+  /** Path relative to root, with "/" separators. */
+  path: string;
+  name: string;
+  botId: string;
+  botName: string;
+}
+
+/**
+ * Finds files whose name contains `query` in the given bot workspaces.
+ * Bounded: skips the usual build and dependency folders, never follows
+ * symlinks, and stops after `maxEntries` entries per workspace.
+ */
+export function searchWorkspaceFileNames(
+  workspaces: { root: string; botId: string; botName: string }[],
+  query: string,
+  opts: { limit?: number; maxEntries?: number; maxDepth?: number } = {},
+): FileSearchHit[] {
+  const raw = query.trim().toLowerCase();
+  if (raw.length < 2) return [];
+  const limit = opts.limit ?? 20;
+  // One budget for the whole request, counted entry by entry (even inside one huge folder).
+  let budget = opts.maxEntries ?? 10_000;
+  const maxDepth = opts.maxDepth ?? 8;
+  // Hidden files and folders (.env, .cache) only show when the query asks for them.
+  const showHidden = raw.startsWith(".");
+  const hits: FileSearchHit[] = [];
+  const seenRoots = new Set<string>();
+
+  for (const ws of workspaces) {
+    if (budget <= 0 || hits.length >= limit) break;
+    let root: string;
+    try {
+      root = realpathSync(ws.root);
+    } catch {
+      continue;
+    }
+    if (seenRoots.has(root)) continue;
+    seenRoots.add(root);
+    const queue: { dir: string; depth: number }[] = [{ dir: root, depth: 0 }];
+    for (let qi = 0; qi < queue.length && budget > 0 && hits.length < limit; qi++) {
+      const { dir, depth } = queue[qi];
+      let handle;
+      try {
+        handle = opendirSync(dir);
+      } catch {
+        continue;
+      }
+      try {
+        let d;
+        while (budget > 0 && hits.length < limit && (d = handle.readSync()) !== null) {
+          budget--;
+          if (d.name === ".DS_Store" || (!showHidden && d.name.startsWith("."))) continue;
+          const full = join(dir, d.name);
+          if (d.isDirectory()) {
+            if (!IGNORED_DIRS.has(d.name) && depth < maxDepth) queue.push({ dir: full, depth: depth + 1 });
+          } else if (d.isFile() && d.name.toLowerCase().includes(raw)) {
+            hits.push({
+              root,
+              path: relative(root, full).split(sep).join("/"),
+              name: d.name,
+              botId: ws.botId,
+              botName: ws.botName,
+            });
+          }
+        }
+      } catch {
+        /* unreadable entry: skip the rest of this folder */
+      } finally {
+        handle.closeSync();
+      }
+    }
+  }
+  return hits;
 }
