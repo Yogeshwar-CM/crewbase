@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { hueOf, INKS, resolveFace, type FaceState } from "../faces/core";
+import { hueOf, INKS, type FaceState } from "../faces/core";
 import { nameForHandle } from "../faces/registry";
 import type { Bot } from "../types";
 
@@ -22,9 +22,14 @@ export const ORB_SWATCH_HUES = INKS.map((ink) => Math.round(hueOf(ink.hex)));
 export function botHue(
   bot: Pick<Bot, "handle" | "emoji"> | { handle?: string | null; emoji?: string | null },
 ): number {
-  const spec = resolveFace(bot.handle || "bot", bot.emoji);
-  return Math.round(hueOf(INKS[spec.ink].hex));
+  // Eight hues spread round the wheel, picked by the handle, so teammates rarely look alike.
+  const key = (bot.handle || "bot").toLowerCase();
+  let x = 2166136261;
+  for (const c of key) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0;
+  return MARK_HUES[x % MARK_HUES.length];
 }
+
+const MARK_HUES = [152, 300, 345, 185, 215, 28, 262, 95];
 
 export function hashSeedToHue(seed: string): number {
   return botHue({ handle: seed });

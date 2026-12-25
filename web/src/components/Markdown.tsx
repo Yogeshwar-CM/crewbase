@@ -55,7 +55,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(
         <code
           key={key}
-          className="px-1.5 py-[1px] rounded-[5px] bg-code-bg border border-subtle font-mono text-[12.5px] text-primary"
+          className="md-code"
         >
           {code}
         </code>,
@@ -132,7 +132,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(
         <span
           key={key}
-          className="inline-flex items-center px-1.5 py-[0.5px] rounded-[4px] bg-elevated border border-subtle font-mono text-[12.5px] font-medium text-primary"
+          className="md-mention"
         >
           {match[16]}
         </span>,

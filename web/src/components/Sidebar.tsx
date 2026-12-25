@@ -480,7 +480,7 @@ export function Sidebar({
                       <div className="shrink-0 flex items-center ml-1">
                         {isRunning ? null : (
                           <>
-                            <span className="group-hover/bot:hidden inline-flex items-center text-muted/80">
+                            <span className="group-hover/bot:hidden inline-flex items-center text-muted/70" title={`Runs on ${bot.provider}`}>
                               <ProviderLogo provider={bot.provider} className="w-3.5 h-3.5" />
                             </span>
                             <button

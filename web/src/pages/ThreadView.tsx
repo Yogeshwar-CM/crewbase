@@ -280,7 +280,7 @@ const MessageRow = memo(function MessageRow({
           if (to.length === 0) return null;
           return (
             <div className="handoff">
-              <span className="handoff-rule" aria-hidden="true" />
+              <CornerDownRight size={13} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden="true" />
               <span>
                 {bot.name} handed this to {to.map((m) => m.name).join(" and ")}
               </span>
@@ -994,7 +994,7 @@ export const ThreadView = memo(function ThreadView({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="h-full overflow-y-auto px-4 sm:px-6 py-5"
+          className="fade-top h-full overflow-y-auto px-4 sm:px-6 py-5"
         >
           <div className="max-w-3xl mx-auto">
             {loading && messages.length === 0 ? (
@@ -1162,8 +1162,8 @@ export const ThreadView = memo(function ThreadView({
       {/* Composer + Live Run Control Bar */}
       <div className="px-4 sm:px-6 pb-4 pt-2 border-t border-border-subtle bg-app shrink-0">
         <div className="max-w-3xl mx-auto relative">
-          {/* Active run bar (Stop + queued count) */}
-          {isWorking && (
+          {/* Active run bar (Stop + queued count). With Activity open it only shows for a queue. */}
+          {isWorking && (!consoleOpen || queuedRuns.length > 0 || Object.keys(threadRuns).length === 0) && (
             <div
               className="mb-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-[8px] bg-surface border border-border-subtle text-[12px]"
               style={

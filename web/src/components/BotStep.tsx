@@ -73,6 +73,7 @@ export function BotStepLine({ botId, className = "" }: { botId: string; classNam
   const time = !step.at ? "" : live ? formatAgo(secs) : secs < 45 ? "just now" : `${formatAgo(secs)} ago`;
   return (
     <span className={`step-text flex items-center gap-1.5 min-w-0 ${tone} ${className}`}>
+      {step.kind === "running" && <span className="step-dot" aria-hidden="true" />}
       <span className="truncate">{step.text}</span>
       {time && <span className="shrink-0 tabular-nums text-muted">{time}</span>}
     </span>

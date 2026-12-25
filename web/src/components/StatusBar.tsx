@@ -250,9 +250,19 @@ export function StatusBar({
 
       {/* Right: Detected Providers + Version */}
       <div className="flex items-center gap-2.5 shrink-0">
-        {realProviders.length > 0 && (
+        {realProviders.length > 0 && !realProviders.some((p) => p.installed) && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="hidden md:inline-flex items-center gap-1 px-1 py-0.5 rounded-[4px] text-muted hover:text-secondary hover:bg-hover transition-colors duration-[90ms] cursor-pointer"
+            title="Install Claude Code, Codex, Gemini CLI or opencode to run real bots"
+          >
+            No agent CLIs found
+          </button>
+        )}
+        {realProviders.some((p) => p.installed) && (
           <div className="hidden md:flex items-center gap-2">
-            {realProviders.map((p) => (
+            {realProviders.filter((p) => p.installed).map((p) => (
               <Tooltip
                 key={p.id}
                 side="top"

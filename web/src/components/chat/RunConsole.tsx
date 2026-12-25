@@ -68,9 +68,8 @@ export function RunConsole({
         <span className="text-[12.5px] font-medium text-primary">Activity</span>
         <span className="flex-1" />
         {active && run && (
-          <button type="button" className="console-btn" onClick={() => onStop(run.id)} title="Stop this run">
-            <Square size={10} strokeWidth={2.2} />
-            <span>Stop</span>
+          <button type="button" className="console-icon" onClick={() => onStop(run.id)} aria-label={`Stop ${run ? "this run" : ""}`} title="Stop this run">
+            <Square size={12} strokeWidth={2} />
           </button>
         )}
         <button type="button" className="console-icon" onClick={onClose} aria-label="Hide activity" title="Hide activity">

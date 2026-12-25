@@ -8,10 +8,8 @@ import {
   FolderTree,
   GitCompareArrows,
   GitPullRequest,
-  Hash,
   LayoutGrid,
   Library,
-  MessageSquare,
   PanelLeft,
   PanelRight,
   Plus,
@@ -24,10 +22,8 @@ import {
   Trash2,
 } from "lucide-react";
 import type { BuiltinPresetId, LeafNode, SavedLayoutPreset } from "../layout";
-import { formatSessionTitle } from "../store";
 import type { ActiveView, Bot, Thread } from "../types";
 import { CrewLogo } from "./Icons";
-import { Orb, botHue, type OrbState } from "./Orb";
 import { Button, IconButton, Input, Kbd, Popover, cn } from "./ui";
 
 export interface TitleBarProps {
@@ -97,23 +93,6 @@ export function TitleBar({
     typeof window !== "undefined" && window.crewbaseDesktop?.platform === "darwin";
 
   const pane = focusedLeaf?.pane ?? null;
-  const focusedThread =
-    activeView.kind === "thread" && pane?.kind === "thread" && pane.threadId
-      ? threads.find((t) => t.id === pane.threadId) ?? null
-      : null;
-  const dmBot =
-    focusedThread?.kind === "dm" && focusedThread.botIds[0]
-      ? bots.find((b) => b.id === focusedThread.botIds[0]) ?? null
-      : null;
-
-  const dmOrbState: OrbState = dmBot
-    ? runningBotIds.has(dmBot.id)
-      ? "running"
-      : failedBotIds.has(dmBot.id)
-        ? "failed"
-        : "idle"
-    : "idle";
-
   const handleSaveSubmit = (e: FormEvent, close: () => void) => {
     e.preventDefault();
     const trimmed = presetName.trim();
@@ -158,40 +137,12 @@ export function TitleBar({
         </div>
       );
     }
-    if (activeView.kind === "empty" || !pane) {
+    // A chat pane names itself in its own header, so the title bar just shows the app.
+    if (activeView.kind === "empty" || !pane || pane.kind === "thread") {
       return (
         <div className="flex items-center gap-1.5 min-w-0 text-[12.5px] font-medium text-primary">
           <CrewLogo className="w-4 h-4 text-primary shrink-0" />
           <span className="truncate">crewbase</span>
-        </div>
-      );
-    }
-
-    if (pane.kind === "thread") {
-      if (focusedThread?.kind === "dm" && dmBot) {
-        return (
-          <div className="flex items-center gap-1.5 min-w-0 text-[12.5px]">
-            <Orb seed={dmBot.handle} hue={botHue(dmBot)} size={15} state={dmOrbState} />
-            <span className="font-medium text-primary truncate">{dmBot.name}</span>
-            <ChevronRight size={13} strokeWidth={1.75} className="text-muted shrink-0" />
-            <span className="text-secondary truncate">
-              {formatSessionTitle(focusedThread, dmBot)}
-            </span>
-          </div>
-        );
-      }
-      if (focusedThread?.kind === "channel") {
-        return (
-          <div className="flex items-center gap-1.5 min-w-0 text-[12.5px]">
-            <Hash size={14} strokeWidth={1.75} className="text-muted shrink-0" />
-            <span className="font-medium text-primary truncate">{focusedThread.name}</span>
-          </div>
-        );
-      }
-      return (
-        <div className="flex items-center gap-1.5 min-w-0 text-[12.5px] text-secondary">
-          <MessageSquare size={14} strokeWidth={1.75} className="text-muted shrink-0" />
-          <span className="truncate">Chat</span>
         </div>
       );
     }

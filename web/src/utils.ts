@@ -36,7 +36,7 @@ export const PROVIDER_META: Record<
 export function formatClockTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 export function formatRelativeTime(iso: string | null | undefined, nowMs = Date.now()): string {
