@@ -510,10 +510,19 @@ export async function startServer(
   const token = loadToken(paths);
   const { app, crew, scheduler, terminals } = createApp(paths, token, opts);
   const port = opts.port ?? 4747;
-  const server: ServerType = await new Promise((resolve, reject) => {
-    const s = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => resolve(s));
-    s.on("error", reject);
-  });
+  let server: ServerType;
+  try {
+    server = await new Promise((resolve, reject) => {
+      const s = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => resolve(s));
+      s.on("error", reject);
+    });
+  } catch (e) {
+    // The port was taken: undo createApp, or its scheduler would fire routines from a server nobody can reach.
+    terminals.closeAll();
+    scheduler.stop();
+    crew.close();
+    throw e;
+  }
   // Only once the port is ours: CLI commands and a second `crewbase start` open the same DB while a server may be running.
   crew.store.failOrphanedRuns();
   let telegram: TelegramBridge | null = null;

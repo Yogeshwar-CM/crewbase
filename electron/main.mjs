@@ -1,6 +1,7 @@
 import electron from "electron";
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = electron;
+const { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } = electron;
 import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,20 +48,71 @@ function hydratePath() {
 let mainWindow = null;
 let server = null;
 
+/** Small desktop-only state (port, window bounds) kept next to Electron's own data. */
+function statePath() {
+  return join(app.getPath("userData"), "desktop-state.json");
+}
+
+function readState() {
+  try {
+    return JSON.parse(readFileSync(statePath(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+function writeState(patch) {
+  try {
+    writeFileSync(statePath(), JSON.stringify({ ...readState(), ...patch }, null, 2));
+  } catch {
+    // best effort: losing this only costs a remembered window size or port
+  }
+}
+
+// The dashboard keeps theme, layouts and sidebar state in localStorage, which is scoped to the
+// page's origin (host + port). A random port every launch would reset all of it, so the desktop
+// app reuses the same port whenever it's free.
+const PREFERRED_PORT = 47470;
+
 async function ensureServer() {
   if (server) return server;
   const paths = resolvePaths();
+  const saved = readState().port;
+  const candidates = [...new Set([saved, PREFERRED_PORT, PREFERRED_PORT + 1, PREFERRED_PORT + 2])].filter(
+    (n) => Number.isInteger(n) && n > 1024 && n < 65536,
+  );
+  for (const port of candidates) {
+    try {
+      server = await startServer(paths, { port });
+      writeState({ port: server.port });
+      return server;
+    } catch (e) {
+      if (e?.code !== "EADDRINUSE") throw e;
+    }
+  }
   server = await startServer(paths, { port: 0 });
   return server;
+}
+
+/** Saved bounds, if they still fit on a connected display. */
+function restoredBounds() {
+  const b = readState().bounds;
+  if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return null;
+  const area = screen.getDisplayMatching(b).workArea;
+  const visible =
+    b.x < area.x + area.width - 100 && b.x + b.width > area.x + 100 && b.y >= area.y - 20 && b.y < area.y + area.height - 100;
+  return visible ? b : null;
 }
 
 async function createWindow() {
   const srv = await ensureServer();
   const isMac = process.platform === "darwin";
 
+  const bounds = restoredBounds();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 840,
+    width: bounds?.width ?? 1280,
+    height: bounds?.height ?? 840,
+    ...(bounds ? { x: bounds.x, y: bounds.y } : {}),
     minWidth: 900,
     minHeight: 600,
     title: "crewbase",
@@ -83,7 +135,25 @@ async function createWindow() {
   });
 
   mainWindow.once("ready-to-show", () => {
+    if (readState().maximized) mainWindow?.maximize();
     mainWindow?.show();
+  });
+
+  let saveTimer = null;
+  const saveBounds = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const maximized = mainWindow.isMaximized();
+      writeState(maximized ? { maximized } : { maximized, bounds: mainWindow.getBounds() });
+    }, 400);
+  };
+  mainWindow.on("resize", saveBounds);
+  mainWindow.on("move", saveBounds);
+  mainWindow.on("close", () => {
+    if (!mainWindow) return;
+    const maximized = mainWindow.isMaximized();
+    writeState(maximized ? { maximized } : { maximized, bounds: mainWindow.getBounds() });
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
