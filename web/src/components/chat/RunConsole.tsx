@@ -192,7 +192,7 @@ function ConsoleItem({ item }: { item: ToolCallItem }) {
             {lines.slice(0, 40).map((l, i) => (
               <div key={i} className={l.k}>
                 <span className="sign">{l.k === "add" ? "+" : "−"}</span>
-                {l.t || " "}
+                <span className="min-w-0">{l.t || " "}</span>
               </div>
             ))}
             {lines.length > 40 && <div className="more">{lines.length - 40} more lines</div>}

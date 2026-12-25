@@ -329,6 +329,7 @@ export function describeStep(name: string, input: unknown): string {
     case "command":
       return detail ? `Running ${truncate(detail.replace(/^\$\s*/, ""), 48)}` : "Running a command";
     case "edit":
+      if (path && /^write$/i.test(name) && typeof obj.content === "string") return `Writing ${baseName(path)}`;
       return path ? `Editing ${baseName(path)}` : detail ? `Editing ${truncate(baseName(detail.replace(/^(edit|add|update|delete)\s+/i, "")), 40)}` : "Editing files";
     case "read":
       return path ? `Reading ${baseName(path)}` : "Reading files";

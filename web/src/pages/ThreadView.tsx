@@ -301,7 +301,9 @@ const MessageRow = memo(function MessageRow({
               <button
                 type="button"
                 onClick={() => onCancelRun(run.id)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-elevated hover:bg-danger-soft text-fg-secondary hover:text-danger-text border border-border-default hover:border-danger-border text-[11px] font-medium transition-colors"
+                aria-label={`Stop ${bot?.name ?? "this run"}`}
+                title="Stop"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-fg-muted hover:bg-danger-soft hover:text-danger-text text-[11px] font-medium opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
               >
                 <StopIcon className="w-3 h-3" />
                 <span>Stop</span>
@@ -1174,7 +1176,9 @@ export const ThreadView = memo(function ThreadView({
                 <span className="w-1.5 h-1.5 rounded-full bot-accent-line animate-pulse shrink-0" />
                 <span className="text-secondary truncate">
                   {primaryRunning
-                    ? `${primaryRunningBot?.name ?? "Bot"} is working · ${formatElapsed(primaryRunning.startedAt, nowMs)}`
+                    ? runningRuns.length > 1
+                      ? `${new Set(runningRuns.map((r) => r.botId)).size} bots working · ${formatElapsed(primaryRunning.startedAt, nowMs)}`
+                      : `${primaryRunningBot?.name ?? "Bot"} is working · ${formatElapsed(primaryRunning.startedAt, nowMs)}`
                     : `${queuedRuns.length} queued`}
                 </span>
                 {queuedRuns.length > 0 && primaryRunning && (

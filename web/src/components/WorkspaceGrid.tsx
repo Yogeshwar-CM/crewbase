@@ -432,7 +432,7 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
                         <span className="flex items-center -space-x-1">
                           {members.map((m) => (
                             <span key={m.id} className="rounded-[6px] ring-2 ring-[var(--bg-app)]" title={m.name}>
-                              <Orb seed={m.handle} hue={botHue(m)} size={18} state={runningBotIds.has(m.id) ? "running" : "idle"} />
+                              <Orb seed={m.handle} hue={botHue(m)} size={18} state="idle" />
                             </span>
                           ))}
                         </span>
