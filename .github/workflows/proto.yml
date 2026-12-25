@@ -1,0 +1,32 @@
+name: Prototype pictures
+on:
+  push:
+    branches: ["screens/proto"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node proto/drive.mjs proto/index.html out
+      - name: Make the clip
+        run: |
+          if command -v ffmpeg >/dev/null; then
+            ffmpeg -loglevel error -framerate 15 -pattern_type glob -i 'out/frames/*.jpg' -vf "scale=1280:-2,format=yuv420p" -c:v libx264 -crf 26 -movflags +faststart out/clip.mp4 && rm -rf out/frames
+          fi
+          ls -la out | head -40
+      - name: Keep the pictures on a scratch branch
+        run: |
+          cd out
+          git init -q -b screens/proto-pictures
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Prototype pictures from ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:screens/proto-pictures
