@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { resolvePaths } from "../core/paths.js";
 import type { PermissionLevel, ProviderId } from "../core/types.js";
 import { Crew } from "../engine/crew.js";
@@ -45,6 +45,12 @@ function parseBackup(value: string | undefined): { provider: ProviderId; model: 
 function fail(message: string): never {
   console.error(`crewbase: ${message}`);
   process.exit(1);
+}
+
+/** Relative folders on the command line mean relative to where you ran it; "~" is left for the server. */
+function cliPath(p: string | undefined): string | undefined {
+  if (!p?.trim()) return p;
+  return p.trim().startsWith("~") ? p.trim() : resolve(p.trim());
 }
 
 async function start(flags: Record<string, string | boolean>, demo = false): Promise<void> {
@@ -139,7 +145,7 @@ async function main(): Promise<void> {
             model: str(flags, "model"),
             permission: str(flags, "permission") as PermissionLevel | undefined,
             backup: parseBackup(str(flags, "backup")),
-            workspace: str(flags, "workspace"),
+            workspace: cliPath(str(flags, "workspace")),
           });
           console.log(`Created ${bot.emoji} @${bot.handle} on ${bot.provider}. Workspace: ${bot.workspace}`);
         } catch (e) {

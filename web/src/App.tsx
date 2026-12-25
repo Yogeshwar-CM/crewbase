@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { useCrewEvents } from "./api";
-import { EmptyCrewState } from "./components/EmptyCrewState";
+import { FirstRun } from "./components/FirstRun";
 import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
 import { TitleBar } from "./components/TitleBar";
@@ -786,9 +786,11 @@ export function App() {
                 />
               </Suspense>
             ) : (
-              <EmptyCrewState
+              <FirstRun
                 providers={state.providers}
-                onCreateBot={() => setNewBotOpen(true)}
+                onCreate={(payload) => crewStore.createBot(payload)}
+                onOpenThread={(threadId) => openThreadInWorkspace(threadId, false)}
+                onSetUpManually={() => setNewBotOpen(true)}
               />
             )}
           </main>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import { Bus } from "../core/bus.js";
 import { Store, type NewBot } from "../core/db.js";
 import { botHome, type Paths } from "../core/paths.js";
@@ -59,6 +60,17 @@ export interface BotInput {
 
 export class UserError extends Error {
   status = 400;
+}
+
+/** A bot's folder: "~" expands to the home folder, and the result must be absolute. */
+export function workspacePath(raw: string): string {
+  const trimmed = raw.trim();
+  const expanded =
+    trimmed === "~" ? homedir() : /^~[\\/]/.test(trimmed) ? join(homedir(), trimmed.slice(2)) : trimmed;
+  if (!isAbsolute(expanded)) {
+    throw new UserError(`Use a full folder path, like ${join(homedir(), "code", "my-app")} or ~/code/my-app.`);
+  }
+  return resolve(expanded);
 }
 
 export class NotFound extends Error {
@@ -170,7 +182,7 @@ export class Crew {
     const handle = input.handle.toLowerCase();
     if (this.store.getBotByHandle(handle)) throw new UserError(`A bot called @${handle} already exists.`);
     const home = botHome(this.paths, handle);
-    const workspace = input.workspace?.trim() || join(home, "workspace");
+    const workspace = input.workspace?.trim() ? workspacePath(input.workspace) : join(home, "workspace");
     mkdirSync(workspace, { recursive: true });
     const name = input.name?.trim() || handle.charAt(0).toUpperCase() + handle.slice(1);
     ensureMemory(home, name);
@@ -212,8 +224,9 @@ export class Crew {
       next.backup = this.normalizeBackup(backup, main);
     }
     if (patch.workspace !== undefined && patch.workspace?.trim()) {
-      mkdirSync(patch.workspace.trim(), { recursive: true });
-      next.workspace = patch.workspace.trim();
+      const ws = workspacePath(patch.workspace);
+      mkdirSync(ws, { recursive: true });
+      next.workspace = ws;
     }
     const bot = this.store.updateBot(botId, next)!;
     if (
