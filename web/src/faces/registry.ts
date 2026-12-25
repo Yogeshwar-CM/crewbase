@@ -3,6 +3,7 @@ import { resolveFace, type FaceSpec } from "./core";
 interface Entry {
   handle: string;
   emoji?: string | null;
+  name?: string | null;
 }
 
 /** handle and display name -> bot, refreshed whenever the bot list changes. */
@@ -18,7 +19,7 @@ export function syncFaceRegistry(
   byHandle.clear();
   byName.clear();
   for (const bot of bots) {
-    const entry = { handle: bot.handle, emoji: bot.emoji };
+    const entry = { handle: bot.handle, emoji: bot.emoji, name: bot.name };
     byHandle.set(bot.handle.toLowerCase(), entry);
     if (bot.name) byName.set(bot.name.trim().toLowerCase(), entry);
   }
@@ -29,4 +30,11 @@ export function faceForHandle(key: string): FaceSpec {
   const k = (key || "").trim().toLowerCase();
   const entry = byHandle.get(k) ?? byName.get(k);
   return entry ? resolveFace(entry.handle, entry.emoji) : resolveFace(k);
+}
+
+/** Display name for a bot, looked up by handle or name; falls back to the key itself. */
+export function nameForHandle(key: string): string {
+  const k = (key || "").trim().toLowerCase();
+  const entry = byHandle.get(k) ?? byName.get(k);
+  return entry?.name?.trim() || key || "Bot";
 }

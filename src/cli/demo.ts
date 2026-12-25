@@ -30,8 +30,7 @@ export function seedDemo(crew: Crew, scheduler: Scheduler): void {
     threadId: channel.id,
     role: "system",
     text:
-      "Demo crew on the built-in mock provider. Try: `@atlas MOCK_REPLY: Plan is ready. @forge can you build the landing page? @lens please review after.`\n\n" +
-      "Swap any bot to Claude Code, Codex, Gemini CLI or opencode in its settings to make it real.",
+      "This is a demo crew on the built-in demo agent, so replies are simulated. Swap any bot to Claude Code, Codex, Gemini CLI or opencode in its settings to make it real.",
   });
   scheduler.create({
     botId: pm.id,

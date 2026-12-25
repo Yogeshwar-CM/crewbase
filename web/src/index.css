@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "./faces/faces.css";
 
+/* Inter and JetBrains Mono, SIL Open Font License (see ./fonts). */
+@font-face { font-family: "Inter Variable"; src: url(./fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url(./fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
+
 /* ==========================================================================
    crewbase Design Tokens — "The crew is the color"
    Five themes (Graphite, Paper, Midnight, Ember, Fjord) + System
@@ -12,25 +16,25 @@
   color-scheme: dark;
 
   /* Surfaces */
-  --bg-app: #0a0a0c;
-  --bg-sidebar: #0e0e11;
-  --bg-surface: #131317;
-  --bg-elevated: #1a1a20;
-  --bg-hover: #212128;
-  --bg-active: #292932;
+  --bg-app: #0f1013;
+  --bg-sidebar: #0b0c0e;
+  --bg-surface: #16171b;
+  --bg-elevated: #1c1d22;
+  --bg-hover: #22232a;
+  --bg-active: #272932;
   --bg-overlay: rgba(5, 5, 8, 0.68);
-  --code-bg: #0c0c0f;
-  --bubble-user: #1a1a20;
+  --code-bg: #0b0c0f;
+  --bubble-user: #1d1f26;
 
   /* Hairline borders */
-  --border-subtle: rgba(255, 255, 255, 0.068);
-  --border-default: rgba(255, 255, 255, 0.115);
-  --border-strong: rgba(255, 255, 255, 0.21);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-default: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
 
   /* Monochrome text */
-  --text-primary: #f4f4f6;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --text-primary: #ededf0;
+  --text-secondary: #a3a4ad;
+  --text-muted: #71727c;
 
   /* Primary neutral controls (T3 Code white-on-dark) */
   --accent: #f4f4f6;
@@ -40,15 +44,15 @@
   --accent-text: #ececef;
 
   /* Single brand accent: focus ring, links, selected palette item ONLY */
-  --accent-brand: #8b5cf6;
-  --accent-brand-soft: rgba(139, 92, 246, 0.15);
-  --accent-brand-fg: #c4b5fd;
+  --accent-brand: #6b8cff;
+  --accent-brand-soft: rgba(107, 140, 255, 0.14);
+  --accent-brand-fg: #a9bcff;
 
   /* Status tokens */
-  --success: #22c55e;
+  --success: #3ecf8e;
   --success-soft: rgba(34, 197, 94, 0.12);
   --success-border: rgba(34, 197, 94, 0.28);
-  --success-text: #86efac;
+  --success-text: #7ee2b4;
 
   --warning: #f59e0b;
   --warning-soft: rgba(245, 158, 11, 0.12);
@@ -75,40 +79,40 @@
   --bot-tint-c: 0.12;
 
   /* Fonts */
-  --font-sans: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 [data-theme="paper"] {
   color-scheme: light;
 
-  --bg-app: #fbfaf8;
-  --bg-sidebar: #f4f2ee;
+  --bg-app: #ffffff;
+  --bg-sidebar: #f7f7f8;
   --bg-surface: #ffffff;
-  --bg-elevated: #efede8;
-  --bg-hover: #e7e4de;
-  --bg-active: #dedad2;
+  --bg-elevated: #f3f3f5;
+  --bg-hover: #eeeef1;
+  --bg-active: #e7e8ec;
   --bg-overlay: rgba(20, 19, 17, 0.34);
-  --code-bg: #f3f1ec;
-  --bubble-user: #efede8;
+  --code-bg: #f6f6f8;
+  --bubble-user: #f1f2f5;
 
-  --border-subtle: rgba(24, 23, 20, 0.08);
-  --border-default: rgba(24, 23, 20, 0.14);
-  --border-strong: rgba(24, 23, 20, 0.24);
+  --border-subtle: rgba(17, 18, 23, 0.07);
+  --border-default: rgba(17, 18, 23, 0.12);
+  --border-strong: rgba(17, 18, 23, 0.22);
 
-  --text-primary: #181715;
-  --text-secondary: #54524c;
-  --text-muted: #7c7972;
+  --text-primary: #16171c;
+  --text-secondary: #55565f;
+  --text-muted: #80818a;
 
-  --accent: #181715;
-  --accent-hover: #0d0c0b;
-  --accent-fg: #fbfaf8;
+  --accent: #16171c;
+  --accent-hover: #000000;
+  --accent-fg: #ffffff;
   --accent-soft: rgba(24, 23, 20, 0.06);
   --accent-text: #181715;
 
-  --accent-brand: #6d28d9;
-  --accent-brand-soft: rgba(109, 40, 217, 0.1);
-  --accent-brand-fg: #5b21b6;
+  --accent-brand: #3b63f0;
+  --accent-brand-soft: rgba(59, 99, 240, 0.09);
+  --accent-brand-fg: #2a4fd6;
 
   --success: #16a34a;
   --success-soft: rgba(22, 163, 74, 0.1);
@@ -887,3 +891,92 @@ html.theme-switching *::after {
 
 /* A just-arrived message that is also a search target still glows. */
 .message-in.message-flash { animation: message-flash 1.8s ease-out both; }
+
+/* ==========================================================================
+   Bot marks: an initial on a tile in the bot's colour, with a status dot.
+   ========================================================================== */
+:root, [data-theme="graphite"], [data-theme="midnight"], [data-theme="ember"], [data-theme="fjord"] {
+  --mark-bg-l: 0.33; --mark-bg-c: 0.055; --mark-fg-l: 0.88; --mark-fg-c: 0.1; --mark-ring: rgba(255, 255, 255, 0.06);
+}
+[data-theme="paper"] { --mark-bg-l: 0.94; --mark-bg-c: 0.035; --mark-fg-l: 0.45; --mark-fg-c: 0.14; --mark-ring: rgba(17, 18, 23, 0.06); }
+.mark {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  font-family: var(--font-sans); font-weight: 600; line-height: 1; letter-spacing: -0.01em;
+  color: oklch(var(--mark-fg-l) var(--mark-fg-c) var(--mark-h, 265));
+  background: oklch(var(--mark-bg-l) var(--mark-bg-c) var(--mark-h, 265));
+  box-shadow: inset 0 0 0 1px var(--mark-ring);
+  user-select: none;
+}
+.mark[data-status="offline"] { opacity: 0.55; }
+.mark-dot {
+  position: absolute; right: calc(var(--dot) * -0.3); bottom: calc(var(--dot) * -0.3);
+  width: var(--dot); height: var(--dot); border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--bg-sidebar);
+  background: var(--text-muted);
+}
+.mark[data-status="running"] .mark-dot { background: var(--accent-brand); }
+.mark[data-status="running"] .mark-dot::after {
+  content: ""; position: absolute; inset: -3px; border-radius: inherit;
+  border: 1.5px solid var(--accent-brand); opacity: 0; animation: mark-ping 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+.mark[data-status="failed"] .mark-dot { background: var(--danger); }
+.mark[data-status="unread"] .mark-dot { background: var(--accent-brand); }
+@keyframes mark-ping { 0% { transform: scale(0.6); opacity: 0.7; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mark[data-status="running"] .mark-dot::after { animation: none; } }
+
+/* Live step text in the sidebar and headers. */
+.step-live { color: var(--accent-brand-fg); }
+.step-text { font-size: 11.5px; line-height: 1.3; }
+
+/* ==========================================================================
+   Activity console beside the chat
+   ========================================================================== */
+.console {
+  width: clamp(300px, 30vw, 440px); flex: none; display: flex; flex-direction: column; min-height: 0;
+  border-left: 1px solid var(--border-subtle); background: var(--bg-sidebar);
+  animation: console-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes console-in { from { opacity: 0; transform: translateX(12px); } }
+@media (max-width: 1100px) { .console { display: none; } }
+.console-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--border-subtle); flex: none; }
+.console-btn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border-default); background: var(--bg-elevated); color: var(--text-secondary); font-size: 11.5px; font-weight: 500; }
+.console-btn:hover { color: var(--danger-text); border-color: var(--danger-border); background: var(--danger-soft); }
+.console-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--text-muted); border: 0; background: none; }
+.console-icon:hover { color: var(--text-primary); background: var(--bg-hover); }
+.console-tabs { display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--border-subtle); overflow-x: auto; flex: none; scrollbar-width: none; }
+.console-tab { display: inline-flex; align-items: center; gap: 6px; max-width: 140px; height: 28px; padding: 0 9px 0 5px; border-radius: 7px; border: 0; background: none; color: var(--text-secondary); font-size: 12.5px; white-space: nowrap; }
+.console-tab:hover { background: var(--bg-hover); color: var(--text-primary); }
+.console-tab[aria-selected="true"] { background: var(--bg-active); color: var(--text-primary); font-weight: 500; }
+.console-follow { margin-left: auto; height: 24px; padding: 0 8px; border-radius: 6px; border: 0; background: none; color: var(--accent-brand-fg); font-size: 11.5px; white-space: nowrap; }
+.console-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 18px; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
+.console-empty { margin: 24px 4px; font-family: var(--font-sans); font-size: 12.5px; color: var(--text-muted); }
+.console-meta { display: flex; flex-direction: column; gap: 1px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--border-subtle); font-family: var(--font-sans); font-size: 12.5px; }
+.console-block { margin: 2px 0 8px; }
+.console-line { white-space: pre-wrap; word-break: break-word; }
+.console-line.cmd { color: var(--text-primary); }
+.console-line .prompt { color: var(--accent-brand-fg); user-select: none; }
+.console-line.dim { color: var(--text-muted); }
+.console-line.warn { color: var(--warning-text); margin-top: 6px; }
+.console-line.err { color: var(--danger-text); margin-top: 6px; }
+.console-line.file { color: var(--text-secondary); margin: 2px 0; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.console-line .tag { flex: none; width: 46px; color: var(--text-muted); font-size: 11px; }
+.console-line .counts { margin-left: auto; display: inline-flex; gap: 6px; font-size: 11px; }
+.console-line .counts .add, .console-diff .add .sign { color: var(--success-text); }
+.console-line .counts .del, .console-diff .del .sign { color: var(--danger-text); }
+.console-out { margin: 2px 0 0; padding: 0 0 0 14px; border-left: 1px solid var(--border-subtle); white-space: pre-wrap; word-break: break-word; font: inherit; color: var(--text-muted); }
+.console-out.err { color: var(--danger-text); }
+.console-diff { margin: 4px 0 0; border: 1px solid var(--border-subtle); border-radius: 7px; overflow: hidden; background: var(--code-bg); }
+.console-diff > div { padding: 0 10px 0 6px; white-space: pre-wrap; word-break: break-word; }
+.console-diff .sign { display: inline-block; width: 14px; user-select: none; }
+.console-diff .add { background: color-mix(in srgb, var(--success) 10%, transparent); color: var(--text-primary); }
+.console-diff .del { background: color-mix(in srgb, var(--danger) 9%, transparent); color: var(--text-secondary); }
+.console-diff .more { color: var(--text-muted); padding: 2px 10px; }
+.console-caret { width: 7px; height: 14px; margin-top: 4px; background: var(--accent-brand); animation: caret-blink 1.05s steps(1) infinite; }
+@keyframes caret-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .console, .console-caret { animation: none; } }
+
+/* Hand-off line under a message */
+.handoff { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--text-muted); }
+.handoff-rule { width: 14px; height: 1px; background: var(--border-strong); }
+.handoff-marks { display: inline-flex; gap: 2px; }
+.approval-card { box-shadow: inset 3px 0 0 var(--warning); }

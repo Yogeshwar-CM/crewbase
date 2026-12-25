@@ -25,6 +25,9 @@ import { BotAvatar, botHue, botHueStyle } from "../components/BotAvatar";
 import { ProviderBadge } from "../components/ProviderBadge";
 import { CollapsedToolCalls, LiveToolCalls } from "../components/ToolCalls";
 import { ApprovalCard } from "../components/chat/ApprovalCard";
+import { RunConsole } from "../components/chat/RunConsole";
+import { Orb } from "../components/Orb";
+import { BotStepLine } from "../components/BotStep";
 import { crewStore, shallowEqualObj, useCrewSelector } from "../store";
 import type {
   ApprovalDecision,
@@ -140,6 +143,8 @@ interface MessageRowProps {
   onCancelRun: (runId: string) => void;
   onEnsureRunLoaded: (runId: string) => void;
   onMeasure?: (id: string, height: number) => void;
+  /** Channel members, to show a hand-off line when this message mentions another bot. */
+  members?: Bot[];
 }
 
 const MessageRow = memo(function MessageRow({
@@ -154,6 +159,7 @@ const MessageRow = memo(function MessageRow({
   onCancelRun,
   onEnsureRunLoaded,
   onMeasure,
+  members,
 }: MessageRowProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   // Only messages that just arrived animate in; history appears at once.
@@ -234,10 +240,10 @@ const MessageRow = memo(function MessageRow({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center flex-wrap gap-2 mb-1">
-          <span className="text-[13.5px] font-semibold bot-name-tint">
+          <span className="text-[13.5px] font-semibold text-fg">
             {bot?.name ?? "Bot"}
           </span>
-          {bot && <span className="text-xs font-mono text-fg-muted">@{bot.handle}</span>}
+          {bot?.job && <span className="text-[11.5px] text-fg-muted truncate max-w-[16rem]">{bot.job.split(/[.\n]/)[0]}</span>}
           <span className="text-[11px] text-fg-muted">{formatClockTime(msg.createdAt)}</span>
           {isCancelled && (
             <span className="px-1.5 py-0.5 rounded text-[10px] bg-elevated text-fg-muted">
@@ -268,16 +274,30 @@ const MessageRow = memo(function MessageRow({
         {/* Message body */}
         {msg.text ? <Markdown text={msg.text} streaming={isActive} /> : null}
 
+        {/* Hand-off: this message passes work to other bots in the channel */}
+        {!isActive && members && bot && (() => {
+          const to = members.filter((m) => m.id !== bot.id && new RegExp(`@${m.handle}\\b`, "i").test(msg.text));
+          if (to.length === 0) return null;
+          return (
+            <div className="handoff">
+              <span className="handoff-rule" aria-hidden="true" />
+              <span>
+                {bot.name} handed this to {to.map((m) => m.name).join(" and ")}
+              </span>
+              <span className="handoff-marks" aria-hidden="true">
+                {to.map((m) => (
+                  <BotAvatar key={m.id} icon={m.emoji} name={m.name} provider={m.provider} size="xs" />
+                ))}
+              </span>
+            </div>
+          );
+        })()}
+
         {/* Active run state */}
         {isActive && run && (
           <div className="mt-2 space-y-1.5">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bot-accent-line animate-pulse" />
-                <span className="working-shimmer">
-                  {run.status === "queued" ? "queued…" : "working…"}
-                </span>
-              </span>
+              {bot ? <BotStepLine botId={bot.id} className="text-[12px]" /> : <span className="text-xs text-fg-muted">Working</span>}
               <button
                 type="button"
                 onClick={() => onCancelRun(run.id)}
@@ -383,6 +403,21 @@ export const ThreadView = memo(function ThreadView({
   );
 
   const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
+  const [consoleOpen, setConsoleOpenState] = useState(() => {
+    try {
+      return window.localStorage.getItem("crewbase.ui.console") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const setConsoleOpen = (open: boolean) => {
+    setConsoleOpenState(open);
+    try {
+      window.localStorage.setItem("crewbase.ui.console", open ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  };
 
   const members = useMemo(
     () => thread.botIds.map((id) => botsById.get(id)).filter((b): b is Bot => Boolean(b)),
@@ -889,19 +924,34 @@ export const ThreadView = memo(function ThreadView({
               <div className="flex items-center gap-2 min-w-0">
                 <HashIcon className="w-4 h-4 text-fg-muted shrink-0" />
                 <h1 className="text-[14px] font-semibold text-fg m-0 truncate">{thread.name}</h1>
-                <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-border-subtle">
-                  {members.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => onOpenBotSettings(m)}
-                      title={`${m.name} (@${m.handle}) — click for settings`}
-                      className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-md bg-elevated hover:bg-hover border border-border-subtle text-xs text-fg-secondary transition-colors"
-                    >
-                      <BotAvatar icon={m.emoji} name={m.name} provider={m.provider} size="sm" className="border-0 bg-transparent" />
-                      <span className="text-[11px] font-mono hidden md:inline">@{m.handle}</span>
-                    </button>
-                  ))}
+                <div className="hidden sm:flex items-center gap-2 pl-2.5 ml-0.5 border-l border-border-subtle">
+                  <div className="flex items-center -space-x-1">
+                    {members.map((m) => {
+                      const busy = activeRunsList.some((r) => r.botId === m.id);
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => onOpenBotSettings(m)}
+                          title={`${m.name} (@${m.handle}) · settings`}
+                          aria-label={`${m.name} settings`}
+                          className="rounded-[7px] ring-2 ring-[var(--bg-app)] hover:z-10 hover:-translate-y-px transition-transform"
+                        >
+                          <Orb seed={m.handle} hue={botHue(m)} size={22} state={busy ? "running" : "idle"} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="text-[12px] text-fg-muted whitespace-nowrap">
+                    {(() => {
+                      const busy = new Set(activeRunsList.map((r) => r.botId)).size;
+                      return busy > 0 ? (
+                        <><span className="text-fg-secondary">{busy} of {members.length}</span> working</>
+                      ) : (
+                        `${members.length} bots`
+                      );
+                    })()}
+                  </span>
                 </div>
               </div>
             )}
@@ -935,6 +985,8 @@ export const ThreadView = memo(function ThreadView({
         </header>
       )}
 
+      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
       {/* Message List (windowed for long threads) */}
       <div className="relative flex-1 min-h-0">
         <div
@@ -1016,6 +1068,7 @@ export const ThreadView = memo(function ThreadView({
                       onCancelRun={handleCancelRun}
                       onEnsureRunLoaded={handleEnsureRunLoaded}
                       onMeasure={useWindowing ? handleMeasure : undefined}
+                      members={thread.kind === "channel" ? members : undefined}
                     />
                   ))}
                 </div>
@@ -1272,8 +1325,29 @@ export const ThreadView = memo(function ThreadView({
                 {messages.length.toLocaleString()} messages
               </span>
             )}
+            {!consoleOpen && Object.keys(threadRuns).length > 0 && (
+              <button
+                type="button"
+                onClick={() => setConsoleOpen(true)}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-fg-secondary hover:text-fg hover:bg-hover transition-colors"
+              >
+                Show activity
+              </button>
+            )}
           </div>
         </div>
+      </div>
+      </div>
+      {consoleOpen && Object.keys(threadRuns).length > 0 && (
+        <RunConsole
+          members={members}
+          runs={threadRuns}
+          events={threadEvents}
+          approvals={pendingApprovals}
+          onClose={() => setConsoleOpen(false)}
+          onStop={handleCancelRun}
+        />
+      )}
       </div>
     </div>
   );

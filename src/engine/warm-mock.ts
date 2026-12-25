@@ -4,6 +4,7 @@ import { createInterface, type Interface as ReadlineInterface } from "node:readl
 import type { CrewEvent, PermissionLevel } from "../core/types.js";
 import { parseJsonLine, type RunSpec } from "../providers/types.js";
 import { spawnDetached, terminateProcessTree } from "./process.js";
+import { MOCK_SCRIPT_JS } from "../providers/mock-script.js";
 import type { RunResult } from "./runner.js";
 import {
   WarmTransportError,
@@ -28,6 +29,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let steeredText = null;
 let approvalResolvers = new Map();
 let running = false;
+${MOCK_SCRIPT_JS}
 
 async function handleTurn(prompt) {
   running = true;
@@ -91,6 +93,20 @@ async function handleTurn(prompt) {
   }
 
   const lastRequest = (prompt.split("## Request").pop() || prompt).trim();
+  const entry = pickMockEntry(prompt, lastRequest);
+  if (entry) {
+    await playMockEntry(entry, prompt, {
+      out,
+      sleep,
+      approve: (a) => new Promise((resolve) => {
+        const reqId = "apr-" + Math.random().toString(36).slice(2, 8);
+        approvalResolvers.set(reqId, resolve);
+        out({ type: "approval_request", id: reqId, tool: a.tool || "shell", summary: a.summary || "", input: a.input || {} });
+      }),
+    });
+    running = false;
+    return;
+  }
   const scripted = lastRequest.match(/MOCK_REPLY:\s*([\s\S]+)$/);
   const handoff = lastRequest.match(/MOCK_HANDOFF:\s*([a-z0-9-]+)/);
   out({ type: "tool", id: "t1", name: "read_memory", input: { file: "MEMORY.md" } });

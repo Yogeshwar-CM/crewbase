@@ -313,3 +313,34 @@ export function formatToolPayload(value: unknown): string {
     return String(value);
   }
 }
+
+function baseName(p: string): string {
+  const parts = p.replace(/\\/g, "/").split("/").filter(Boolean);
+  return parts[parts.length - 1] ?? p;
+}
+
+/** A present-tense line for what a tool call is doing, for status rows: "Running npm test". */
+export function describeStep(name: string, input: unknown): string {
+  const category = classifyTool(name);
+  const detail = formatToolSummaryLine(name, input, "");
+  const obj = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const path = [obj.file_path, obj.path, obj.file, obj.target_file].find((v) => typeof v === "string") as string | undefined;
+  switch (category) {
+    case "command":
+      return detail ? `Running ${truncate(detail.replace(/^\$\s*/, ""), 48)}` : "Running a command";
+    case "edit":
+      return path ? `Editing ${baseName(path)}` : detail ? `Editing ${truncate(baseName(detail.replace(/^(edit|add|update|delete)\s+/i, "")), 40)}` : "Editing files";
+    case "read":
+      return path ? `Reading ${baseName(path)}` : "Reading files";
+    case "search":
+      return detail ? `Searching for ${truncate(detail, 40)}` : "Searching the code";
+    case "fetch":
+      return "Reading the web";
+    case "todo":
+      return detail || "Planning";
+    case "mcp":
+      return `Using ${truncate(name.replace(/^mcp__/, "").replace(/__/g, " · "), 40)}`;
+    default:
+      return detail ? truncate(`${name}: ${detail}`, 52) : name;
+  }
+}

@@ -28,6 +28,7 @@ import {
 import type { ActiveView, Bot, RoutineView, Skill, Thread } from "../types";
 import { Orb, botHue, botHueStyle, type OrbState } from "./Orb";
 import { ProviderLogo } from "./ProviderBadge";
+import { BotStepLine } from "./BotStep";
 import {
   Button,
   cn,
@@ -428,7 +429,7 @@ export function Sidebar({
                           point: { x: e.clientX, y: e.clientY },
                         });
                       }}
-                      className="group/bot relative flex items-center h-7 px-1.5 rounded-[6px] hover:bg-hover transition-colors duration-[90ms]"
+                      className="group/bot relative flex items-center min-h-[38px] py-1 px-1.5 rounded-[7px] hover:bg-hover transition-colors duration-[90ms]"
                     >
                       <button
                         type="button"
@@ -459,26 +460,25 @@ export function Sidebar({
                         }}
                         className="flex items-center gap-2 min-w-0 flex-1 h-full text-left cursor-pointer"
                       >
-                        <Orb seed={bot.handle} hue={hue} size={22} state={orbState} />
-                        <span
-                          className={cn(
-                            "text-[13px] truncate flex-1",
-                            botHasActiveSession
-                              ? "text-primary font-medium"
-                              : "text-secondary group-hover/bot:text-primary",
-                          )}
-                        >
-                          {bot.name}
+                        <Orb seed={bot.handle} hue={hue} size={24} state={orbState} />
+                        <span className="flex flex-col min-w-0 flex-1">
+                          <span
+                            className={cn(
+                              "text-[13px] leading-[18px] truncate",
+                              botHasActiveSession
+                                ? "text-primary font-medium"
+                                : "text-primary/90 group-hover/bot:text-primary",
+                            )}
+                          >
+                            {bot.name}
+                          </span>
+                          <BotStepLine botId={bot.id} />
                         </span>
                       </button>
 
                       {/* Right slot: running spinner OR provider glyph (swaps to + new session on hover) */}
                       <div className="shrink-0 flex items-center ml-1">
-                        {isRunning ? (
-                          <span className="inline-flex items-center text-secondary">
-                            <Spinner size={12} />
-                          </span>
-                        ) : (
+                        {isRunning ? null : (
                           <>
                             <span className="group-hover/bot:hidden inline-flex items-center text-muted/80">
                               <ProviderLogo provider={bot.provider} className="w-3.5 h-3.5" />

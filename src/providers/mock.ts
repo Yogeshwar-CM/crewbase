@@ -1,4 +1,5 @@
 import { parseJsonLine, type Command, type Provider } from "./types.js";
+import { MOCK_SCRIPT_JS } from "./mock-script.js";
 
 /**
  * A fake agent CLI used by `crewbase demo` and the test suite. It runs the
@@ -18,6 +19,7 @@ const prompt = process.argv[process.argv.length - 1];
 const session = process.env.CREWBASE_MOCK_SESSION || ("mock-" + Math.random().toString(36).slice(2, 10));
 const out = (e) => process.stdout.write(JSON.stringify(e) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+${MOCK_SCRIPT_JS}
 (async () => {
   out({ type: "session", session_id: session });
   if (prompt.includes("MOCK_LIMIT") && process.env.CREWBASE_MOCK_MODEL !== "spare") {
@@ -30,6 +32,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   if (prompt.includes("MOCK_SLOW")) await sleep(5000);
   const lastRequest = (prompt.split("## Request").pop() || prompt).trim();
+  const entry = pickMockEntry(prompt, lastRequest);
+  if (entry) {
+    await playMockEntry(entry, prompt, { out, sleep, approve: async () => "allow" });
+    return;
+  }
   const scripted = lastRequest.match(/MOCK_REPLY:\s*([\s\S]+)$/);
   const handoff = lastRequest.match(/MOCK_HANDOFF:\s*([a-z0-9-]+)/);
   out({ type: "tool", id: "t1", name: "read_memory", input: { file: "MEMORY.md" } });

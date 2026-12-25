@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
-import { Face } from "../faces/Face";
 import { hueOf, INKS, resolveFace, type FaceState } from "../faces/core";
-import { faceForHandle } from "../faces/registry";
+import { nameForHandle } from "../faces/registry";
 import type { Bot } from "../types";
 
 export type OrbState = "idle" | "running" | "failed" | "unread" | FaceState;
@@ -35,22 +34,45 @@ export function botHueStyle(hue: number): CSSProperties {
   return { "--bot-hue": String(Math.round(((hue % 360) + 360) % 360)) } as CSSProperties;
 }
 
-function toFaceState(state: OrbState): FaceState {
-  if (state === "running") return "working";
-  if (state === "unread") return "idle";
-  return state;
+type MarkStatus = "idle" | "running" | "failed" | "unread" | "waiting" | "offline";
+
+function toStatus(state: OrbState): MarkStatus {
+  if (state === "running" || state === "working" || state === "thinking" || state === "talking") return "running";
+  if (state === "failed") return "failed";
+  if (state === "unread") return "unread";
+  if (state === "offline") return "offline";
+  return "idle";
 }
 
-/** A bot's face, looked up by handle. Name kept so existing call sites work. */
-export function Orb({ seed, size = 16, state = "idle", className = "", title }: OrbProps) {
+/**
+ * A bot's mark: its initial on a tile in the bot's colour, with a small status dot.
+ * Name kept as Orb so existing call sites work.
+ */
+export function Orb({ seed, size = 16, state = "idle", hue, className = "", title }: OrbProps) {
+  const name = nameForHandle(seed);
+  const letter = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+  const h = hue ?? botHue({ handle: seed });
+  const status = toStatus(state);
+  const dot = Math.max(6, Math.round(size * 0.3));
   return (
-    <Face
-      spec={faceForHandle(seed)}
-      size={size}
-      state={toFaceState(state)}
-      unread={state === "unread"}
-      className={className}
+    <span
+      className={`mark ${className}`}
+      data-status={status}
       title={title}
-    />
+      aria-hidden={title ? undefined : true}
+      style={
+        {
+          width: size,
+          height: size,
+          fontSize: Math.max(8, Math.round(size * 0.46)),
+          borderRadius: Math.max(3, Math.round(size * 0.27)),
+          "--mark-h": String(Math.round(((h % 360) + 360) % 360)),
+          "--dot": `${dot}px`,
+        } as CSSProperties
+      }
+    >
+      {letter}
+      {status !== "idle" && status !== "offline" && size >= 14 && <span className="mark-dot" />}
+    </span>
   );
 }

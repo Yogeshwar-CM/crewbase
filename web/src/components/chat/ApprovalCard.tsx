@@ -1,6 +1,8 @@
 import { memo, useState } from "react";
 import { Check, ChevronDown, ChevronRight, ShieldAlert, X } from "lucide-react";
 import type { ApprovalDecision, ApprovalRequest, Bot } from "../../types";
+import { Orb, botHue } from "../Orb";
+import { classifyTool } from "./toolMeta";
 
 export interface ApprovalCardProps {
   approval: ApprovalRequest;
@@ -18,7 +20,8 @@ export const ApprovalCard = memo(function ApprovalCard({
   onDecide,
 }: ApprovalCardProps) {
   const [submitting, setSubmitting] = useState<ApprovalDecision | null>(null);
-  const [showRaw, setShowRaw] = useState(true);
+  const [showRaw, setShowRaw] = useState(false);
+  const isCommand = classifyTool(approval.tool) === "command";
 
   const handle = async (decision: ApprovalDecision) => {
     if (submitting) return;
@@ -35,25 +38,26 @@ export const ApprovalCard = memo(function ApprovalCard({
       role="region"
       aria-label={`Approval requested by ${bot?.name ?? "bot"}`}
       data-approval-id={approval.id}
-      className="rounded-[10px] bg-surface border border-warning-border px-3.5 py-3 space-y-2.5"
+      className="approval-card rounded-[10px] bg-surface border border-default px-3.5 py-3 space-y-2.5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
-          <ShieldAlert
-            size={15}
-            strokeWidth={1.75}
-            className="text-warning-text shrink-0 mt-0.5"
-          />
+          {bot ? (
+            <Orb seed={bot.handle} hue={botHue(bot)} size={22} state="idle" />
+          ) : (
+            <ShieldAlert size={15} strokeWidth={1.75} className="text-warning-text shrink-0 mt-0.5" />
+          )}
           <div className="min-w-0 space-y-1">
             <div className="flex items-center flex-wrap gap-2 text-[12.5px]">
               <span className="font-medium text-primary">
-                {bot ? `${bot.name} requests approval` : "Approval requested"}
+                {bot ? `${bot.name} wants to ${isCommand ? "run a command" : "use " + approval.tool}` : "Approval requested"}
               </span>
               <span className="px-1.5 py-0.5 rounded-[5px] bg-elevated border border-subtle font-mono text-[11px] text-secondary">
                 {approval.tool}
               </span>
             </div>
-            <div className="font-mono text-[12px] text-primary bg-code-bg border border-subtle rounded-[6px] px-2.5 py-1.5 break-all whitespace-pre-wrap max-h-60 overflow-auto">
+            <div className="font-mono text-[12.5px] text-primary bg-code-bg border border-subtle rounded-[7px] px-3 py-2 break-all whitespace-pre-wrap max-h-60 overflow-auto">
+              {isCommand && <span className="text-brand-fg select-none">$ </span>}
               {approval.summary}
             </div>
             {approval.note && (
@@ -85,7 +89,7 @@ export const ApprovalCard = memo(function ApprovalCard({
 
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <span className="text-[11px] text-muted">
-          Unanswered requests deny automatically
+          Needs your OK · unanswered requests are denied
         </span>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
