@@ -99,6 +99,12 @@ No agent CLI yet? The built-in demo crew runs on a mock agent:
 npx crewbase demo
 ```
 
+### Updating
+
+Crewbase tells you when a new version is out: a small "Update to vX" pill in the status bar, and a "What's new" note once after you update. The desktop app links to the download; the CLI prints `npm i -g crewbase@latest` on start when npm has a newer version. Your bots, chats and memory stay as they are.
+
+The check only asks GitHub (or npm) for the latest version number. Turn it off in Settings, or for every app on a machine with `CREWBASE_NO_UPDATE_CHECK=1`.
+
 ### From the terminal
 
 ```bash

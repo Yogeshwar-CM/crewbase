@@ -37,6 +37,9 @@ const BotSettingsDrawer = lazy(() =>
 const ChannelSettingsDrawer = lazy(() =>
   import("./components/ChannelSettingsDrawer").then((m) => ({ default: m.ChannelSettingsDrawer })),
 );
+const WhatsNewDialog = lazy(() =>
+  import("./components/WhatsNewDialog").then((m) => ({ default: m.WhatsNewDialog })),
+);
 const CommandPalette = lazy(() =>
   import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
 );
@@ -93,6 +96,8 @@ export function App() {
       maximizedPaneId: s.maximizedPaneId,
       commandPaletteOpen: s.commandPaletteOpen,
       pendingSplitRequest: s.pendingSplitRequest,
+      update: s.update,
+      whatsNew: s.whatsNew,
     }),
     shallowEqualObj,
   );
@@ -817,6 +822,8 @@ export function App() {
           routines={state.routines}
           providers={state.providers}
           version={state.version}
+          update={state.update}
+          onOpenUpdate={() => crewStore.openUpdateNotes()}
           onSelectThread={(threadId) => openThreadInWorkspace(threadId, false)}
           onOpenRoutines={() => setActiveView({ kind: "routines" })}
           onOpenSettings={() => setActiveView({ kind: "settings" })}
@@ -909,6 +916,16 @@ export function App() {
               onDeleted={() => {
                 setSettingsChannelId(null);
               }}
+            />
+          </Suspense>
+        )}
+
+        {state.whatsNew && (
+          <Suspense fallback={null}>
+            <WhatsNewDialog
+              whatsNew={state.whatsNew}
+              current={state.version}
+              onClose={() => crewStore.closeWhatsNew()}
             />
           </Suspense>
         )}

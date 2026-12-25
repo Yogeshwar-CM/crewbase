@@ -1,4 +1,5 @@
 import type { ChildProcess } from "node:child_process";
+import { VERSION } from "../core/version.js";
 import { mkdirSync } from "node:fs";
 import { createInterface, type Interface as ReadlineInterface } from "node:readline";
 import type { CrewEvent, PermissionLevel } from "../core/types.js";
@@ -219,7 +220,7 @@ export class CodexWarmSession implements WarmSession {
 
   private async bootstrap(): Promise<void> {
     await this.rpc("initialize", {
-      clientInfo: { name: "crewbase", version: "0.4.0" },
+      clientInfo: { name: "crewbase", version: VERSION },
       capabilities: { experimentalApi: false },
     });
     this.notify("initialized", {});

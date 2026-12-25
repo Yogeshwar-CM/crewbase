@@ -179,3 +179,33 @@ export interface TerminalSnapshot {
   lastExitCode: number | null;
   chunks: TerminalChunk[];
 }
+
+/** GET /api/update */
+export interface UpdateInfo {
+  current: string;
+  latest: string | null;
+  newer: boolean;
+  url: string | null;
+  notes: string | null;
+  publishedAt: string | null;
+  checkedAt: string;
+  disabled?: boolean;
+  error?: string;
+}
+
+/** GET /api/update/notes */
+export interface ReleaseNotes {
+  version: string;
+  url: string;
+  notes: string;
+  publishedAt: string | null;
+}
+
+export interface WhatsNew {
+  /** "update": a newer release is out. "updated": shown once after moving to a new version. */
+  mode: "update" | "updated";
+  version: string;
+  url: string | null;
+  notes: string;
+}
+

@@ -13,6 +13,7 @@ import type {
   PrDetail,
   PrSummary,
   ProviderInfo,
+  ReleaseNotes,
   RepoDiffSummary,
   RoutineView,
   Run,
@@ -21,6 +22,7 @@ import type {
   TerminalSnapshot,
   Thread,
   UpdateBotPayload,
+  UpdateInfo,
   UpdateRoutinePayload,
   MessageSearchHit,
   MoreSearchResults,
@@ -154,6 +156,9 @@ export const api = {
   getProviders: () => request<ProviderInfo[]>("/api/providers"),
   searchMessages: (q: string) => request<MessageSearchHit[]>(`/api/search?q=${encodeURIComponent(q)}&limit=20`),
   searchMore: (q: string) => request<MoreSearchResults>(`/api/search/more?q=${encodeURIComponent(q)}`),
+  getUpdate: (force = false) => request<UpdateInfo>(`/api/update${force ? "?force=1" : ""}`),
+  getReleaseNotes: (version: string) =>
+    request<ReleaseNotes>(`/api/update/notes?version=${encodeURIComponent(version)}`),
 
   // Bots
   listBots: () => request<Bot[]>("/api/bots"),
