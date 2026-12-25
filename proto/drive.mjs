@@ -33,7 +33,7 @@ const send = (method, params = {}) => new Promise((r) => { const n = ++id; pendi
 const js = async (expr) => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) errors.push("eval: " + expr.slice(0, 60) + " → " + r.result.exceptionDetails.exception?.description); return r.result?.result?.value; };
 const size = (w, h, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
 const shot = async (name) => { await sleep(350); const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(OUT, name + ".png"), Buffer.from(r.result.data, "base64")); note("shot " + name); };
-const key = (k) => js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true })), true`);
+const key = (k, shift = false) => js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, shiftKey: ${shift}, bubbles: true })), true`);
 const waitFor = async (expr, ms = 60000, what = expr) => { const end = Date.now() + ms; while (Date.now() < end) { if (await js(expr)) return true; await sleep(150); } note("TIMEOUT waiting for " + what); return false; };
 const go = async (url) => { await send("Page.navigate", { url }); await sleep(1200); };
 const fps = async (ms = 3000) => js(`new Promise((res) => { let n = 0, worst = 0, last = performance.now(); const t0 = last; const f = (t) => { n++; worst = Math.max(worst, t - last); last = t; if (t - t0 < ${ms}) requestAnimationFrame(f); else res({ fps: Math.round(n / ((t - t0) / 1000)), worstFrameMs: Math.round(worst) }); }; requestAnimationFrame(f); })`);
@@ -53,10 +53,11 @@ await waitFor(`!!document.querySelector('.ticket')`, 20000, "first hand-off"); a
 await waitFor(`document.querySelector('[aria-label^="Forge"]')?.getAttribute('aria-label').includes('Typing')`, 30000, "forge typing");
 await key("2"); await sleep(1200); await shot("04-lean-in-terminal");
 await waitFor(`!!document.querySelector('.slip')`, 30000, "approval slip"); await sleep(600); await shot("05-approval-slip");
-await sleep(900); await key("a");
+await sleep(900); await key("A", true); await sleep(250); await shot("05b-stamped");
 await waitFor(`document.querySelectorAll('.ticket').length > 0`, 30000, "hand-off to lens"); await sleep(400); await shot("06-handoff-to-lens");
 await key("Escape");
-await waitFor(`document.querySelectorAll('.print').length >= 3`, 60000, "three prints on the shelf"); await sleep(1500); await shot("07-day-done");
+await waitFor(`!!document.querySelector('.broadsheet')`, 60000, "the day's sheet"); await sleep(800); await shot("07-day-sheet");
+await js(`[...document.querySelectorAll('.broadsheet button')].pop().click(), true`); await sleep(500); await shot("07b-day-done");
 recording = false;
 note("day fps " + JSON.stringify(await fps(2000)));
 
@@ -81,12 +82,14 @@ await shot("12-search"); await key("Escape"); await js(`document.querySelector('
 // 5. Night.
 await go(PAGE + "?theme=night&auto=1");
 await waitFor(`!!document.querySelector('.slip')`, 40000, "night slip"); await key("2"); await sleep(1000); await shot("13-night-approval");
+await key("Escape"); await sleep(500); await shot("13b-night-shop");
 
 // 6. Narrow.
 await size(390, 844, true);
 await go(PAGE + "?theme=day"); await shot("14-narrow-shop");
 await js(`window.__shop.openBot(window.__shop.bots[1]), true`); await sleep(600); await shot("15-narrow-lean");
 await key("Escape"); await key("f"); await sleep(500); await shot("16-narrow-focus");
+await js(`document.querySelector('.crew-btn')?.click(), true`); await sleep(400); await shot("16b-narrow-crew-list");
 
 // 7. Twenty bots, busy, for smoothness.
 await size(1920, 1080);

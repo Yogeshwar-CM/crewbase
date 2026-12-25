@@ -549,6 +549,92 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
   .desks { grid-template-columns: minmax(0, 1fr); }
   .intro { position: fixed; top: auto; bottom: 128px; right: 12px; left: 12px; width: auto; }
 }
+.desks { grid-template-columns: repeat(auto-fill, minmax(256px, 312px)); }
+.lean.open, .lean-in { width: min(500px, 40vw); }
+@media (max-width: 860px) { .desks { grid-template-columns: minmax(0, 1fr); } .lean.open, .lean-in { width: 100%; } }
+
+/* ---- Round three: after the review ---------------------------------------- */
+.pinned[hidden] { display: block; visibility: hidden; }
+.slip .btn { background: var(--key); color: #fff; }
+.slip .btn.quiet { background: transparent; color: var(--key); }
+.slip.is-next { outline: 3px solid var(--key); outline-offset: 3px; }
+.stamp { position: absolute; right: 14px; top: 20px; padding: 4px 10px 2px; font: 400 22px/1 var(--head); letter-spacing: .04em; border: 3px solid currentColor; border-radius: 6px; rotate: -12deg; text-shadow: 2px 1.5px 0 color-mix(in srgb, currentColor 35%, transparent); animation: slam .28s cubic-bezier(.2,.9,.3,1.4) both; pointer-events: none; mix-blend-mode: multiply; }
+.stamp.ok { color: #d81b7f; } .stamp.no { color: #0d7fa3; }
+@keyframes slam { from { transform: scale(2.2); opacity: 0; } 70% { opacity: 1; } }
+.tray { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 8px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-size: 13px; }
+.tray.waiting { border-color: var(--key); box-shadow: 3px 3px 0 var(--yellow); }
+.tray-stack { width: 22px; height: 16px; border-radius: 2px; background: var(--yellow); box-shadow: 2px -2px 0 -1px var(--card), 2px -2px 0 0 var(--line), 4px -4px 0 -1px var(--yellow); }
+.tray-row { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 10px; align-items: center; }
+.mini-stamp { font: 400 11px/1 var(--head); padding: 3px 6px 2px; border: 2px solid currentColor; border-radius: 4px; rotate: -6deg; }
+.mini-stamp.ok { color: #d81b7f; } .mini-stamp.no { color: #0d7fa3; }
+.pane { position: relative; }
+.newlines { position: sticky; bottom: 12px; left: 100%; float: right; margin: -40px 14px 0 0; padding: 5px 12px; border: 0; border-radius: 999px; background: var(--yellow); color: var(--key); font-weight: 700; box-shadow: 2px 2px 0 var(--pink); }
+.job-pin { position: absolute; right: -8px; top: 2px; z-index: 2; max-width: 132px; padding: 5px 7px 6px; background: var(--paper); color: var(--key); font-size: 10.5px; line-height: 1.25; border-radius: 2px; rotate: 4deg; box-shadow: 2px 2px 0 var(--pink), 0 0 0 1px rgba(23,24,31,.15); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; animation: land .45s cubic-bezier(.2,.9,.3,1.35) both; }
+.job-pin b { display: block; font: 700 9px/1.1 var(--body); letter-spacing: .08em; color: #b3166f; }
+.job-pin.done-pin { animation: slip-out .6s ease-in both; }
+.desk.needs-you { order: -1; }
+.desk.needs-you .monitor { box-shadow: 0 0 0 2px var(--key), 4px 4px 0 var(--yellow); }
+.shelf-empty { align-self: center; font-size: 12px; color: var(--ink-2); padding-bottom: 4px; }
+.print { width: 64px; height: 48px; padding: 4px 5px; display: grid; align-content: space-between; justify-items: start; text-align: left; }
+.print-ext { font: 700 8.5px/1 var(--mono); color: var(--ink-3); text-transform: uppercase; }
+.print-name { font: 700 10px/1.1 var(--body); color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room { display: block; }
+.room-open { border: 0; background: none; padding: 0; color: inherit; text-align: left; border-radius: 6px; }
+.room-open:hover h2::before { transform: translate(-0.05em, 0.08em); }
+.table { height: 118px; margin: 6px 0 6px; }
+.table-top { top: 44px; height: 30px; left: 20%; right: 20%; border-radius: 6px; background: var(--key); box-shadow: 3px 3px 0 var(--aqua); }
+:root[data-theme="night"] .table-top { background: var(--paper); }
+.table-paper { position: absolute; left: 50%; top: -4px; width: 34px; height: 24px; margin-left: -17px; background: var(--paper); border-radius: 1px; rotate: -4deg; box-shadow: 0 0 0 1px rgba(23,24,31,.2), 2px 2px 0 var(--sun); }
+.room-roll { max-height: 300px; }
+.free-desk { opacity: 1; }
+.free-desk .job { color: var(--ink-2); }
+.job { color: var(--ink-2); }
+.monitor { font-size: 11px; }
+.monitor .dim, .term .dim { color: #b8b3c6; }
+/* Bots sit at their desks: a chair back behind them, and they slump when asleep. */
+.chair { position: relative; }
+.desk:not(.free-desk) .chair::before { content: ""; position: absolute; left: 10px; right: 10px; top: 14px; bottom: -14px; border-radius: 14px 14px 4px 4px; background: color-mix(in srgb, var(--desk) 85%, transparent); box-shadow: 3px 3px 0 var(--mint); }
+.actor { width: 84px; height: 84px; }
+.actor .bob { transform-origin: 50% 90%; transition: transform .6s; }
+.actor.asleep .bob { transform: rotate(-14deg) translateY(8px); }
+.actor .zz { position: absolute; right: 2px; top: -6px; font: 400 15px/1 var(--head); color: var(--ink-3); opacity: 0; }
+.actor.asleep .zz { opacity: 1; animation: zz 2.4s ease-in-out infinite; }
+@keyframes zz { 50% { transform: translate(4px, -6px); opacity: .5; } }
+.toast { bottom: auto; top: 64px; }
+.focus-main { grid-template-rows: minmax(0, 1fr); }
+.focus-main .lean-in { height: 100%; }
+.crew-btn { display: none; }
+/* The day's sheet */
+.broadsheet { width: min(760px, 100%); background: var(--paper); color: var(--key); padding: 0; }
+.bs-head { padding: 18px 22px 12px; border-bottom: 3px solid var(--key); }
+.bs-kicker { font: 700 12px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: #b3166f; }
+.bs-head h2 { margin: 6px 0 0; font: 400 clamp(26px, 4.4vw, 40px)/1.05 var(--head); }
+.bs-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.bs-cols section { padding: 12px 18px 16px; border-right: 1.5px solid rgba(23,24,31,.2); }
+.bs-cols section:last-child { border-right: 0; }
+.bs-cols h3 { margin: 0 0 6px; font: 400 15px/1.1 var(--head); }
+.bs-cols ul { margin: 0; padding-left: 16px; font-size: 13.5px; display: grid; gap: 5px; }
+.bs-crew { display: flex; margin-top: 12px; }
+.bs-crew > * { margin-right: -6px; }
+.bs-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 3px solid var(--key); }
+.broadsheet .btn { --btn: #17181f; --btn-ink: #fff; background: #17181f; color: #fff; }
+.broadsheet .btn.quiet { background: transparent; color: #17181f; }
+@media print { body * { visibility: hidden; } .broadsheet, .broadsheet * { visibility: visible; } .broadsheet { position: absolute; left: 0; top: 0; box-shadow: none; } .bs-foot { display: none; } }
+
+@media (max-width: 860px) {
+  .wall .phone { display: grid; }
+  .wall { grid-template-columns: auto auto 1fr auto auto; }
+  .wall .door { grid-column: auto; }
+  .shopname, #playBtn, #sheetBtn:not([hidden]) ~ .simclock { display: none; }
+  .composer label { font-size: 12px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
+  .crew-btn { display: inline-flex; }
+  .bs-cols { grid-template-columns: minmax(0, 1fr); }
+  .bs-cols section { border-right: 0; border-bottom: 1.5px solid rgba(23,24,31,.2); }
+  .intro { bottom: 120px; padding: 10px 12px; }
+  .intro p:first-of-type { display: none; }
+  .fixture small { font-size: 10.5px; }
+  .fixture svg { transform: scale(.85); }
+}
 </style>
 </head>
 <body>
@@ -557,6 +643,7 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
     <span class="logo plate" data-t="crewbase">crewbase</span>
     <span class="shopname">The Launch Shop</span>
     <span class="spacer"></span>
+    <button class="icon-btn" id="sheetBtn" hidden title="Today's sheet">Today's sheet</button>
     <button class="icon-btn hide-narrow" id="playBtn" aria-pressed="false" title="Pause or play the day (P)">Pause</button>
     <span class="simclock" id="simClock" aria-label="Shop time">09:00</span>
     <button class="search" id="searchBtn" aria-label="Search (Ctrl K)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search the shop</span><kbd>Ctrl K</kbd></button>
@@ -578,7 +665,7 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
           </button>
           <div class="window" id="window" data-sky="day" role="img" aria-label="Window: the shop's time of day"><span class="sun"></span><span class="pane-bar"></span></div>
           <div class="pinned" id="pinned" hidden><b></b><small></small></div>
-          <div class="shelf" id="shelf" role="list" aria-label="Shelf: finished work (Library)"><span class="shelf-label">Shelf</span></div>
+          <div class="shelf" id="shelf" role="list" aria-label="Shelf: finished work (Library)"><span class="shelf-label">Shelf</span><span class="shelf-empty">Finished work lands here</span></div>
           <button class="fixture phone" id="phoneFx" aria-label="Phone: Telegram">
             <svg width="44" height="54" viewBox="0 0 44 54" aria-hidden="true"><rect x="9" y="7" width="30" height="44" rx="7" fill="var(--mint)"/><rect x="6" y="4" width="30" height="44" rx="7" fill="var(--card)" stroke="var(--key)" stroke-width="3"/><rect x="12" y="10" width="18" height="22" rx="2" fill="var(--key)"/><circle cx="21" cy="40" r="3" fill="var(--key)"/></svg>
             <small id="phoneLabel">Telegram</small>
@@ -607,14 +694,14 @@ mark { background: var(--yellow); color: var(--key); border-radius: 2px; }
 
   <footer class="yourdesk" aria-label="Your desk">
     <div style="display:grid;gap:8px;min-width:0">
-      <div class="inbox" id="inbox" aria-live="polite"></div>
+      <div class="inbox" id="inbox" aria-live="polite"><button class="tray" id="tray" hidden aria-label="Signed slips"><span class="tray-stack" aria-hidden="true"></span><b>0 signed</b></button></div>
       <form class="composer" id="composer">
-        <label for="say">You, to <span id="sayTo">#launch</span></label>
+        <label for="say">To <span id="sayTo">#launch</span></label>
         <input id="say" autocomplete="off" placeholder="Write to the crew. Use @name to give someone a job.">
         <button class="btn" type="submit">Send</button>
       </form>
     </div>
-    <div class="hint"><kbd>1</kbd>–<kbd>9</kbd> lean in · <kbd>F</kbd> focus · <kbd>A</kbd>/<kbd>D</kbd> sign slips</div>
+    <div class="hint"><kbd>1</kbd>–<kbd>9</kbd> or <kbd>J</kbd>/<kbd>K</kbd> lean in · <kbd>F</kbd> focus · <kbd>⇧A</kbd>/<kbd>⇧D</kbd> sign</div>
   </footer>
 </div>
 <div class="sr" id="announce" aria-live="polite"></div>
@@ -1237,6 +1324,7 @@ function renderDesk(bot) {
   desk.setAttribute("aria-label", deskLabel(bot));
   desk.classList.toggle("lamp", ["reading", "typing", "working", "thinking"].includes(bot.status) && bot.where === "desk");
   desk.classList.toggle("selected", open?.kind === "bot" && open.bot === bot);
+  if (desk.classList.toggle("needs-you", bot.status === "waiting") !== bot._nu) { bot._nu = !bot._nu; requestAnimationFrame(() => bots.forEach((b) => place(b, true))); }
   monitor.classList.toggle("off", bot.status === "asleep");
   desk.classList.toggle("clacking", bot.status === "typing" && bot.where === "desk");
   const n = Math.min(6, bot.files.length + bot.diff.filter((l) => l[0] === "@").length);
@@ -1248,6 +1336,7 @@ function setStatus(bot, status, label = "") {
   bot.status = status; bot.label = label;
   const face = bot.actor?.face; if (face) face.dataset.state = FACE_FOR[status] || "idle";
   bot.actor?.root.classList.toggle("hand-up", status === "waiting");
+  bot.actor?.root.classList.toggle("asleep", status === "asleep");
   renderDesk(bot); renderFocusList();
   if (open?.kind === "bot" && open.bot === bot) renderLeanHead();
 }
@@ -1257,21 +1346,24 @@ function term(bot, t, c = "") {
   if (open?.kind === "bot" && open.bot === bot && open.tab === "terminal") appendTerm(t, c);
 }
 async function typeCmd(bot, cmd) {
-  // the command appears character by character on the bot's screen
+  // The command types itself on the bot's screen; the panel gets the finished line, so screen readers hear it once.
   const line = { t: "$ ", c: "cmd" }; bot.term.push(line);
-  for (const ch of cmd) { line.t += ch; renderDesk(bot); if (open?.bot === bot && open.tab === "terminal") paintTerm(); await sleep(18); }
+  let live = null;
+  if (open?.bot === bot && open.tab === "terminal" && termEl) { const was = atBottom(); termEl.insertAdjacentHTML("beforeend", (termEl.innerHTML ? "\n" : "") + '<span class="cmd" aria-hidden="true"></span>'); live = termEl.lastElementChild; follow(was); }
+  for (const ch of cmd) { line.t += ch; renderDesk(bot); if (live) live.textContent = line.t; await sleep(18); }
+  live?.removeAttribute("aria-hidden");
 }
 function spend(bot, n) { bot.tokens += n; tokensUsed += n; drawMeter(); }
 
 // ---------------------------------------------------------------- the room
 function buildRoom() {
-  const table = h("div", { class: "table" }, h("div", { class: "table-top" }));
-  const seats = [[2, 2], [38, 0], [74, 2], [8, 92], [68, 92]].map(([x, y]) => {
+  const table = h("div", { class: "table" }, h("div", { class: "table-top" }, h("span", { class: "table-paper", id: "tablePaper", hidden: true })));
+  const seats = [[4, 0], [39, -6], [74, 0], [12, 70], [64, 70]].map(([x, y]) => {
     const s = h("span", { class: "seat" }); s.style.left = `calc(${x}% - 4px)`; s.style.top = `${y}px`; table.append(s); return s;
   });
   const roll = h("div", { class: "room-roll", id: "roll", "aria-label": "#launch conversation" }, h("div", { class: "roll-empty" }, "Nothing said here yet. Your first job goes out from your desk below."));
-  const el = h("button", { class: "room", onclick: (e) => { if (!e.target.closest(".room-roll")) openRoom(); }, "aria-label": "Room #launch. Open the room." },
-    h("div", { class: "room-head" }, h("h2", { class: "plate", "data-t": "#launch" }, "#launch"), h("span", { class: "who", id: "roomWho" }, "Atlas, Forge, Lens")),
+  const el = h("section", { class: "room", "aria-label": "Room #launch" },
+    h("div", { class: "room-head" }, h("button", { class: "room-open", onclick: openRoom, "aria-label": "Open #launch" }, h("h2", { class: "plate", "data-t": "#launch" }, "#launch")), h("span", { class: "who", id: "roomWho" }, "Atlas, Forge, Lens")),
     table, roll);
   room.el = el; room.seats = seats; room.rollEl = roll;
   $("#roomWrap").append(el);
@@ -1290,11 +1382,12 @@ function md(s) { return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(
 // ---------------------------------------------------------------- actors
 const shopIn = $("#shopIn"), actorsEl = $("#actors");
 function buildActor(bot) {
-  const face = mountFace(h("span"), bot.handle, 64, FACE_FOR[bot.status]);
+  const face = mountFace(h("span"), bot.handle, 72, FACE_FOR[bot.status]);
   const bob = h("div", { class: "bob" }, face);
-  const root = h("div", { class: "actor" }, bob, h("span", { class: "hand" }, "✋"));
+  const root = h("div", { class: "actor" }, bob, h("span", { class: "hand" }, "✋"), h("span", { class: "zz" }, "z"));
   actorsEl.append(root);
   bot.actor = { root, face, bubbleTimer: 0 };
+  root.classList.toggle("asleep", bot.status === "asleep");
   place(bot, false);
 }
 function anchorOf(bot) {
@@ -1308,7 +1401,7 @@ function place(bot, animate = true) {
   const a = anchorOf(bot); if (!a || !bot.actor) return;
   const { x, y } = rel(a); const r = bot.actor.root;
   if (!animate) r.style.transition = "none";
-  r.style.transform = `translate(${x - 36}px, ${y - 40}px)`;
+  r.style.transform = `translate(${x - 42}px, ${y - 48}px)`;
   if (!animate) { void r.offsetWidth; r.style.transition = ""; }
 }
 async function walk(bot, where) {
@@ -1326,9 +1419,9 @@ new ResizeObserver(() => { cancelAnimationFrame(relayout); relayout = requestAni
 
 // Hand-off: the giver walks the job ticket over to the other desk and leaves it there.
 async function handoff(from, to, text) {
-  const t = h("div", { class: "ticket carried", role: "img", "aria-label": `Job ticket from ${from.name} to ${to.name}: ${text}` }, h("b", {}, `JOB · ${from.name.toUpperCase()} → ${to.name.toUpperCase()}`), text);
+  const t = h("div", { class: "ticket carried", role: "img", "aria-label": `Job ticket from ${from.name} to ${to.name}: ${text}` }, h("b", {}, `Job for ${to.name}`), text);
   from.actor.root.append(t);
-  announce(`${from.name} takes a job to ${to.name}: ${text}`);
+  announce(`${from.name} takes a job to ${to.name}: ${text}`); handoffs.push({ from: from.name, to: to.name, text });
   const back = from.where;
   if (to.where === "desk" && !(from.where === "room" && to.where === "room")) {
     await walk(from, { visit: to });
@@ -1337,8 +1430,8 @@ async function handoff(from, to, text) {
   await sleep(700);
   t.classList.add("handed"); say(to, "Got it");
   to.actor.root.append(t);
-  await sleep(900);
-  t.classList.add("gone"); setTimeout(() => t.remove(), 400);
+  await sleep(800);
+  t.remove(); pinJob(to, text);
   if (back !== from.where) await walk(from, back);
 }
 
@@ -1350,11 +1443,17 @@ function drawMeter() {
 }
 function addPrint(bot, file) {
   const inks = ["var(--pink)", "var(--aqua)", "var(--sun)", "var(--mint)"];
-  const p = h("button", { class: "print new", role: "listitem", title: `${file} by ${bot.name}`, "aria-label": `${file}, made by ${bot.name}. Open.`, onclick: () => openBot(bot, "files") }, file.split(".").pop());
+  $("#shelf .shelf-empty")?.remove();
+  const p = h("button", { class: "print new", role: "listitem", title: `${file} by ${bot.name}`, "aria-label": `${file}, made by ${bot.name}. Open.`, onclick: () => openBot(bot, "files") }, h("span", { class: "print-ext" }, file.split(".").pop()), h("span", { class: "print-name" }, file.replace(/\.[^.]+$/, "")));
   p.style.setProperty("--pp", inks[shelf.length % inks.length]);
   shelf.push({ bot, file }); $("#shelf").append(p);
   if (!bot.files.includes(file)) bot.files.push(file);
 }
+function pinJob(bot, text) {
+  bot.el.desk.querySelector(".job-pin")?.remove(); bot.jobText = text;
+  bot.el.desk.querySelector(".desk-top").append(h("span", { class: "job-pin", title: text }, h("b", {}, "JOB"), text));
+}
+function clearJob(bot) { bot.el.desk.querySelector(".job-pin")?.classList.add("done-pin"); setTimeout(() => bot.el.desk.querySelector(".done-pin")?.remove(), 900); }
 function pin(text, who) {
   const p = $("#pinned"); p.hidden = false; p.querySelector("b").textContent = text; p.querySelector("small").textContent = `pinned by ${byHandle.get(who)?.name} in #launch`;
   p.classList.remove("new"); void p.offsetWidth; p.classList.add("new");
@@ -1367,7 +1466,11 @@ function askApproval(bot, what, why) {
     const id = Math.random().toString(36).slice(2);
     const done = (ok) => {
       const i = approvals.findIndex((a) => a.id === id); if (i < 0) return;
-      approvals.splice(i, 1); slip.classList.add("gone"); setTimeout(() => slip.remove(), 360);
+      approvals.splice(i, 1);
+      slip.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      slip.append(h("span", { class: `stamp ${ok ? "ok" : "no"}`, "aria-hidden": "true" }, ok ? "ALLOWED" : "DENIED"));
+      signed.push({ bot, what, ok, at: hhmm(simMin) }); drawSlipCount();
+      setTimeout(() => { slip.classList.add("gone"); setTimeout(() => { slip.remove(); markNextSlip(); }, 360); }, reduced ? 200 : 900);
       announce(ok ? `Allowed once: ${bot.name} can ${why}.` : `Denied: ${bot.name} won't ${why}.`);
       resolve(ok);
     };
@@ -1375,12 +1478,23 @@ function askApproval(bot, what, why) {
       h("div", { class: "row" }, faceHost(bot.handle, 28, "talking"), h("h3", {}, `${bot.name} needs your signature`)),
       h("p", { html: `Run <code>${esc(what)}</code> so it can ${esc(why)}.` }),
       h("div", { class: "row" },
-        h("button", { class: "btn small", onclick: () => done(true) }, "Allow once ", h("kbd", {}, "A")),
-        h("button", { class: "btn small quiet", onclick: () => done(false) }, "Deny ", h("kbd", {}, "D")),
+        h("button", { class: "btn small", onclick: () => done(true) }, "Allow once ", h("kbd", {}, "⇧A")),
+        h("button", { class: "btn small quiet", onclick: () => done(false) }, "Deny ", h("kbd", {}, "⇧D")),
         h("button", { class: "icon-btn", onclick: () => openBot(bot, "terminal") }, "See its screen")));
-    approvals.push({ id, done }); $("#inbox").append(slip);
-    announce(`${bot.name} needs your signature to run ${what}. Press A to allow once, D to deny.`);
+    approvals.push({ id, done }); $("#inbox").append(slip); markNextSlip(); drawSlipCount();
+    announce(`${bot.name} needs your signature to run ${what}. Press Shift A to allow once, Shift D to deny.`);
   });
+}
+
+const signed = [];
+function markNextSlip() { document.querySelectorAll(".slip").forEach((s, i) => s.classList.toggle("is-next", i === 0 && !s.querySelector(".stamp"))); }
+function drawSlipCount() {
+  const tray = $("#tray"); tray.hidden = !signed.length && !approvals.length;
+  tray.querySelector("b").textContent = approvals.length ? `${approvals.length} to sign` : `${signed.length} signed`;
+  tray.classList.toggle("waiting", approvals.length > 0);
+}
+function openTray() {
+  infoSheet("Signed slips", signed.length ? h("div", { style: "display:grid;gap:8px" }, ...signed.map((x) => h("div", { class: "tray-row" }, faceHost(x.bot.handle, 26), h("span", { html: `<b>${esc(x.bot.name)}</b> · <code>${esc(x.what)}</code>` }), h("span", { class: `mini-stamp ${x.ok ? "ok" : "no"}` }, x.ok ? "Allowed" : "Denied"), h("small", { class: "hint" }, x.at)))) : h("p", { style: "margin:0" }, "Nothing signed yet. Slips land on your desk when a bot needs you."));
 }
 
 // ---------------------------------------------------------------- lean in
@@ -1389,7 +1503,7 @@ function openBot(bot, tab) { open = { kind: "bot", bot, tab: tab || open?.tab ||
 function openRoom() { open = { kind: "room", tab: "chat" }; showLean(); }
 function closeLean() { open = null; leanEl.classList.remove("open"); bots.forEach(renderDesk); renderFocusList(); setSayTo(); }
 function showLean() { if (!isFocus()) leanEl.classList.add("open"); renderLean(); bots.forEach(renderDesk); renderFocusList(); setSayTo(); }
-function setSayTo() { $("#sayTo").textContent = open?.kind === "bot" ? open.bot.name : "#launch"; }
+function setSayTo() { $("#sayTo").textContent = open?.kind === "bot" ? open.bot.name : "#launch"; $("#say").placeholder = open?.kind === "bot" ? `Message ${open.bot.name}. Tab picks someone else.` : "Write to #launch. Use @name to give someone a job."; }
 function panelRoot() { return isFocus() ? $("#focusMain") : leanEl; }
 function renderLean() {
   const root = panelRoot(); if (!open) { root.innerHTML = ""; return; }
@@ -1405,15 +1519,21 @@ function renderLean() {
     const tabs = [["terminal", "Terminal"], ["changes", "Changes"], ["chat", "Chat"], ["files", "Files"]];
     inner.append(
       h("div", { class: "lean-head", id: "leanHead" }),
-      h("div", { class: "tabs", role: "tablist", "aria-label": `${b.name}'s desk` }, tabs.map(([id, label]) =>
-        h("button", { class: "tab", role: "tab", "aria-selected": String(open.tab === id), onclick: () => { open.tab = id; renderLean(); } }, label))),
-      h("div", { class: "pane", id: "pane" }),
+      h("div", { class: "tabs", role: "tablist", "aria-label": `${b.name}'s desk`, onkeydown: (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const i = tabs.findIndex(([id]) => id === open.tab); open.tab = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length][0]; renderLean(); panelRoot().querySelector('[aria-selected="true"]')?.focus();
+      } }, tabs.map(([id, label]) =>
+        h("button", { class: "tab", role: "tab", id: `tab-${id}`, "aria-controls": "pane", tabindex: open.tab === id ? "0" : "-1", "aria-selected": String(open.tab === id), onclick: () => { open.tab = id; renderLean(); } }, label))),
+      h("div", { class: "pane", id: "pane", role: "tabpanel", "aria-labelledby": `tab-${open.tab}` }),
       open.tab === "terminal" ? takeoverBar(b) : h("div"));
   }
   root.replaceChildren(inner);
   if (open.kind === "bot") { renderLeanHead(); renderPane(); }
 }
-function closeBtn() { return h("button", { class: "icon-btn", onclick: closeLean, "aria-label": "Close (Esc)" }, "✕"); }
+function closeBtn() {
+  if (isFocus()) return h("button", { class: "icon-btn crew-btn", onclick: () => $("#focus").classList.add("show-list"), "aria-label": "Show the crew list" }, "Crew");
+  return h("button", { class: "icon-btn", onclick: closeLean, "aria-label": "Close (Esc)" }, "✕");
+}
 function renderLeanHead() {
   const head = $("#leanHead", panelRoot()); if (!head || open?.kind !== "bot") return;
   const b = open.bot;
@@ -1428,10 +1548,17 @@ function renderPane() {
   if (open.tab === "terminal") { termEl = h("div", { class: "term", role: "log", "aria-label": `${b.name}'s terminal` }); pane.replaceChildren(termEl); paintTerm(); }
   else if (open.tab === "changes") pane.replaceChildren(b.diff.length ? diffView(b.diff) : h("p", { class: "chat hint" }, "No changes on this desk yet."));
   else if (open.tab === "chat") pane.replaceChildren(chatView(b.chat));
-  else pane.replaceChildren(b.files.length ? h("div", { class: "files" }, b.files.map((f) => h("div", { class: "file" }, h("span", {}, f), h("span", { class: "hint" }, "just now")))) : h("p", { class: "chat hint" }, "Nothing on the shelf from this desk yet."));
+  else pane.replaceChildren(b.files.length ? h("div", { class: "files" }, b.files.map((f) => h("button", { class: "file", onclick: () => { open.tab = "changes"; renderLean(); } }, h("span", {}, f), h("span", { class: "hint" }, "see changes")))) : h("p", { class: "chat hint" }, "Nothing on the shelf from this desk yet."));
 }
-function paintTerm() { if (!termEl) return; termEl.innerHTML = open.bot.term.map((l) => `<span class="${l.c || ""}">${esc(l.t)}</span>`).join("\n"); termEl.parentElement.scrollTop = 1e9; }
-function appendTerm(t, c) { if (!termEl) return; termEl.insertAdjacentHTML("beforeend", (termEl.innerHTML ? "\n" : "") + `<span class="${c}">${esc(t)}</span>`); termEl.parentElement.scrollTop = 1e9; }
+function atBottom() { const p = termEl?.parentElement; return !p || p.scrollHeight - p.scrollTop - p.clientHeight < 40; }
+function follow(was) { const p = termEl.parentElement; if (was) p.scrollTop = p.scrollHeight; else showNewLines(); }
+function showNewLines() {
+  const pane = termEl.parentElement; if (pane.querySelector(".newlines")) return;
+  const pill = h("button", { class: "newlines", onclick: () => { pane.scrollTop = pane.scrollHeight; pill.remove(); } }, "↓ New lines");
+  pane.append(pill); pane.addEventListener("scroll", function f() { if (atBottom()) { pill.remove(); pane.removeEventListener("scroll", f); } });
+}
+function paintTerm() { if (!termEl) return; termEl.innerHTML = open.bot.term.map((l) => `<span class="${l.c || ""}">${esc(l.t)}</span>`).join("\n"); termEl.parentElement.scrollTop = termEl.parentElement.scrollHeight; }
+function appendTerm(t, c) { if (!termEl) return; const was = atBottom(); termEl.insertAdjacentHTML("beforeend", (termEl.innerHTML ? "\n" : "") + `<span class="${c}">${esc(t)}</span>`); follow(was); }
 function diffView(d) { return h("div", { class: "diff" }, d.map((l) => h("div", { class: l[0] === "@" ? "f" : l[0] === "+" ? "a" : l[0] === "-" ? "d" : "c" }, l[0] === "@" ? l.slice(1) : l))); }
 function chatView(list) { return h("div", { class: "chat" }, list.length ? list.map((m) => m.who === "you" ? h("div", { class: "msg you" }, h("p", { html: md(m.text) })) : h("div", { class: "msg" }, h("b", {}, byHandle.get(m.who)?.name || m.who), h("p", { html: md(m.text) }))) : h("p", { class: "hint" }, "No messages yet.")); }
 function takeoverBar(b) {
@@ -1460,7 +1587,7 @@ function toggleFocus(on = !isFocus()) {
   $("#app").classList.toggle("is-focus", on); $("#focusBtn").setAttribute("aria-pressed", String(on));
   leanEl.classList.remove("open");
   if (on && !open) open = { kind: "bot", bot: bots.find((b) => b.status !== "asleep") || bots[0], tab: "terminal" };
-  renderFocusList(); if (open) { if (on) renderLean(); else { leanEl.innerHTML = ""; showLean(); } }
+  renderFocusList(); if (open) { if (on) renderLean(); else { leanEl.innerHTML = ""; showLean(); } } setSayTo();
   if (!on) requestAnimationFrame(() => bots.forEach((b) => place(b, false)));
   announce(on ? "Focus view. The crew is listed on the left." : "Back on the shop floor.");
 }
@@ -1468,9 +1595,9 @@ function renderFocusList() {
   if (!isFocus()) return;
   const list = $("#focusList");
   list.replaceChildren(h("h3", {}, "Rooms"),
-    h("button", { class: "focus-item", "aria-current": String(open?.kind === "room"), onclick: () => openRoom() }, h("span", { style: "font:400 18px var(--head);text-align:center" }, "#"), h("span", {}, "launch", h("small", {}, room.roll.length ? `${room.roll.length} messages` : "quiet"))),
+    h("button", { class: "focus-item", "aria-current": String(open?.kind === "room"), onclick: () => { $("#focus").classList.remove("show-list"); openRoom(); } }, h("span", { style: "font:400 18px var(--head);text-align:center" }, "#"), h("span", {}, "launch", h("small", {}, room.roll.length ? `${room.roll.length} messages` : "quiet"))),
     h("h3", {}, "Crew"),
-    bots.map((b) => h("button", { class: "focus-item", "aria-current": String(open?.kind === "bot" && open.bot === b), onclick: () => openBot(b) }, faceHost(b.handle, 28, FACE_FOR[b.status]), h("span", {}, b.name, h("small", {}, b.where === "room" ? "In #launch" : b.label || STATUS_TEXT[b.status])))),
+    ...bots.map((b) => h("button", { class: "focus-item", "aria-current": String(open?.kind === "bot" && open.bot === b), onclick: () => { $("#focus").classList.remove("show-list"); openBot(b); } }, faceHost(b.handle, 28, FACE_FOR[b.status]), h("span", {}, b.name, h("small", {}, b.where === "room" ? "In #launch" : b.label || STATUS_TEXT[b.status])))),
     h("h3", {}, "Your slips"), h("small", { class: "hint", style: "padding:0 8px" }, approvals.length ? `${approvals.length} waiting below` : "None"));
 }
 
@@ -1507,12 +1634,12 @@ async function hire(name, job, agent, seed) {
   const bot = addBot({ handle, seed, name, job, agent });
   buildDesk(bot, bots.length - 1); freeDesks();
   bot.where = "door"; buildActor(bot);
-  setStatus(bot, "idle", "New here");
+  setStatus(bot, "idle", "Just hired");
   await sleep(250); say(bot, "Hi, I'm new!");
   await walk(bot, "desk");
   bot.el.desk.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
   await typeCmd(bot, `${agent} --version`); term(bot, `${AGENTS[agent]} ready`, "ok");
-  setStatus(bot, "idle", "Ready for a job");
+  setStatus(bot, "idle", "Free");
   announce(`${name} joined the crew and took a desk.`); toast(`${name} took a desk. Mention @${handle} to give them a job.`);
 }
 function openSearch() {
@@ -1575,7 +1702,7 @@ const atlas = byHandle.get("atlas"), forge = byHandle.get("forge"), lens = byHan
 function seedScreens() {
   term(atlas, "$ crewbase  ·  Atlas on Claude Code", "dim"); term(atlas, "Ready.", "ok");
   term(forge, "$ git pull", "cmd"); term(forge, "Already up to date.", ""); term(forge, "$ npm test", "cmd"); term(forge, "✓ 9 passed (1.2s)", "ok");
-  term(lens, "Last seen 01:12 after the night shift", "dim");
+  term(lens, "Asleep since the night shift ended at 01:12", "dim");
   forge.files.push("src/pages/home.tsx");
 }
 async function youSend(text) {
@@ -1587,12 +1714,12 @@ async function day() {
   started = true; $("#intro")?.remove();
   await sleep(500);
   // Lens wakes up; everyone named goes to the room.
-  setStatus(lens, "idle", "Waking up"); say(lens, "Morning"); await sleep(400);
+  setStatus(lens, "idle", "Waking up"); term(lens, "Good morning. Back at 09:00", "dim"); say(lens, "Morning"); await sleep(400);
   await Promise.all([walk(atlas, "room"), walk(forge, "room"), walk(lens, "room")]);
   setStatus(atlas, "thinking", "Reading launch-plan.md"); term(atlas, "read docs/launch-plan.md", "dim"); spend(atlas, 6200);
   await sleep(1400);
   setStatus(atlas, "talking", "Planning Friday");
-  pin("Friday: pricing page", "atlas");
+  pin("Friday: pricing page", "atlas"); $("#tablePaper").hidden = false;
   roll("atlas", "Here's the plan for Friday:\n**1.** Pricing table with a monthly / yearly toggle\n**2.** FAQ on refunds and seats\n**3.** Review before we ship\n@forge can you build the table and the FAQ today?");
   atlas.chat.push({ who: "atlas", text: "Plan posted in #launch. Forge has the build." }); spend(atlas, 3400);
   await sleep(900);
@@ -1626,7 +1753,7 @@ async function day() {
   setStatus(forge, "working", "Running the tests");
   await typeCmd(forge, "npm test"); await sleep(700);
   term(forge, "✓ pricing renders monthly and yearly", "ok"); term(forge, "✓ faq lists refunds and seats", "ok"); term(forge, "✓ 14 passed (1.9s)", "ok"); spend(forge, 5200);
-  setStatus(forge, "done", "Ready for review"); say(forge, "Tests pass");
+  setStatus(forge, "done", "Ready for review"); say(forge, "Tests pass"); clearJob(forge);
   roll("forge", "Pricing page is built and 14 tests pass. @lens it's ready for review.");
   addPrint(forge, "pricing.tsx");
   await sleep(500);
@@ -1645,12 +1772,12 @@ async function day() {
   forge.diff.push("@src/pages/plan.tsx", "-  const total = plan.price.month;", "+  const total = plan.price[period];");
   await sleep(1200);
   await typeCmd(forge, "npm test"); term(forge, "✓ yearly total is 10x monthly", "ok"); term(forge, "✓ 15 passed (2.0s)", "ok"); spend(forge, 6900);
-  setStatus(forge, "done", "Fixed");
+  setStatus(forge, "done", "Fixed"); clearJob(forge);
   roll("forge", "Fixed, with a test. @lens over to you.");
   await handoff(forge, lens, "Re-review the totals fix");
   setStatus(forge, "idle", "Free");
   setStatus(lens, "reading", "Checking the fix"); await sleep(1100); spend(lens, 4100);
-  setStatus(lens, "done", "Approved"); say(lens, "Ship it");
+  setStatus(lens, "done", "Approved"); say(lens, "Ship it"); clearJob(lens);
   roll("lens", "Looks good. Approved for Friday.");
   addPrint(lens, "review.md");
   await sleep(700);
@@ -1664,7 +1791,7 @@ async function day() {
   addPrint(atlas, "launch-plan.md");
   await sleep(1200);
   setStatus(atlas, "idle", "Free"); setStatus(lens, "idle", "Free");
-  toast("That's the day's work. Try the door to hire someone, or press F.");
+  $("#sheetBtn").hidden = false; dailySheet();
 }
 function waitForKeyboard(bot) { return new Promise((res) => { const t = () => (bot.pausedForYou ? setTimeout(t, 300) : res()); t(); }); }
 
@@ -1681,6 +1808,18 @@ async function quickReply(text) {
     spend(b, 2500); await sleep(800); setStatus(b, "idle", wasRoom === "room" ? "" : "Free");
     if (open?.kind === "bot" && open.bot === b && open.tab === "chat") renderPane();
   }
+}
+
+const handoffs = [];
+function dailySheet() {
+  const close = overlay(h("article", { class: "sheet broadsheet" },
+    h("header", { class: "bs-head" }, h("span", { class: "bs-kicker" }, `The Launch Shop · ${hhmm(simMin)}`), h("h2", { class: "plate", "data-t": "Pricing page ready for Friday" }, "Pricing page ready for Friday")),
+    h("div", { class: "bs-cols" },
+      h("section", {}, h("h3", {}, "Shipped"), h("ul", {}, ...shelf.map((x) => h("li", {}, h("b", {}, x.file), ` by ${x.bot.name}`)))),
+      h("section", {}, h("h3", {}, "Hand-offs"), h("ul", {}, ...handoffs.map((x) => h("li", {}, `${x.from} → ${x.to}: ${x.text}`)))),
+      h("section", {}, h("h3", {}, "The numbers"), h("ul", {}, h("li", {}, `${(tokensUsed / 1000).toFixed(1)}k tokens of ink`), h("li", {}, `${signed.length} slip${signed.length === 1 ? "" : "s"} signed`), h("li", {}, `${room.roll.length} messages in #launch`)),
+        h("div", { class: "bs-crew" }, ...bots.slice(0, 4).map((b) => faceHost(b.handle, 44, "happy"))))),
+    h("footer", { class: "bs-foot" }, h("button", { class: "btn quiet", onclick: () => window.print() }, "Print"), h("button", { class: "btn", onclick: () => close() }, "Back to the shop"))), "Today's sheet");
 }
 
 // ---------------------------------------------------------------- extra bots for the stress test
@@ -1706,9 +1845,18 @@ $("#composer").addEventListener("submit", (e) => {
   e.preventDefault();
   const input = $("#say"); const text = input.value.trim(); if (!text) return; input.value = ""; input.placeholder = "Write to the crew. Use @name to give someone a job.";
   if (!started) { youSend(text); day(); return; }
-  if (open?.kind === "bot") { open.bot.chat.push({ who: "you", text }); if (open.tab === "chat") renderPane(); else { open.tab = "chat"; renderLean(); } } else youSend(text);
+  if (open?.kind === "bot") { open.bot.chat.push({ who: "you", text }); if (open.tab === "chat") renderPane(); else toast(`Sent to ${open.bot.name}. Its reply is in the Chat tab.`); } else youSend(text);
   quickReply(text);
 });
+$("#say").addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || e.shiftKey || $("#say").value) return;
+  e.preventDefault();
+  const order = [null, ...bots]; const i = open?.kind === "bot" ? order.indexOf(open.bot) : 0; const next = order[(i + 1) % order.length];
+  if (next) openBot(next); else if (open) closeLean();
+  setSayTo(); $("#say").focus();
+});
+$("#tray").addEventListener("click", openTray);
+$("#sheetBtn").addEventListener("click", dailySheet);
 $("#doorFx").addEventListener("click", openHire);
 $("#meterFx").addEventListener("click", openUsage);
 $("#clockFx").addEventListener("click", openRoutines);
@@ -1727,8 +1875,9 @@ document.addEventListener("keydown", (e) => {
   if (k === "f") toggleFocus();
   else if (k === "t") toggleTheme();
   else if (k === "p") $("#playBtn").click();
-  else if (k === "a" && approvals[0]) approvals[0].done(true);
-  else if (k === "d" && approvals[0]) approvals[0].done(false);
+  else if (k === "a" && e.shiftKey && approvals[0]) approvals[0].done(true);
+  else if (k === "d" && e.shiftKey && approvals[0]) approvals[0].done(false);
+  else if (k === "j" || k === "k") { const list = bots; const i = open?.kind === "bot" ? list.indexOf(open.bot) : -1; openBot(list[(i + (k === "j" ? 1 : list.length - 1)) % list.length]); }
   else if (/^[1-9]$/.test(k) && bots[Number(k) - 1]) openBot(bots[Number(k) - 1]);
   else if (k === "/" ) { e.preventDefault(); $("#say").focus(); }
 });
