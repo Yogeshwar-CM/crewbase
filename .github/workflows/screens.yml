@@ -1,0 +1,27 @@
+name: Screens
+
+# Opens the app on a demo crew in headless Chrome and uploads a picture of each
+# screen. Run it from the Actions tab, or push to a branch named screens/*.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["screens/**"]
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/capture-screens.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens/
+          if-no-files-found: warn
