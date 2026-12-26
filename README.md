@@ -57,7 +57,13 @@ powered by the agent CLIs you already pay for.
 - **DMs and channels.** Chat with one bot, or put several in a `#channel` and `@mention` them. Bots `@mention` each other to hand work off (with a hop limit, so they can't loop forever).
 - **Routines & Skills.** Cron-scheduled prompts (`/daily-brief`, `/review`, `/research`) and reusable `SKILL.md` playbooks.
 - **Your crew in your pocket (Telegram).** Message any bot or `#channel` from your phone, get routine results there, and answer **Allow once / Deny** prompts with a tap. It long-polls Telegram from your machine, so there's no public URL, tunnel or cloud, and only the Telegram accounts you pair can talk to it.
-- **Desktop app + CLI.** Native macOS, Linux and Windows installers, plus `crewbase ask scout "what broke last night?"` for scripts and terminals.
+- **Guided first run.** Pick an agent CLI, a folder and a job, and get the first answer in a minute. Each CLI shows **Ready**, **Needs sign-in** or **Not installed**, with a fix and a **Retry**.
+- **Search everything (`⌘K`).** Find messages, files and routines and jump straight to the exact message.
+- **Usage and Library.** See tokens and runs per bot and per day, and browse every file your crew has made.
+- **Never miss an approval or a result.** Tray icon, desktop notifications and a badge; on Windows and Linux, closing the window keeps the crew running in the tray.
+- **Desktop app + CLI.** Native macOS, Linux and Windows installers that remember their port and window, plus `crewbase ask scout "what broke last night?"` for scripts and terminals.
+
+> The Telegram bridge, backup model, update notes, guided first run, `⌘K` search, Usage and Library pages and tray notifications are on `main` and ship in the next release. The current installers and `npx crewbase` are v0.4.0. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
@@ -162,6 +168,8 @@ for the feature parity roadmap.
   | `read-only` | `--permission-mode plan` | `-s read-only` | `--approval-mode plan` |
   | `workspace` (default) | `--permission-mode acceptEdits` | `-s workspace-write` | `--approval-mode auto_edit` |
   | `full` | `--dangerously-skip-permissions` | `--dangerously-bypass-approvals-and-sandbox` | `--yolo` |
+
+  opencode has no permission flags; it follows its own settings.
 
   `full` lets a bot run any command without asking. Only use it in a workspace you're happy to lose.
 - Bots run with your user's credentials, just like when you run the CLI yourself. Treat a bot's workspace like a terminal you've left open.

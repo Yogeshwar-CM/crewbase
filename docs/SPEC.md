@@ -1,5 +1,7 @@
 # crewbase — spec (v0.1)
 
+> **Historical.** This is the v0.1 plan, kept for reference. The README and the code describe Crewbase as it is now.
+
 > Your AI crew, on the subscriptions you already pay for.
 
 crewbase is an open-source, local-first alternative to hosted "AI teammate" products
