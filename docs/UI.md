@@ -1,5 +1,7 @@
 # crewbase UI spec (v0.3 rework)
 
+> **Historical.** This is the v0.3 plan, kept for reference. The README and the code describe Crewbase as it is now.
+
 Goal: feel like a native, premium dev tool, in the family of T3 Code, Linear, Zed and Raycast.
 It should be quiet and dense, keyboard-first, with every pixel intentional. No emoji, no
 cartoon icons, no gratuitous color, and no three stacked rows of tabs.
